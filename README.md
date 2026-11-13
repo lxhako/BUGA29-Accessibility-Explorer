@@ -6,6 +6,7 @@ Interactive bilingual 2D/3D accessibility web application for Bacharach, the BUG
 
 - MapLibre 2D and 3D map with OpenStreetMap / OpenFreeMap vector tiles.
 - OSM Overpass locations and accessibility.cloud (Wheelmap ecosystem) records.
+- Automatic switching to a backup public Overpass server after timeouts, rate limits or invalid responses.
 - Mapillary nearby street photographs.
 - Persistent SQLite caching per provider with retries and stale fallback.
 - Data source diagnostics without exposing tokens.
@@ -33,7 +34,7 @@ Never push .env to GitHub. Start the server:
 
 Open http://localhost:8000. For diagnostics visit http://localhost:8000/api/health.
 
-The map and OSM layer do not require a token. Mapillary and accessibility.cloud data need their respective tokens. If a source fails, the app may show older cached data with a stale label.
+Public Overpass endpoints are shared and may be slow or unavailable. The backend tries the next configured server only on failure and observes per-server cooldowns. If all fail, previously cached data is shown when available. The map and OSM layer do not require a token. Mapillary and accessibility.cloud data need their respective tokens. If a source fails, the app may show older cached data with a stale label.
 
 ## Testing
 
@@ -46,6 +47,7 @@ Manual browser testing is documented in docs/SMOKE_TEST.md and still needs to be
 ## Main files
 
 - app.py: FastAPI endpoints and provider requests.
+- overpass.py: public Overpass failover and per-server cooldown.
 - phase1.py: resilient cache, normalization and duplicate matching.
 - static/index.html: 3D map, search and multilingual UI.
 - tests/test_phase1.py: automated baseline tests.
@@ -62,7 +64,10 @@ Manual browser testing is documented in docs/SMOKE_TEST.md and still needs to be
 | --- | --- | --- |
 | ACCESSIBILITY_CLOUD_TOKEN | empty | Accessibility dataset token |
 | MAPILLARY_ACCESS_TOKEN | empty | Street imagery token |
-| BUGA_OVERPASS_URL | https://overpass-api.de/api/interpreter | Overpass endpoint |
+| BUGA_OVERPASS_URL | https://overpass-api.de/api/interpreter | Primary Overpass endpoint |
+| BUGA_OVERPASS_URLS | empty | Optional ordered comma-separated Overpass URLs |
+| BUGA_OVERPASS_TIMEOUT | 18 | Timeout seconds per Overpass server |
+| BUGA_OVERPASS_COOLDOWN | 45 | Default cooldown in seconds for failed servers |
 | BUGA_API_TIMEOUT | 25 | Request timeout seconds |
 | BUGA_API_RETRIES | 3 | Retry attempts |
 | BUGA_CACHE_SECONDS | 900 | Fresh cache lifetime |
