@@ -54,6 +54,18 @@ class FrontendTests(unittest.TestCase):
         ):
             self.assertIn(marker, HTML)
 
+    def test_default_2d_map_initialization(self):
+        self.assertIn('ready = false, threeD = false', HTML)
+        self.assertIn('center: CENTER, zoom: 15.1, pitch: 0, bearing: 0', HTML)
+        self.assertIn('id="mode-2d" type="button" class="active" aria-pressed="true"', HTML)
+        self.assertIn('id="mode-3d" type="button" aria-pressed="false"', HTML)
+        self.assertIn("map.on('load', initializeMapLayers)", HTML)
+        self.assertLess(
+            HTML.index('        addPlaceLayers();\n        ready = true;'),
+            HTML.index('        addBuildings();\n        if (map.getLayer'),
+        )
+        self.assertIn("map.setLayoutProperty('buga-3d-buildings','visibility','none')", HTML)
+
     def test_no_unbounded_dom_marker_loop(self):
         self.assertNotIn("new maplibregl.Marker(", HTML)
         self.assertIn("getSource('places').setData", HTML)
