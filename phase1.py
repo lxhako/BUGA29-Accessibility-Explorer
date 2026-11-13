@@ -1,0 +1,335 @@
+"""Source caching, retry, normalization and cautious deduplication.
+
+Only public geographic data is stored. Never place API tokens or full request
+URLs with credentials in the cache or in diagnostics.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import os
+import re
+import sqlite3
+import threading
+import time
+import unicodedata
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+
+ROOT = Path(__file__).resolve().parent
+DB_PATH = Path(os.getenv("BUGA_CACHE_DB", str(ROOT / "data" / "places.sqlite3")))
+TTL_SECONDS = max(60, int(os.getenv("BUGA_CACHE_SECONDS", "900")))
+STALE_SECONDS = max(TTL_SECONDS, int(os.getenv("BUGA_STALE_SECONDS", "604800")))
+REQUEST_TIMEOUT = max(5, float(os.getenv("BUGA_API_TIMEOUT", "25")))
+RETRIES = min(4, max(1, int(os.getenv("BUGA_API_RETRIES", "3"))))
+_LOCK = threading.RLock()
+
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def setup_cache():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with _LOCK, sqlite3.connect(DB_PATH) as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS responses (
+            cache_key TEXT PRIMARY KEY,
+            payload TEXT NOT NULL,
+            saved_at REAL NOT NULL
+        )""")
+        db.commit()
+
+
+def cache_read(key):
+    setup_cache()
+    with _LOCK, sqlite3.connect(DB_PATH) as db:
+        row = db.execute(
+            "SELECT payload, saved_at FROM responses WHERE cache_key = ?", (key,)
+        ).fetchone()
+    if row is None:
+        return None
+    try:
+        return {"data": json.loads(row[0]), "saved_at": row[1],
+                "age_seconds": max(0, int(time.time() - row[1]))}
+    except (ValueError, TypeError):
+        return None
+
+
+def cache_write(key, data):
+    setup_cache()
+    with _LOCK, sqlite3.connect(DB_PATH) as db:
+        db.execute(
+            "INSERT OR REPLACE INTO responses(cache_key,payload,saved_at) VALUES(?,?,?)",
+            (key, json.dumps(data, ensure_ascii=False), time.time()),
+        )
+        db.commit()
+
+
+async def request_with_retry(client, method, url, **kwargs):
+    """Retry temporary upstream failures. The request URL is never logged."""
+    last_error = None
+    for attempt in range(RETRIES):
+        try:
+            response = await client.request(
+                method, url, timeout=REQUEST_TIMEOUT, **kwargs
+            )
+            if response.status_code not in (429, 502, 503, 504):
+                response.raise_for_status()
+                return response
+            response.raise_for_status()
+        except (httpx.TimeoutException, httpx.NetworkError, httpx.HTTPStatusError) as exc:
+            last_error = exc
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code not in (
+                429, 502, 503, 504
+            ):
+                raise
+            if attempt == RETRIES - 1:
+                raise
+            pause = min(4.0, 0.5 * (2 ** attempt))
+            if isinstance(exc, httpx.HTTPStatusError):
+                header = exc.response.headers.get("Retry-After", "")
+                if header.isdecimal():
+                    pause = min(10.0, max(pause, float(header)))
+            await asyncio.sleep(pause)
+    if last_error:
+        raise last_error
+    raise RuntimeError("Unexpected empty HTTP retry loop")
+
+
+def safe_error(exc):
+    """Do not expose auth query strings or response bodies."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return "HTTP " + str(exc.response.status_code)
+    if isinstance(exc, httpx.TimeoutException):
+        return "Timeout"
+    if isinstance(exc, httpx.RequestError):
+        return "Network unavailable"
+    if isinstance(exc, (ValueError, KeyError, TypeError)):
+        return "Invalid source data"
+    return "Unexpected source error"
+
+
+def text(value, fallback="Unknown"):
+    if isinstance(value, str):
+        return value.strip() or fallback
+    if isinstance(value, dict):
+        for language in ("de", "en"):
+            v = value.get(language)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+    return fallback
+
+
+def wheelchair(value):
+    if value is True:
+        return "yes"
+    if value is False:
+        return "no"
+    v = str(value).casefold().strip()
+    if v in ("yes", "true", "designated"):
+        return "yes"
+    if v in ("limited", "partially", "partial"):
+        return "limited"
+    if v in ("no", "false"):
+        return "no"
+    return "unknown"
+
+
+def valid_coords(lat, lon):
+    return (isinstance(lat, (int, float))
+            and isinstance(lon, (int, float))
+            and math.isfinite(lat) and math.isfinite(lon)
+            and -90 <= lat <= 90 and -180 <= lon <= 180)
+
+
+def list_to_lookup(value):
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, list):
+        return {str(item.get("_id")): item for item in value
+                if isinstance(item, dict) and item.get("_id") is not None}
+    return {}
+
+
+def osm_ref(value):
+    """Extract an OSM ID from a controlled original ID or source URL."""
+    if not value:
+        return None
+    s = str(value)
+    match = re.search(r"(node|way|relation)[/:](\d+)", s, re.I)
+    return (match.group(1).lower() + "/" + match.group(2)) if match else None
+
+
+def normalize_osm(item):
+    if not isinstance(item, dict) or item.get("type") not in ("node", "way", "relation"):
+        return None
+    tags = item.get("tags") or {}
+    if not isinstance(tags, dict):
+        return None
+    point = item if item["type"] == "node" else (item.get("center") or {})
+    lat, lon = point.get("lat"), point.get("lon")
+    if not valid_coords(lat, lon):
+        return None
+    kind = next((text(tags[k]) for k in ("amenity", "leisure", "railway", "tourism")
+                 if tags.get(k)), "other")
+    ident = osm_ref(f"{item['type']}/{item.get('id')}")
+    if not ident:
+        return None
+    return {
+        "id": "osm:" + ident, "osm_id": ident,
+        "name": text(tags.get("name"), kind.replace("_", " ").title()),
+        "lat": lat, "lon": lon, "category": kind,
+        "wheelchair": wheelchair(tags.get("wheelchair")), "source": "osm",
+        "sources": ["osm"], "provider": "OpenStreetMap",
+        "license": "ODbL", "url": "https://www.openstreetmap.org/" + ident,
+        "updated_at": None,
+    }
+
+
+def normalize_cloud(feature, related=None):
+    if not isinstance(feature, dict):
+        return None
+    geometry = feature.get("geometry") or {}
+    if geometry.get("type") != "Point":
+        return None
+    coords = geometry.get("coordinates") or []
+    if len(coords) < 2 or not valid_coords(coords[1], coords[0]):
+        return None
+    props = feature.get("properties") or {}
+    ident = props.get("_id") or feature.get("id")
+    if not ident:
+        return None
+    related = related or {}
+    sources = list_to_lookup(related.get("sources"))
+    licenses = list_to_lookup(related.get("licenses"))
+    src = sources.get(str(props.get("sourceId"))) or {}
+    license_info = licenses.get(str(src.get("licenseId"))) or {}
+    access = props.get("accessibility") or {}
+    accessible = access.get("accessibleWith") or {}
+    category = text(props.get("category"), "other")
+    original_id = props.get("originalId") or props.get("osmId")
+    return {
+        "id": "cloud:" + str(ident),
+        "osm_id": osm_ref(original_id),
+        "name": text(props.get("name"), category.replace("_", " ").title()),
+        "lat": coords[1], "lon": coords[0],
+        "category": category,
+        "wheelchair": wheelchair(accessible.get("wheelchair")),
+        "source": "cloud", "sources": ["cloud"],
+        "provider": text(src.get("name"), "accessibility.cloud provider"),
+        "license": text(license_info.get("name"), "Check source licence"),
+        "url": None,
+        "updated_at": props.get("updatedAt") if isinstance(props.get("updatedAt"), str) else None,
+    }
+
+
+def distance_m(a, b):
+    p1, p2 = math.radians(a["lat"]), math.radians(b["lat"])
+    dlat = p2 - p1
+    dlon = math.radians(b["lon"] - a["lon"])
+    h = math.sin(dlat / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlon / 2) ** 2
+    return 6371000 * 2 * math.atan2(math.sqrt(h), math.sqrt(max(0, 1 - h)))
+
+
+def match_name(value):
+    value = unicodedata.normalize("NFKD", text(value, "").casefold())
+    value = "".join(c for c in value if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", value).strip()
+
+
+def merge_places(osm_places, cloud_places):
+    """Only merge a strong OSM ID match or a unique close name/category match.
+
+    Unknown and conflicting accessibility data never become a positive claim.
+    """
+    merged = [dict(p) for p in osm_places]
+    by_id = {p.get("osm_id"): index for index, p in enumerate(merged)
+             if p.get("osm_id")}
+    used = set()
+    for cloud in cloud_places:
+        i = by_id.get(cloud.get("osm_id")) if cloud.get("osm_id") else None
+        if i is None:
+            name = match_name(cloud.get("name"))
+            candidates = [
+                j for j, place in enumerate(merged)
+                if j not in used and name and len(name) >= 4
+                and match_name(place.get("name")) == name
+                and (place.get("category") == cloud.get("category")
+                     or "other" in (place.get("category"), cloud.get("category")))
+                and distance_m(place, cloud) <= 12
+            ]
+            if len(candidates) == 1:
+                i = candidates[0]
+        if i is None or i in used:
+            merged.append(dict(cloud))
+            continue
+        used.add(i)
+        base = merged[i]
+        ratings = [base["wheelchair"], cloud["wheelchair"]]
+        known = {x for x in ratings if x != "unknown"}
+        conflicting = len(known) > 1
+        base["sources"] = ["osm", "cloud"]
+        base["source"] = "merged"
+        base["source_records"] = [
+            {"id": base["id"], "provider": base["provider"], "license": base["license"],
+             "wheelchair": ratings[0], "url": base.get("url")},
+            {"id": cloud["id"], "provider": cloud["provider"], "license": cloud["license"],
+             "wheelchair": ratings[1], "url": cloud.get("url")},
+        ]
+        base["conflict"] = conflicting
+        base["wheelchair"] = "unknown" if conflicting else next(iter(known), "unknown")
+    return merged
+
+
+class SourceStore:
+    """Per-source persistent cache with in-memory lock and stale fallback."""
+    def __init__(self):
+        self.status = {}
+        self.locks = {}
+        self.last_attempt = {}
+
+    async def load(self, key, fetcher, configured=True):
+        record = cache_read(key)
+        self.last_attempt[key] = now_iso()
+        if not configured:
+            self.status[key] = {"status": "token_missing", "updated_at": None, "count": 0}
+            return []
+        if record and record["age_seconds"] < TTL_SECONDS:
+            self.status[key] = {"status": "cached", "updated_at": datetime.fromtimestamp(
+                record["saved_at"], timezone.utc).isoformat(timespec="seconds"),
+                "age_seconds": record["age_seconds"], "count": len(record["data"])}
+            return record["data"]
+        if key not in self.locks:
+            self.locks[key] = asyncio.Lock()
+        async with self.locks[key]:
+            # Concurrent requests can reuse the result populated by another request.
+            record = cache_read(key)
+            if record and record["age_seconds"] < TTL_SECONDS:
+                self.status[key] = {"status": "cached", "updated_at": datetime.fromtimestamp(
+                    record["saved_at"], timezone.utc).isoformat(timespec="seconds"),
+                    "age_seconds": record["age_seconds"], "count": len(record["data"])}
+                return record["data"]
+            try:
+                data = await fetcher()
+                if not isinstance(data, list):
+                    raise ValueError("Source must return a list")
+                cache_write(key, data)
+                self.status[key] = {"status": "ok", "updated_at": now_iso(),
+                                    "age_seconds": 0, "count": len(data)}
+                return data
+            except Exception as exc:
+                error = safe_error(exc)
+                if record and record["age_seconds"] <= STALE_SECONDS:
+                    self.status[key] = {"status": "stale", "error": error,
+                        "updated_at": datetime.fromtimestamp(record["saved_at"], timezone.utc).isoformat(timespec="seconds"),
+                        "age_seconds": record["age_seconds"], "count": len(record["data"])}
+                    return record["data"]
+                self.status[key] = {"status": "error", "error": error,
+                                    "updated_at": None, "count": 0}
+                return []
+
+
+store = SourceStore()
