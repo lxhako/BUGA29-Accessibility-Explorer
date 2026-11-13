@@ -1,20 +1,30 @@
-# API tokens
+# Secrets: never commit tokens or credentials
 .env
 .env.*
+!.env.example
+*.key
+*.pem
 
-# Python virtual environment
+# Python environments and generated code
 .venv/
 venv/
-
-# Python cache
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
 
-# IDE files
-.vscode/
-.idea/
-
-# Local files
-*.log
+# Local caches and database
+data/
 *.db
 *.sqlite3
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.log
+*.tmp
