@@ -278,8 +278,8 @@
       <div id="map" role="region" aria-label="Map of Bacharach with clustered accessibility locations"></div>
       <div class="map-toolbar glass" role="group" aria-label="Map controls">
         <div class="mode-control">
-          <button id="mode-2d" type="button" aria-pressed="false">2D</button>
-          <button id="mode-3d" type="button" class="active" aria-pressed="true">3D</button>
+          <button id="mode-2d" type="button" class="active" aria-pressed="true">2D</button>
+          <button id="mode-3d" type="button" aria-pressed="false">3D</button>
         </div>
         <button type="button" id="reset" class="map-action">Reset view</button>
       </div>
@@ -443,14 +443,14 @@
       }
     };
     let lang = localStorage.getItem('buga-language') === 'de' ? 'de' : 'en';
-    let places = [], filtered = [], selected = null, ready = false, threeD = true, lastStats = null;
+    let places = [], filtered = [], selected = null, ready = false, threeD = false, lastStats = null;
     let quickFilter = 'all', visibleLimit = 40, activeTab = 'explore', imagesRequest = 0;
     const t = key => WORDS[lang][key] || key;
     const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const map = new maplibregl.Map({
       container: 'map',
       style: 'https://tiles.openfreemap.org/styles/bright',
-      center: CENTER, zoom: 15.1, pitch: 54, bearing: -17,
+      center: CENTER, zoom: 15.1, pitch: 0, bearing: 0,
       canvasContextAttributes: {antialias:true},
       attributionControl: true
     });
@@ -587,12 +587,29 @@
       const selectedFeature = match ? features.find(f=>f.properties.uid===String(selected.id)) : null;
       map.getSource('selected-place').setData({type:'FeatureCollection',features:selectedFeature?[selectedFeature]:[]});
     }
-    map.on('load',()=>{
-      ready=true;
-      try { addBuildings(); } catch(error) { console.warn('3D buildings unavailable',error); }
-      addPlaceLayers();
-      updateMapData();
-    });
+    // Map points must not depend on the optional 3D building source.
+    // Some browsers restore the previous WebGL context, so initialise the
+    // GeoJSON point layers first and leave 3D buildings hidden by default.
+    function initializeMapLayers() {
+      if (ready) return;
+      try {
+        addPlaceLayers();
+        ready = true;
+        updateMapData();
+      } catch (error) {
+        console.warn('Could not initialize accessibility markers', error);
+        return;
+      }
+      try {
+        addBuildings();
+        if (map.getLayer('buga-3d-buildings')) {
+          map.setLayoutProperty('buga-3d-buildings','visibility','none');
+        }
+      } catch (error) {
+        console.warn('Optional 3D buildings unavailable', error);
+      }
+    }
+    map.on('load', initializeMapLayers);
     map.on('error',e=>{
       if (!e.error) return;
       console.warn('Map resource issue',e.error.message || 'unknown');
@@ -607,6 +624,7 @@
       if (map.getLayer('buga-3d-buildings')) {
         map.setLayoutProperty('buga-3d-buildings','visibility',enabled?'visible':'none');
       }
+      updateMapData();
     }
     $('mode-2d').onclick=()=>setMode(false);
     $('mode-3d').onclick=()=>setMode(true);
