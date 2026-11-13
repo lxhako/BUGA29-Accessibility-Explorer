@@ -303,6 +303,10 @@
         const st=value.status||'not_requested';
         let line=name+': '+(I18N[lang].sourceStates[st]||st);
         if(value.age_seconds!=null)line+=' ('+Math.floor(value.age_seconds/60)+' min)';
+        if(name==='osm' && value.server){
+          line+=' | '+value.server;
+          if(value.fallback_used)line+=' (backup)';
+        }
         if(value.error)line+=': '+value.error;
         put('div',line,box);
       }
