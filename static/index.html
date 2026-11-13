@@ -3,287 +3,876 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BUGA29 Accessibility Explorer</title>
-  <link href="https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.css" rel="stylesheet">
+  <meta name="theme-color" content="#f7faf9">
+  <meta name="description" content="Explore reported accessibility in Bacharach with an interactive 3D map, OpenStreetMap, accessibility.cloud and Mapillary.">
+  <title>BUGA29 | Accessibility Explorer</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.css">
   <style>
-    :root { color-scheme: light; font-family: system-ui, Arial, sans-serif; }
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Inter, system-ui, sans-serif;
+      --bg: #f5f8f7;
+      --white: #fff;
+      --ink: #193644;
+      --ink-2: #375462;
+      --muted: #617783;
+      --subtle: #83959c;
+      --teal: #096a72;
+      --teal-dark: #074e56;
+      --teal-soft: #e7f5f2;
+      --line: #dce7e8;
+      --line-strong: #c7d9da;
+      --shadow: 0 16px 50px rgba(17, 54, 63, .09);
+      --yes: #16764d;
+      --limited: #996315;
+      --no: #b23c42;
+      --unknown: #647788;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; color: #193043; background: #f5f7f9; }
-    header { padding: 12px 20px; background: #fff; border-bottom: 1px solid #dce2e8; }
-    h1 { margin: 0 0 3px; font-size: 22px; }
-    header p { margin: 0; color: #526474; font-size: 13px; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-      padding: 10px 20px; background: #fff; border-bottom: 1px solid #dce2e8; }
-    label, button, select { font: inherit; }
-    label { font-size: 13px; }
-    select, button { border: 1px solid #aebbc6; background: #fff;
-      padding: 8px 10px; border-radius: 7px; cursor: pointer; }
-    button:hover, select:hover { background: #eff4f7; }
-    button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible {
-      outline: 3px solid #1970cf; outline-offset: 2px; }
-    button.active { background: #193e57; color: #fff; border-color: #193e57; }
-    .mode { display: flex; gap: 5px; }
-    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px;
-      height: calc(100vh - 145px); min-height: 480px; }
-    #map { width: 100%; height: 100%; background: #dae6e9; }
-    aside { overflow-y: auto; background: #fff; padding: 18px;
-      border-left: 1px solid #dce2e8; }
-    aside h2 { font-size: 19px; margin: 0 0 10px; }
-    .muted { color: #526474; font-size: 13px; line-height: 1.5; }
-    .summary { padding: 9px 12px; font-size: 13px; background: #edf3f6;
-      border-radius: 7px; margin-bottom: 14px; }
-    .notice { color: #7a4b00; font-size: 13px; line-height: 1.5; }
-    .badge { display: inline-block; padding: 4px 8px; border-radius: 5px;
-      font-size: 12px; font-weight: 650; color: white; }
-    .yes { background: #178047; }
-    .limited { background: #a66a00; }
-    .no { background: #ba3039; }
-    .unknown { background: #617386; }
-    .detail { margin: 12px 0; font-size: 14px; }
-    .detail dt { color: #526474; margin-top: 9px; font-size: 12px; }
-    .detail dd { margin: 2px 0 0; overflow-wrap: anywhere; }
-    .primary { background: #193e57; color: #fff; border-color: #193e57; }
-    .primary:hover { background: #2a5775; }
-    .street { margin-top: 16px; border-top: 1px solid #dce2e8; padding-top: 14px; }
-    .street iframe { display: block; width: 100%; height: 270px;
-      border: 1px solid #d0d9e0; border-radius: 8px; margin-top: 12px; }
-    .street a, aside a { color: #12609b; overflow-wrap: anywhere; }
-    .map-marker { width: 17px; height: 17px; border-radius: 50%;
-      border: 2px solid #fff; box-shadow: 0 0 0 1px #24384a, 0 1px 5px #0004;
-      cursor: pointer; }
-    .map-marker.cloud { border: 3px solid #24384a; width: 19px; height: 19px; }
-    .map-marker:focus-visible { outline: 3px solid #1970cf; outline-offset: 3px; }
-    .footnote { padding: 8px 20px; background: #fff; color: #526474;
-      border-top: 1px solid #dce2e8; font-size: 11px; }
-    @media (max-width: 850px) {
-      .layout { grid-template-columns: 1fr; height: auto; }
-      #map { height: 52vh; min-height: 350px; }
-      aside { min-height: 300px; border-left: 0; border-top: 1px solid #dce2e8; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body { display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--ink); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible,
+    summary:focus-visible { outline: 3px solid #1c86a0; outline-offset: 3px; }
+    a { color: var(--teal-dark); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { text-decoration-thickness: 2px; }
+    [hidden] { display: none !important; }
+
+    .skip-link { position: fixed; z-index: 100; top: -70px; left: 16px; padding: 12px 16px;
+      border-radius: 12px; background: white; color: var(--ink); box-shadow: var(--shadow); }
+    .skip-link:focus { top: 10px; }
+
+    .topbar { z-index: 5; position: relative; flex: 0 0 auto; min-height: 84px; padding: 15px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+      background: #fff; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .brand-icon { width: 49px; height: 49px; border-radius: 16px; flex-shrink: 0;
+      display: grid; place-items: center; background: linear-gradient(145deg, #114e56, #168b85);
+      color: white; box-shadow: 0 9px 23px rgba(11, 101, 98, .22); }
+    .brand-icon svg { width: 27px; height: 27px; }
+    .eyebrow { display: block; font-size: 10px; font-weight: 800; letter-spacing: .13em;
+      text-transform: uppercase; color: #48818b; }
+    h1 { margin: 3px 0; font-size: clamp(18px, 1.5vw, 23px); font-weight: 760; letter-spacing: -.045em; line-height: 1.15; }
+    .subheading { margin: 0; font-size: 11px; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .region-tag { font-size: 11px; font-weight: 750; padding: 9px 12px; border-radius: 999px;
+      color: #246250; background: #ebf8f0; border: 1px solid #cfecde; }
+    .language-label { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; font-weight: 750; }
+    .language-label select { border: 1px solid var(--line-strong); border-radius: 12px; background: white;
+      color: var(--ink); min-height: 40px; padding: 8px 11px; font-size: 12px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(355px, 415px); flex: 1 1 auto; min-height: 0; }
+
+    .map-shell { position: relative; min-width: 0; min-height: 0; isolation: isolate; overflow: hidden; background: #d6e5e1; }
+    #map { position: absolute; inset: 0; }
+    .glass { background: rgba(255, 255, 255, .91); border: 1px solid rgba(255, 255, 255, .95);
+      backdrop-filter: blur(20px) saturate(135%); -webkit-backdrop-filter: blur(20px) saturate(135%);
+      box-shadow: 0 12px 35px rgba(15, 57, 67, .13); }
+    .map-toolbar { z-index: 3; position: absolute; top: 20px; left: 20px; border-radius: 19px;
+      padding: 7px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 90px); }
+    .mode-control { display: flex; align-items: center; gap: 3px; background: #ecf2f1; padding: 3px; border-radius: 13px; }
+    .mode-control button { min-height: 36px; border: 0; padding: 8px 14px; background: transparent;
+      color: var(--ink-2); border-radius: 10px; font-size: 12px; font-weight: 750; }
+    .mode-control button.active { background: var(--teal-dark); color: white; box-shadow: 0 3px 12px rgba(7, 78, 86, .2); }
+    .map-action { min-height: 41px; border: 1px solid #d8e5e5; background: white; color: var(--teal-dark);
+      border-radius: 12px; padding: 9px 13px; font-weight: 750; font-size: 12px; }
+    .map-action:hover { background: #eef8f5; }
+    .map-location { position: absolute; top: 90px; left: 21px; z-index: 3; display: flex; align-items: center;
+      gap: 7px; border-radius: 999px; padding: 8px 12px; color: #275869; font-size: 11px; font-weight: 750;
+      pointer-events: none; }
+    .map-location::before { content: ""; background: #139978; width: 7px; height: 7px; border-radius: 50%; }
+    .map-info { position: absolute; z-index: 3; left: 20px; bottom: 20px; border-radius: 16px;
+      padding: 11px 13px; display: flex; align-items: center; gap: 11px; max-width: 370px; }
+    .map-info svg { flex-shrink: 0; width: 22px; height: 22px; color: #0d7474; }
+    .map-info strong { display: block; font-size: 11px; }
+    .map-info span { font-size: 10px; color: var(--muted); }
+    .map-legend { position: absolute; z-index: 3; right: 14px; bottom: 52px;
+      border-radius: 16px; width: max-content; max-width: 310px; }
+    .map-legend summary { list-style: none; padding: 11px 13px; font-size: 11px; font-weight: 800; cursor: pointer; }
+    .map-legend summary::-webkit-details-marker { display: none; }
+    .map-legend summary::after { content: "⌄"; float: right; margin-left: 16px; }
+    .legend-list { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 13px; }
+    .legend-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-2); }
+    .legend-dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid white;
+      box-shadow: 0 0 0 1px #b6c9cd; display: inline-block; }
+    .legend-dot.yes, .status-dot.yes { background: var(--yes); }
+    .legend-dot.limited, .status-dot.limited { background: var(--limited); }
+    .legend-dot.no, .status-dot.no { background: var(--no); }
+    .legend-dot.unknown, .status-dot.unknown { background: var(--unknown); }
+    .maplibregl-ctrl-attrib { font-size: 10px !important; }
+    .maplibregl-ctrl-top-right { top: 12px; right: 12px; }
+    .maplibregl-ctrl-group { border-radius: 13px !important; overflow: hidden; box-shadow: var(--shadow) !important; }
+
+    .sidebar { min-height: 0; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line);
+      background: linear-gradient(165deg, #fff, #f8fbfa 72%); }
+    .side-top { flex: 0 0 auto; padding: 24px 22px 15px; }
+    .side-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .side-heading h2 { font-size: 25px; letter-spacing: -.055em; margin: 5px 0 1px; line-height: 1.2; }
+    .total-card { border-radius: 17px; background: var(--teal-soft); border: 1px solid #d0e9e5;
+      min-width: 83px; padding: 10px 12px; text-align: center; }
+    .total-card strong { display: block; font-size: 25px; line-height: 1; color: var(--teal-dark); letter-spacing: -.04em; }
+    .total-card span { display: block; margin-top: 4px; font-size: 10px; text-transform: uppercase;
+      font-weight: 750; letter-spacing: .08em; color: #4d7977; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 5px; margin-top: 19px;
+      border-radius: 14px; background: #edf3f2; }
+    .tabs button { min-height: 41px; border: 0; border-radius: 10px; background: transparent;
+      color: #57727c; font-size: 12px; font-weight: 750; }
+    .tabs button[aria-selected="true"] { background: #fff; color: var(--teal-dark); box-shadow: 0 3px 12px rgba(25, 57, 67, .09); }
+    .tabs button:disabled { opacity: .65; }
+    .tab-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: #c0d0d3 transparent; }
+    .filters { padding: 5px 22px 17px; flex: 0 0 auto; }
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; left: 13px; top: 13px; width: 18px; height: 18px; color: #78929b; pointer-events: none; }
+    .search-wrap input { border: 1px solid var(--line-strong); background: white; border-radius: 13px;
+      padding: 11px 12px 11px 41px; width: 100%; min-height: 45px; color: var(--ink); font-size: 13px; }
+    .search-wrap input::placeholder { color: #80949d; }
+    .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 13px; }
+    .filter-grid label { display: block; font-size: 11px; font-weight: 750; color: var(--ink-2); }
+    .filter-grid select { width: 100%; min-height: 40px; margin-top: 6px; padding: 8px 10px; color: var(--ink);
+      border: 1px solid var(--line-strong); border-radius: 11px; background: #fff; font-size: 12px; }
+    .chip-row { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 14px; }
+    .quick-chip { min-height: 33px; border: 1px solid #d6e3e2; background: #fff; border-radius: 999px;
+      padding: 7px 11px; font-size: 11px; font-weight: 750; color: #4f6c75; }
+    .quick-chip.active { background: #e4f4f0; border-color: #7bbcb0; color: #086052; }
+    .source-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+    .source-chip { display: flex; align-items: center; gap: 7px; border: 1px solid #d7e4e4;
+      background: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; color: #3d606b; padding: 7px 11px; }
+    .source-chip input { width: 15px; height: 15px; margin: 0; accent-color: var(--teal); }
+    .filter-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 13px; }
+    .small-button { min-height: 33px; border: 0; background: transparent; color: var(--teal);
+      font-size: 11px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+    .summary { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .result-heading { display: flex; justify-content: space-between; align-items: center; padding: 12px 22px;
+      border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .result-heading h3 { margin: 0; color: var(--ink); font-size: 13px; }
+    .result-heading span { font-size: 10px; color: var(--subtle); }
+    .results { display: grid; gap: 9px; padding: 14px 21px; margin: 0; list-style: none; }
+    .result-item button { display: grid; grid-template-columns: 37px minmax(0,1fr) 15px; align-items: center;
+      gap: 11px; width: 100%; padding: 12px 11px; background: white; text-align: left;
+      border: 1px solid #e0eaea; border-radius: 15px; min-height: 68px; box-shadow: 0 3px 11px rgba(22,65,73,.025);
+      transition: border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+    .result-item button:hover { background: #f3faf8; border-color: #9ccbc4; box-shadow: 0 6px 15px rgba(22,65,73,.06); }
+    .result-item button[aria-current="true"] { border-color: #1b928a; box-shadow: 0 0 0 2px #d1ece7; }
+    .result-icon { border-radius: 12px; width: 37px; height: 37px; display: grid; place-items: center;
+      background: #ecf5f4; color: #27717a; }
+    .result-icon svg { width: 19px; height: 19px; }
+    .result-name { display: block; font-size: 12px; font-weight: 750; color: var(--ink); line-height: 1.35; }
+    .result-meta { display: block; font-size: 10px; color: var(--muted); margin-top: 6px; }
+    .status-dot { width: 11px; height: 11px; border-radius: 50%; }
+    #more-results { align-self: center; margin: 2px 0 18px; background: white; border: 1px solid var(--line-strong);
+      border-radius: 12px; min-height: 40px; padding: 10px 18px; font-size: 12px; color: var(--teal-dark); font-weight: 750; }
+    .empty { margin: 15px 22px; background: #f3f7f6; border: 1px dashed #c7d9d8; border-radius: 15px;
+      padding: 20px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+    .details-content { padding: 2px 22px 26px; }
+    .back-link { min-height: 40px; border: 0; background: transparent; color: var(--teal);
+      padding: 10px 0; font-size: 12px; font-weight: 750; }
+    .place-heading { margin-top: 12px; }
+    .place-heading h3 { margin: 8px 0 12px; font-size: 25px; line-height: 1.2; letter-spacing: -.05em; }
+    .pill { display: inline-flex; border-radius: 999px; padding: 7px 11px; color: white;
+      font-weight: 750; font-size: 11px; }
+    .pill.yes { background: var(--yes); } .pill.limited { background: var(--limited); }
+    .pill.no { background: var(--no); } .pill.unknown { background: var(--unknown); }
+    .place-note { background: #f5f8f7; color: var(--ink-2); border-left: 3px solid #8cafb2;
+      border-radius: 0 11px 11px 0; padding: 11px 13px; margin-top: 17px; line-height: 1.55; font-size: 12px; }
+    .place-note.warning { background: #fff6e8; border-left-color: #aa7027; color: #77511d; }
+    .detail-card { border: 1px solid var(--line); border-radius: 16px; background: white;
+      padding: 17px; margin-top: 17px; }
+    .section-label { display: block; color: #50727c; font-size: 10px; text-transform: uppercase;
+      font-weight: 800; letter-spacing: .1em; }
+    .detail-grid { margin: 14px 0 0; display: grid; grid-template-columns: minmax(85px,37%) 1fr; gap: 12px; font-size: 12px; }
+    .detail-grid dt { color: var(--muted); font-weight: 650; }
+    .detail-grid dd { color: var(--ink); font-weight: 650; margin: 0; overflow-wrap: anywhere; }
+    .external-link { display: inline-flex; align-items: center; gap: 7px; margin-top: 15px; font-size: 12px; font-weight: 750; }
+    .primary-button { min-height: 42px; width: 100%; padding: 11px 15px; border: 0; border-radius: 12px;
+      background: var(--teal-dark); color: white; font-size: 12px; font-weight: 760; }
+    .primary-button:hover { background: #0b6871; }
+    .secondary-button { width: 100%; border: 1px solid var(--line-strong); border-radius: 12px;
+      background: white; color: var(--teal-dark); font-size: 12px; font-weight: 750; min-height: 40px; }
+    .media-warning { line-height: 1.55; font-size: 11px; color: var(--muted); margin: 10px 0 13px; }
+    .street-frame { width: 100%; height: 250px; border: 1px solid var(--line); border-radius: 12px; margin-top: 13px; }
+    .media-caption { font-size: 11px; color: var(--muted); line-height: 1.6; margin-top: 12px; }
+
+    .sidebar-footer { border-top: 1px solid var(--line); padding: 12px 21px; background: rgba(248,252,251,.96); }
+    .diagnostics { background: transparent; }
+    .diagnostics summary { font-size: 11px; font-weight: 750; color: var(--ink-2); cursor: pointer; }
+    .health { margin-top: 10px; display: grid; gap: 6px; }
+    .health-row { display: flex; gap: 10px; justify-content: space-between; font-size: 10px; line-height: 1.5; }
+    .health-row span { color: var(--muted); }
+    .health-row strong { color: var(--ink-2); text-align: right; overflow-wrap: anywhere; font-weight: 650; }
+    .warnings { font-size: 11px; color: #91611f; line-height: 1.5; margin: 7px 0 0; overflow-wrap: anywhere; }
+    .attribution-note { margin: 9px 0 0; font-size: 10px; line-height: 1.45; color: var(--subtle); }
+    @media(max-width: 1100px) {
+      .layout { grid-template-columns: minmax(0,1fr) 360px; }
+      .side-top { padding: 19px 17px 12px; }
+      .filters { padding-left: 17px; padding-right: 17px; }
+      .results { padding: 12px 16px; }
+      .result-heading { padding-left: 17px; padding-right: 17px; }
+      .details-content { padding-left: 17px; padding-right: 17px; }
+    }
+    @media(max-width: 820px) {
+      body { overflow: auto; min-height: 100dvh; }
+      .topbar { padding: 12px 14px; min-height: 75px; }
+      .brand-icon { width: 42px; height: 42px; border-radius: 13px; }
+      .region-tag { display: none; }
+      .layout { display: flex; flex-direction: column; min-height: auto; }
+      .map-shell { height: 50dvh; min-height: 330px; flex-shrink: 0; }
+      .sidebar { border-left: 0; border-top: 1px solid var(--line); min-height: 480px; }
+      .tab-panel { overflow: visible; }
+      .map-info { bottom: 14px; left: 12px; max-width: 230px; }
+      .map-legend { bottom: 70px; right: 12px; }
+      .map-toolbar { top: 12px; left: 12px; padding: 5px; }
+      .map-location { top: 75px; left: 13px; }
+    }
+    @media(max-width: 520px) {
+      .brand { gap: 9px; }
+      h1 { font-size: 16px; }
+      .eyebrow { font-size: 8px; }
+      .subheading { display: none; }
+      .language-label { flex-direction: column; gap: 3px; align-items: end; }
+      .language-label select { padding: 5px 7px; min-height: 34px; }
+      .map-toolbar { gap: 4px; }
+      .mode-control button { padding: 7px 10px; min-height: 34px; }
+      .map-action { padding: 7px 10px; min-height: 39px; }
+      .map-info span { display: none; }
+      .map-info { padding: 9px 11px; }
+      .map-legend { bottom: 59px; }
+      .filter-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media(prefers-reduced-transparency: reduce) {
+      .glass { background: white; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    }
+    @media(prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <h1>BUGA29 Accessibility Explorer</h1>
-    <p>Bacharach pilot area | OpenStreetMap + accessibility.cloud + Mapillary</p>
-  </header>
-  <div class="toolbar" aria-label="Map controls">
-    <div class="mode">
-      <button type="button" id="mode-2d" aria-pressed="false">2D map</button>
-      <button type="button" id="mode-3d" class="active" aria-pressed="true">3D map</button>
-    </div>
-    <label><input type="checkbox" id="show-osm" checked> OpenStreetMap</label>
-    <label><input type="checkbox" id="show-cloud" checked> accessibility.cloud</label>
-    <label for="rating">Accessibility:</label>
-    <select id="rating">
-      <option value="all">All</option>
-      <option value="yes">Accessible</option>
-      <option value="limited">Partially accessible</option>
-      <option value="no">Not accessible</option>
-      <option value="unknown">Unknown</option>
-    </select>
-    <button type="button" id="reset">Back to Bacharach</button>
-  </div>
-  <main class="layout">
-    <div id="map" role="region" aria-label="Interactive 3D map of Bacharach"></div>
-    <aside>
-      <div class="summary" id="summary" role="status" aria-live="polite">Loading locations...</div>
-      <h2 id="place-title">Select a place</h2>
-      <p class="muted" id="place-hint">Click a marker on the map to see its accessibility rating and inspect nearby street-level imagery.</p>
-      <div id="place-details"></div>
-      <div class="street" id="street-section" hidden>
-        <h2>Real surroundings</h2>
-        <p class="muted">Mapillary photos may be old or taken some distance from the selected place. They do not prove that an entrance or path is accessible.</p>
-        <button type="button" class="primary" id="street-button">Find nearby street images</button>
-        <div id="street-result" role="status" aria-live="polite"></div>
+  <a class="skip-link" href="#explore-panel">Skip map and explore places</a>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M5 8 13 4l7 4 7-4v19l-7 4-7-4-8 4V8Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+          <path d="M13 4v19M20 8v19" stroke="currentColor" stroke-width="2"/>
+          <circle cx="20" cy="13.5" r="3" fill="currentColor"/>
+        </svg>
       </div>
-      <p class="notice" id="warnings"></p>
+      <div>
+        <span class="eyebrow">BUGA 2029 · ACCESSIBILITY ATLAS</span>
+        <h1>BUGA29 Accessibility Explorer</h1>
+        <p class="subheading" id="subtitle">Explore Bacharach with accessibility information from OpenStreetMap and accessibility.cloud</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="region-tag" id="pilot-pill">Bacharach · Pilot area</span>
+      <label class="language-label"><span id="language-label">Language</span>
+        <select id="language" aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option></select>
+      </label>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="map-shell" aria-label="Interactive map">
+      <div id="map" role="region" aria-label="Map of Bacharach with clustered accessibility locations"></div>
+      <div class="map-toolbar glass" role="group" aria-label="Map controls">
+        <div class="mode-control">
+          <button id="mode-2d" type="button" class="active" aria-pressed="true">2D</button>
+          <button id="mode-3d" type="button" aria-pressed="false">3D</button>
+        </div>
+        <button type="button" id="reset" class="map-action">Reset view</button>
+      </div>
+      <div class="map-location glass" id="map-meta" aria-hidden="true">Bacharach · Rhine Valley</div>
+      <div class="map-info glass" aria-live="polite">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M12 2 3 7v12l9 4 9-4V7l-9-5Z" stroke="currentColor" stroke-width="1.6"/><path d="m3 7 9 4 9-4M12 11v12" stroke="currentColor" stroke-width="1.6"/></svg>
+        <div><strong id="map-info-title">Explore the Rhine Valley</strong><span id="map-info-sub">Click numbered clusters to zoom in</span></div>
+      </div>
+      <details class="map-legend glass" open>
+        <summary id="legend-title">Accessibility legend</summary>
+        <div class="legend-list">
+          <span class="legend-row"><span class="legend-dot yes"></span><span id="legend-yes">Accessible</span></span>
+          <span class="legend-row"><span class="legend-dot limited"></span><span id="legend-limited">Partially accessible</span></span>
+          <span class="legend-row"><span class="legend-dot no"></span><span id="legend-no">Not accessible</span></span>
+          <span class="legend-row"><span class="legend-dot unknown"></span><span id="legend-unknown">Unknown</span></span>
+        </div>
+      </details>
+    </section>
+    <aside class="sidebar" id="explore-panel" aria-label="Explore locations" tabindex="-1">
+      <div class="side-top">
+        <div class="side-heading">
+          <div><span class="eyebrow" id="explore-eyebrow">YOUR ACCESSIBILITY GUIDE</span><h2 id="search-heading">Explore places</h2></div>
+          <div class="total-card" aria-hidden="true"><strong id="visible-count">0</strong><span id="count-label">Places</span></div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Explorer panels">
+          <button id="tab-explore" type="button" role="tab" aria-controls="panel-explore" aria-selected="true" tabindex="0">Explore</button>
+          <button id="tab-details" type="button" role="tab" aria-controls="panel-details" aria-selected="false" tabindex="-1" disabled>Place details</button>
+        </div>
+      </div>
+      <section id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore">
+        <div class="filters">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m16.5 16.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input id="search" type="search" aria-label="Search places" placeholder="Search places, facilities or categories" autocomplete="off">
+          </div>
+          <div class="filter-grid">
+            <label><span id="rating-label">Accessibility</span><select id="rating">
+              <option value="all">All ratings</option><option value="yes">Accessible</option>
+              <option value="limited">Partially accessible</option><option value="no">Not accessible</option>
+              <option value="unknown">Unknown</option>
+            </select></label>
+            <label><span id="category-label">Category</span><select id="category"><option value="all">All categories</option></select></label>
+          </div>
+          <div class="chip-row" role="group" aria-label="Quick categories">
+            <button class="quick-chip active" type="button" data-quick="all" aria-pressed="true" id="quick-all">All places</button>
+            <button class="quick-chip" type="button" data-quick="food" aria-pressed="false" id="quick-food">Food</button>
+            <button class="quick-chip" type="button" data-quick="toilets" aria-pressed="false" id="quick-toilets">Toilets</button>
+            <button class="quick-chip" type="button" data-quick="transport" aria-pressed="false" id="quick-transport">Transport</button>
+            <button class="quick-chip" type="button" data-quick="outdoors" aria-pressed="false" id="quick-outdoors">Outdoors</button>
+          </div>
+          <div class="source-row" role="group" aria-label="Data sources">
+            <label class="source-chip"><input type="checkbox" id="show-osm" checked> OpenStreetMap</label>
+            <label class="source-chip"><input type="checkbox" id="show-cloud" checked> accessibility.cloud</label>
+          </div>
+          <div class="filter-bottom">
+            <p class="summary" id="summary" role="status" aria-live="polite">Loading places...</p>
+            <button class="small-button" type="button" id="clear">Reset filters</button>
+          </div>
+        </div>
+        <div class="result-heading"><h3 id="result-heading">Matching places</h3><span id="result-limit">SELECT A PLACE</span></div>
+        <ul class="results" id="results" aria-label="Matching places"></ul>
+        <button id="more-results" type="button" hidden>Show more places</button>
+      </section>
+      <section id="panel-details" class="tab-panel" role="tabpanel" aria-labelledby="tab-details" hidden>
+        <div class="details-content">
+          <button class="back-link" id="back-results" type="button">← Back to results</button>
+          <div class="place-heading"><span class="eyebrow" id="place-kicker">LOCATION DETAILS</span>
+            <h3 id="place-title" tabindex="-1">Select a place</h3>
+            <div id="place-rating"></div>
+          </div>
+          <p id="place-hint" class="place-note">Accessibility information is supplied by community data sources and may need independent verification.</p>
+          <div class="detail-card">
+            <span class="section-label" id="info-title">PLACE INFORMATION</span>
+            <dl id="details" class="detail-grid"></dl>
+            <div id="place-links"></div>
+          </div>
+          <section class="detail-card" id="street-section" hidden>
+            <span class="section-label" id="street-heading">STREET-LEVEL IMAGERY</span>
+            <p id="street-warning" class="media-warning">Street imagery can be old and may not show the exact entrance. It cannot confirm accessibility.</p>
+            <button id="street-button" type="button" class="primary-button">Explore nearby imagery</button>
+            <div id="street-result" role="status" aria-live="polite"></div>
+          </section>
+        </div>
+      </section>
+      <div class="sidebar-footer">
+        <details class="diagnostics">
+          <summary id="health-heading">Data source status</summary>
+          <div id="health" class="health" role="status" aria-live="polite"></div>
+          <p id="warnings" class="warnings"></p>
+        </details>
+        <p class="attribution-note" id="footnote">Geographic data: © OpenStreetMap contributors (ODbL). Basemap: OpenFreeMap. Accessibility: original providers. Images: Mapillary contributors.</p>
+      </div>
     </aside>
   </main>
-  <footer class="footnote">
-    Map and building data: &copy; OpenStreetMap contributors (ODbL), OpenFreeMap.
-    Accessibility data: original accessibility.cloud providers, subject to source licences.
-    Street-level photographs: Mapillary contributors.
-    3D buildings are approximate models, not verified architectural measurements.
-  </footer>
-
   <script type="module">
-    import * as maplibregl from "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs";
-    const CENTER = [7.7705002, 50.057556];
-    const COLORS = {yes:'#178047', limited:'#a66a00', no:'#ba3039', unknown:'#617386'};
-    const RATINGS = {yes:'Accessible', limited:'Partially accessible', no:'Not accessible', unknown:'Unknown'};
+    import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs';
 
+    const $ = id => document.getElementById(id);
+    const CENTER = [7.7705002, 50.057556];
+    const COLORS = {yes:'#16764d', limited:'#996315', no:'#b23c42', unknown:'#647788'};
+    const QUICK = {
+      all: null,
+      food: ['restaurant','cafe','fast_food','bar','pub','biergarten'],
+      toilets: ['toilets','toilet','restroom'],
+      transport: ['station','train_station','bus_station','bus_stop','platform','ferry_terminal','tram_stop'],
+      outdoors: ['park','playground','garden','viewpoint','picnic_site','attraction']
+    };
+    const WORDS = {
+      en:{
+        subtitle:'Explore Bacharach with accessibility information from OpenStreetMap and accessibility.cloud',
+        pilot:'Bacharach · Pilot area', language:'Language', explore:'Explore places',
+        eyebrow:'YOUR ACCESSIBILITY GUIDE', places:'Places', tabExplore:'Explore', tabDetails:'Place details',
+        search:'Search places, facilities or categories', rating:'Accessibility', category:'Category',
+        all:'All ratings', allCategories:'All categories', yes:'Accessible', limited:'Partially accessible',
+        no:'Not accessible', unknown:'Unknown', quickAll:'All places', quickFood:'Food',
+        quickToilets:'Toilets', quickTransport:'Transport', quickOutdoors:'Outdoors',
+        reset:'Reset view', resetFilters:'Reset filters', matches:'Matching places', choose:'SELECT A PLACE',
+        more:'Show more places', visible:'matching places', noResults:'No matching places. Try different filters.',
+        loading:'Loading places...', empty:'Choose a place from the map or search results.',
+        back:'Back to results', placeKicker:'LOCATION DETAILS', info:'PLACE INFORMATION',
+        status:'Reported accessibility', categoryWord:'Category', source:'Data sources', provider:'Provider',
+        licence:'Licence', coordinates:'Coordinates', record:'Open OpenStreetMap record',
+        caution:'Accessibility information is community-sourced and may need independent verification.',
+        conflict:'Sources disagree on this accessibility rating. Please verify before visiting.',
+        street:'STREET-LEVEL IMAGERY', streetWarning:'Photos may be old or taken away from the exact entrance. They do not verify accessibility.',
+        streetButton:'Explore nearby imagery', imageLoading:'Looking for nearby street imagery...',
+        imageNone:'No nearby street imagery was found.', imageLink:'View image on Mapillary',
+        imageDistance:'Distance', captured:'Captured', health:'Data source status',
+        mapTitle:'Explore the Rhine Valley', mapHint:'Click a numbered group to zoom in',
+        legend:'Accessibility legend', mapLocation:'Bacharach · Rhine Valley',
+        diagnosticsUnavailable:'Diagnostics unavailable', backup:'backup',
+        attribution:'Geographic data: © OpenStreetMap contributors (ODbL). Basemap: OpenFreeMap. Accessibility: original providers. Images: Mapillary contributors.',
+        state:{ok:'Live',cached:'Cached',stale:'Older cache',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'}
+      },
+      de:{
+        subtitle:'Bacharach entdecken mit Daten von OpenStreetMap und accessibility.cloud',
+        pilot:'Bacharach · Testgebiet', language:'Sprache', explore:'Orte entdecken',
+        eyebrow:'DEIN BARRIEREFREIHEITS-GUIDE', places:'Orte', tabExplore:'Entdecken', tabDetails:'Ortsdetails',
+        search:'Orte, Einrichtungen oder Kategorien suchen', rating:'Barrierefreiheit', category:'Kategorie',
+        all:'Alle Bewertungen', allCategories:'Alle Kategorien', yes:'Rollstuhlgerecht',
+        limited:'Teilweise rollstuhlgerecht', no:'Nicht rollstuhlgerecht', unknown:'Unbekannt',
+        quickAll:'Alle Orte', quickFood:'Gastronomie', quickToilets:'Toiletten',
+        quickTransport:'Verkehr', quickOutdoors:'Draußen', reset:'Karte zurücksetzen',
+        resetFilters:'Filter zurücksetzen', matches:'Gefundene Orte', choose:'ORT AUSWÄHLEN',
+        more:'Weitere Orte anzeigen', visible:'passende Orte', noResults:'Keine passenden Orte. Bitte Filter ändern.',
+        loading:'Orte werden geladen...', empty:'Wähle einen Ort auf der Karte oder in den Suchergebnissen.',
+        back:'Zurück zur Suche', placeKicker:'ORTSDETAILS', info:'ORTSINFORMATIONEN',
+        status:'Gemeldete Barrierefreiheit', categoryWord:'Kategorie', source:'Datenquellen', provider:'Anbieter',
+        licence:'Lizenz', coordinates:'Koordinaten', record:'OpenStreetMap-Eintrag öffnen',
+        caution:'Angaben zur Barrierefreiheit stammen aus Gemeinschaftsdaten und müssen eventuell geprüft werden.',
+        conflict:'Datenquellen widersprechen sich. Bitte die Barrierefreiheit vor dem Besuch prüfen.',
+        street:'STRAßENANSICHT', streetWarning:'Bilder können veraltet sein oder nicht den genauen Eingang zeigen. Sie belegen keine Barrierefreiheit.',
+        streetButton:'Straßenbilder in der Nähe ansehen', imageLoading:'Straßenbilder werden gesucht...',
+        imageNone:'Keine Straßenbilder in der Nähe gefunden.', imageLink:'Bild auf Mapillary ansehen',
+        imageDistance:'Entfernung', captured:'Aufgenommen', health:'Status der Datenquellen',
+        mapTitle:'Rheintal entdecken', mapHint:'Nummerierte Gruppen anklicken und hineinzoomen',
+        legend:'Legende Barrierefreiheit', mapLocation:'Bacharach · Rheintal',
+        diagnosticsUnavailable:'Diagnose nicht verfügbar', backup:'Ersatzserver',
+        attribution:'Geodaten: © OpenStreetMap-Mitwirkende (ODbL). Grundkarte: OpenFreeMap. Barrierefreiheit: jeweilige Datenanbieter. Bilder: Mapillary-Mitwirkende.',
+        state:{ok:'Live',cached:'Cache',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'}
+      }
+    };
+    let lang = localStorage.getItem('buga-language') === 'de' ? 'de' : 'en';
+    let places = [], filtered = [], selected = null, ready = false, threeD = false, lastStats = null;
+    let quickFilter = 'all', visibleLimit = 40, activeTab = 'explore', imagesRequest = 0;
+    const t = key => WORDS[lang][key] || key;
+    const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const map = new maplibregl.Map({
       container: 'map',
       style: 'https://tiles.openfreemap.org/styles/bright',
-      center: CENTER,
-      zoom: 16,
-      pitch: 60,
-      bearing: -20,
-      canvasContextAttributes: {antialias: true}
+      center: CENTER, zoom: 15.1, pitch: 0, bearing: 0,
+      canvasContextAttributes: {antialias:true},
+      attributionControl: true
     });
-    map.addControl(new maplibregl.NavigationControl(), 'top-right');
-    map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
+    map.addControl(new maplibregl.NavigationControl({showCompass:true}), 'top-right');
+    map.addControl(new maplibregl.ScaleControl({maxWidth:95}), 'bottom-left');
 
-    let places = [];
-    let markers = [];
-    let selected = null;
-    let mapReady = false;
-
-    function escapeHTML(value) {
-      return String(value ?? '').replace(/[&<>"']/g, char => ({
-        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-      })[char]);
+    function elem(tag, value, parent, cls) {
+      const node = document.createElement(tag);
+      if (value !== undefined) node.textContent = String(value ?? '');
+      if (cls) node.className = cls;
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+    function safeLink(value) {
+      try { const u = new URL(value); return u.protocol === 'https:' ? u.href : null; }
+      catch { return null; }
+    }
+    function rating(value) {
+      return Object.hasOwn(COLORS, value) ? value : 'unknown';
+    }
+    function categoryName(value) {
+      return String(value || 'other').replaceAll('_',' ').replace(/\b\w/g, m => m.toUpperCase());
+    }
+    function displaySource(place) {
+      return (place.sources || [place.source]).map(x => x === 'osm' ? 'OpenStreetMap' : 'accessibility.cloud').join(' + ');
+    }
+    function animate(camera) {
+      if (reducedMotion()) map.jumpTo(camera);
+      else map.easeTo({...camera, duration:650});
+    }
+    function switchTab(tab, focus=false) {
+      if (tab === 'details' && !selected) return;
+      activeTab = tab;
+      for (const name of ['explore','details']) {
+        const active = name === tab;
+        $('tab-'+name).setAttribute('aria-selected', String(active));
+        $('tab-'+name).tabIndex = active ? 0 : -1;
+        $('panel-'+name).hidden = !active;
+      }
+      if (focus) $('tab-'+tab).focus();
+    }
+    $('tab-explore').onclick = () => switchTab('explore');
+    $('tab-details').onclick = () => switchTab('details');
+    $('back-results').onclick = () => switchTab('explore', true);
+    for (const tab of ['tab-explore','tab-details']) {
+      $(tab).addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        if (tab === 'tab-explore' && selected) switchTab('details', true);
+        else switchTab('explore', true);
+      });
     }
 
-    function add3DBuildings() {
+    function addBuildings() {
       if (!map.getSource('buga-buildings')) {
-        map.addSource('buga-buildings', {
-          type: 'vector', url: 'https://tiles.openfreemap.org/planet'
-        });
+        map.addSource('buga-buildings', {type:'vector', url:'https://tiles.openfreemap.org/planet'});
       }
-      const firstLabel = map.getStyle().layers.find(layer =>
-        layer.type === 'symbol' && layer.layout && layer.layout['text-field']
-      );
+      const label = map.getStyle().layers.find(layer => layer.type === 'symbol' && layer.layout && layer.layout['text-field']);
       map.addLayer({
-        id: 'buga-3d-buildings',
-        type: 'fill-extrusion',
-        source: 'buga-buildings',
-        'source-layer': 'building',
-        minzoom: 15,
-        filter: ['!=', ['get', 'hide_3d'], true],
-        paint: {
-          'fill-extrusion-color': '#a7b5c3',
-          'fill-extrusion-opacity': 0.74,
-          'fill-extrusion-height': [
-            'interpolate', ['linear'], ['zoom'], 15, 0, 16,
-            ['coalesce', ['get', 'render_height'], 8]
-          ],
-          'fill-extrusion-base': [
-            'interpolate', ['linear'], ['zoom'], 15, 0, 16,
-            ['coalesce', ['get', 'render_min_height'], 0]
-          ]
+        id:'buga-3d-buildings', type:'fill-extrusion', source:'buga-buildings', 'source-layer':'building',
+        minzoom:15, paint:{
+          'fill-extrusion-color':'#9eaeb7', 'fill-extrusion-opacity':.68,
+          'fill-extrusion-height':['interpolate',['linear'],['zoom'],15,0,16,['coalesce',['get','render_height'],8]],
+          'fill-extrusion-base':['interpolate',['linear'],['zoom'],15,0,16,['coalesce',['get','render_min_height'],0]]
         }
-      }, firstLabel ? firstLabel.id : undefined);
+      }, label ? label.id : undefined);
     }
-
-    map.on('load', () => {
-      mapReady = true;
-      try { add3DBuildings(); }
-      catch (error) { document.getElementById('warnings').textContent = '3D buildings could not load: ' + error.message; }
-      renderMarkers();
+    function addPlaceLayers() {
+      map.addSource('places', {
+        type:'geojson',
+        data:{type:'FeatureCollection',features:[]},
+        cluster:true, clusterMaxZoom:16, clusterRadius:48
+      });
+      map.addLayer({
+        id:'clusters',type:'circle',source:'places',filter:['has','point_count'],
+        paint:{
+          'circle-color':['step',['get','point_count'],'#147e82',18,'#0c6973',60,'#164e63'],
+          'circle-radius':['step',['get','point_count'],20,18,25,60,32],
+          'circle-stroke-width':3,'circle-stroke-color':'#fff',
+          'circle-opacity':.97
+        }
+      });
+      map.addLayer({
+        id:'cluster-count',type:'symbol',source:'places',filter:['has','point_count'],
+        layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Open Sans Bold','Arial Unicode MS Bold']},
+        paint:{'text-color':'#fff'}
+      });
+      map.addLayer({
+        id:'place-halo',type:'circle',source:'places',filter:['!',['has','point_count']],
+        paint:{'circle-radius':11,'circle-color':'#153f4a','circle-opacity':.14,'circle-blur':.45}
+      });
+      map.addLayer({
+        id:'place-points',type:'circle',source:'places',filter:['!',['has','point_count']],
+        paint:{
+          'circle-radius':['interpolate',['linear'],['zoom'],12,5.5,16,8.5,18,10],
+          'circle-color':['match',['get','wheelchair'],'yes',COLORS.yes,'limited',COLORS.limited,'no',COLORS.no,COLORS.unknown],
+          'circle-stroke-color':'#fff','circle-stroke-width':2.1
+        }
+      });
+      map.addSource('selected-place',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+      map.addLayer({
+        id:'selected-ring',type:'circle',source:'selected-place',
+        paint:{'circle-radius':16,'circle-color':'#fff','circle-opacity':.2,
+          'circle-stroke-color':'#087a82','circle-stroke-width':4}
+      });
+      map.on('click','clusters',async e=>{
+        const feature=e.features && e.features[0];
+        if (!feature) return;
+        try {
+          const zoom = await map.getSource('places').getClusterExpansionZoom(feature.properties.cluster_id);
+          animate({center:feature.geometry.coordinates,zoom:Math.min(zoom+0.3,18)});
+        } catch { animate({center:feature.geometry.coordinates,zoom:map.getZoom()+1.5}); }
+      });
+      map.on('click','place-points',e=>{
+        const feature=e.features && e.features[0];
+        if (!feature) return;
+        const place = places.find(p=>String(p.id)===String(feature.properties.uid));
+        if (place) choosePlace(place);
+      });
+      for (const layer of ['clusters','cluster-count','place-points']) {
+        map.on('mouseenter',layer,()=>map.getCanvas().style.cursor='pointer');
+        map.on('mouseleave',layer,()=>map.getCanvas().style.cursor='');
+      }
+    }
+    function updateMapData() {
+      if (!ready || !map.getSource('places')) return;
+      const features = filtered.filter(p=>Number.isFinite(p.lon)&&Number.isFinite(p.lat)).map(p=>({
+        type:'Feature',
+        geometry:{type:'Point',coordinates:[p.lon,p.lat]},
+        properties:{uid:String(p.id),wheelchair:rating(p.wheelchair),name:p.name}
+      }));
+      map.getSource('places').setData({type:'FeatureCollection',features});
+      const match = selected && filtered.some(p=>p.id===selected.id);
+      const selectedFeature = match ? features.find(f=>f.properties.uid===String(selected.id)) : null;
+      map.getSource('selected-place').setData({type:'FeatureCollection',features:selectedFeature?[selectedFeature]:[]});
+    }
+    // Map points must not depend on the optional 3D building source.
+    // Some browsers restore the previous WebGL context, so initialise the
+    // GeoJSON point layers first and leave 3D buildings hidden by default.
+    function initializeMapLayers() {
+      if (ready) return;
+      try {
+        addPlaceLayers();
+        ready = true;
+        updateMapData();
+      } catch (error) {
+        console.warn('Could not initialize accessibility markers', error);
+        return;
+      }
+      try {
+        addBuildings();
+        if (map.getLayer('buga-3d-buildings')) {
+          map.setLayoutProperty('buga-3d-buildings','visibility','none');
+        }
+      } catch (error) {
+        console.warn('Optional 3D buildings unavailable', error);
+      }
+    }
+    map.on('load', initializeMapLayers);
+    map.on('error',e=>{
+      if (!e.error) return;
+      console.warn('Map resource issue',e.error.message || 'unknown');
     });
-
-    function setMode(threeD) {
-      map.easeTo({pitch: threeD ? 60 : 0, bearing: threeD ? -20 : 0, duration: 650});
-      document.getElementById('mode-2d').classList.toggle('active', !threeD);
-      document.getElementById('mode-3d').classList.toggle('active', threeD);
-      document.getElementById('mode-2d').setAttribute('aria-pressed', String(!threeD));
-      document.getElementById('mode-3d').setAttribute('aria-pressed', String(threeD));
+    function setMode(enabled) {
+      threeD=enabled;
+      animate({pitch:enabled?54:0,bearing:enabled?-17:0});
+      for (const [id,on] of [['mode-2d',!enabled],['mode-3d',enabled]]) {
+        $(id).classList.toggle('active',on);
+        $(id).setAttribute('aria-pressed',String(on));
+      }
       if (map.getLayer('buga-3d-buildings')) {
-        map.setLayoutProperty('buga-3d-buildings', 'visibility', threeD ? 'visible' : 'none');
+        map.setLayoutProperty('buga-3d-buildings','visibility',enabled?'visible':'none');
       }
+      updateMapData();
     }
-    document.getElementById('mode-2d').onclick = () => setMode(false);
-    document.getElementById('mode-3d').onclick = () => setMode(true);
-    document.getElementById('reset').onclick = () => map.flyTo({center:CENTER, zoom:16, duration:700});
+    $('mode-2d').onclick=()=>setMode(false);
+    $('mode-3d').onclick=()=>setMode(true);
+    $('reset').onclick=()=>animate({center:CENTER,zoom:15.1,pitch:threeD?54:0,bearing:threeD?-17:0});
 
-    function renderMarkers() {
-      if (!mapReady) return;
-      markers.forEach(marker => marker.remove());
-      markers = [];
-      const showOSM = document.getElementById('show-osm').checked;
-      const showCloud = document.getElementById('show-cloud').checked;
-      const filter = document.getElementById('rating').value;
-      const visible = places.filter(place =>
-        ((place.source === 'osm' && showOSM) || (place.source === 'cloud' && showCloud)) &&
-        (filter === 'all' || place.wheelchair === filter)
+    function updateCategories() {
+      const previous=$('category').value;
+      const values=[...new Set(places.map(p=>p.category).filter(Boolean))].sort();
+      $('category').replaceChildren(new Option(t('allCategories'),'all'));
+      for (const value of values) $('category').add(new Option(categoryName(value),value));
+      $('category').value=values.includes(previous)?previous:'all';
+    }
+    function matchesQuick(place) {
+      const allowed=QUICK[quickFilter];
+      return !allowed || allowed.some(token=>String(place.category||'').toLowerCase().includes(token));
+    }
+    function renderList() {
+      const list=$('results');
+      list.replaceChildren();
+      $('visible-count').textContent=filtered.length.toLocaleString(lang==='de'?'de-DE':'en-US');
+      $('result-limit').textContent=filtered.length>visibleLimit?String(visibleLimit)+' / '+String(filtered.length):t('choose');
+      for (const place of filtered.slice(0,visibleLimit)) {
+        const li=elem('li',undefined,list,'result-item');
+        const button=elem('button',undefined,li);
+        button.type='button';
+        button.setAttribute('aria-current',String(Boolean(selected&&selected.id===place.id)));
+        const icon=elem('span',undefined,button,'result-icon');
+        icon.setAttribute('aria-hidden','true');
+        icon.innerHTML='<svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>';
+        const info=elem('span',undefined,button);
+        elem('span',place.name,info,'result-name');
+        elem('small',categoryName(place.category)+' · '+t(rating(place.wheelchair)),info,'result-meta');
+        const dot=elem('span',undefined,button,'status-dot '+rating(place.wheelchair));
+        dot.setAttribute('aria-hidden','true');
+        button.addEventListener('click',()=>choosePlace(place));
+      }
+      if (!filtered.length) elem('li',t('noResults'),list,'empty');
+      $('summary').textContent=String(filtered.length)+' '+t('visible');
+      $('more-results').hidden=filtered.length<=visibleLimit;
+      $('more-results').textContent=t('more');
+    }
+    function applyFilters() {
+      const q=$('search').value.trim().toLocaleLowerCase();
+      const category=$('category').value;
+      const access=$('rating').value;
+      const sources={osm:$('show-osm').checked,cloud:$('show-cloud').checked};
+      filtered=places.filter(p=>
+        (p.sources||[p.source]).some(source=>sources[source]) &&
+        (access==='all'||rating(p.wheelchair)===access) &&
+        (category==='all'||p.category===category) &&
+        matchesQuick(p) &&
+        (!q||(String(p.name)+' '+categoryName(p.category)).toLocaleLowerCase().includes(q))
       );
-      for (const place of visible) {
-        if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) continue;
-        const element = document.createElement('button');
-        element.type = 'button';
-        element.className = 'map-marker ' + place.source;
-        element.style.backgroundColor = COLORS[place.wheelchair] || COLORS.unknown;
-        element.setAttribute('aria-label', `${place.name}: ${RATINGS[place.wheelchair] || 'Unknown'}`);
-        element.title = place.name;
-        element.addEventListener('click', () => choosePlace(place));
-        const marker = new maplibregl.Marker({element, anchor:'center'})
-          .setLngLat([place.lon, place.lat]).addTo(map);
-        markers.push(marker);
-      }
-      const osm = visible.filter(p => p.source === 'osm').length;
-      const cloud = visible.filter(p => p.source === 'cloud').length;
-      document.getElementById('summary').textContent =
-        `${visible.length} visible places (${osm} OSM, ${cloud} accessibility.cloud). Two sources may contain the same place.`;
+      renderList();
+      updateMapData();
     }
-    for (const id of ['show-osm', 'show-cloud', 'rating']) {
-      document.getElementById(id).addEventListener('change', renderMarkers);
+    $('search').addEventListener('input',()=>{visibleLimit=40;applyFilters();});
+    for(const id of ['rating','category','show-osm','show-cloud']) {
+      $(id).addEventListener('change',()=>{visibleLimit=40;applyFilters();});
     }
-
-    function choosePlace(place) {
-      selected = place;
-      document.getElementById('place-title').textContent = place.name;
-      document.getElementById('place-hint').textContent = 'Location details and accessibility information';
-      document.getElementById('place-details').innerHTML = `
-        <span class="badge ${escapeHTML(place.wheelchair)}">${escapeHTML(RATINGS[place.wheelchair] || 'Unknown')}</span>
-        <dl class="detail">
-          <dt>Category</dt><dd>${escapeHTML(place.category)}</dd>
-          <dt>Data layer</dt><dd>${place.source === 'osm' ? 'OpenStreetMap' : 'accessibility.cloud'}</dd>
-          <dt>Provider</dt><dd>${escapeHTML(place.provider)}</dd>
-          <dt>Licence</dt><dd>${escapeHTML(place.license)}</dd>
-          <dt>Coordinates</dt><dd>${place.lat.toFixed(6)}, ${place.lon.toFixed(6)}</dd>
-        </dl>
-        ${place.url ? `<a href="${escapeHTML(place.url)}" target="_blank" rel="noopener noreferrer">View OpenStreetMap record</a>` : ''}
-      `;
-      document.getElementById('street-section').hidden = false;
-      document.getElementById('street-result').replaceChildren();
-      map.flyTo({center:[place.lon,place.lat], zoom:Math.max(map.getZoom(),16), duration:600});
-    }
-
-    document.getElementById('street-button').addEventListener('click', async () => {
-      if (!selected) return;
-      const place = selected;
-      const output = document.getElementById('street-result');
-      output.textContent = 'Searching for nearby street images...';
-      const directLink = 'https://www.mapillary.com/app/?lat=' +
-        place.lat.toFixed(6) + '&lng=' + place.lon.toFixed(6) + '&z=17';
-      try {
-        const url = '/api/streetview?lat=' + encodeURIComponent(place.lat) + '&lon=' + encodeURIComponent(place.lon);
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Request failed (HTTP ' + response.status + ')');
-        const data = await response.json();
-        if (selected !== place) return;
-        if (data.status !== 'ok') {
-          output.innerHTML = `<p class="notice">${escapeHTML(data.message || 'No street-level imagery available nearby.')}</p>
-            <p><a href="${escapeHTML(directLink)}" target="_blank" rel="noopener noreferrer">Explore this area on Mapillary</a></p>`;
-          return;
+    for (const chip of document.querySelectorAll('[data-quick]')) {
+      chip.addEventListener('click',()=>{
+        quickFilter=chip.dataset.quick;
+        for (const item of document.querySelectorAll('[data-quick]')) {
+          const on=item.dataset.quick===quickFilter;
+          item.classList.toggle('active',on);
+          item.setAttribute('aria-pressed',String(on));
         }
-        output.innerHTML = `
-          <p class="muted">Nearest image: about ${data.distance_m} m away.
-          ${data.captured_at ? 'Captured on ' + escapeHTML(data.captured_at) + '.' : 'Capture date unknown.'}</p>
-          <iframe title="Mapillary street-level imagery" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="${escapeHTML(data.embed_url)}"></iframe>
-          <p><a href="${escapeHTML(data.view_url)}" target="_blank" rel="noopener noreferrer">Open this photo in Mapillary</a></p>`;
-      } catch (error) {
-        output.innerHTML = `<p class="notice">${escapeHTML(error.message)}</p>
-          <p><a href="${escapeHTML(directLink)}" target="_blank" rel="noopener noreferrer">Explore this area on Mapillary</a></p>`;
-      }
-    });
+        visibleLimit=40; applyFilters();
+      });
+    }
+    $('clear').onclick=()=>{
+      $('search').value='';$('rating').value='all';$('category').value='all';
+      $('show-osm').checked=true;$('show-cloud').checked=true;
+      quickFilter='all';
+      document.querySelector('[data-quick="all"]').click();
+      $('search').focus();
+    };
+    $('more-results').onclick=()=>{
+      visibleLimit+=40;
+      renderList();
+    };
 
-    async function loadPlaces() {
+    function detailRow(title,value,definitionList) {
+      elem('dt',title,definitionList);
+      elem('dd',value??t('unknown'),definitionList);
+    }
+    function choosePlace(place) {
+      selected=place;
+      imagesRequest++;
+      $('tab-details').disabled=false;
+      $('place-title').textContent=place.name;
+      $('place-rating').replaceChildren();
+      elem('span',t(rating(place.wheelchair)),$('place-rating'),'pill '+rating(place.wheelchair));
+      $('place-hint').textContent=place.conflict?t('conflict'):t('caution');
+      $('place-hint').classList.toggle('warning',Boolean(place.conflict));
+      $('details').replaceChildren();
+      detailRow(t('categoryWord'),categoryName(place.category),$('details'));
+      detailRow(t('status'),t(rating(place.wheelchair)),$('details'));
+      detailRow(t('source'),displaySource(place),$('details'));
+      detailRow(t('provider'),place.provider,$('details'));
+      detailRow(t('licence'),place.license,$('details'));
+      if(Number.isFinite(place.lat)&&Number.isFinite(place.lon)) {
+        detailRow(t('coordinates'),place.lat.toFixed(6)+', '+place.lon.toFixed(6),$('details'));
+      }
+      if (Array.isArray(place.source_records)) {
+        for(const record of place.source_records) detailRow(record.provider,t(rating(record.wheelchair)),$('details'));
+      }
+      $('place-links').replaceChildren();
+      const link=safeLink(place.url);
+      if(link) {
+        const a=elem('a',t('record')+' ↗',$('place-links'),'external-link');
+        a.href=link;a.target='_blank';a.rel='noopener noreferrer';
+      }
+      $('street-section').hidden=false;
+      $('street-result').replaceChildren();
+      switchTab('details');
+      renderList();
+      updateMapData();
+      animate({center:[place.lon,place.lat],zoom:Math.max(map.getZoom(),16.1)});
+      if(window.matchMedia('(max-width:820px)').matches) $('explore-panel').scrollIntoView({behavior:reducedMotion()?'instant':'smooth'});
+      $('place-title').focus({preventScroll:true});
+    }
+    async function photo() {
+      if (!selected) return;
+      const place=selected, id=++imagesRequest;
+      const container=$('street-result');
+      container.replaceChildren();
+      elem('p',t('imageLoading'),container,'media-caption');
       try {
-        const response = await fetch('/api/places');
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const data = await response.json();
-        places = data.places || [];
-        document.getElementById('warnings').textContent = (data.warnings || []).join(' | ');
-        renderMarkers();
-      } catch (error) {
-        document.getElementById('summary').textContent = 'Could not load accessibility places';
-        document.getElementById('warnings').textContent = error.message;
+        const response=await fetch('/api/streetview?lat='+encodeURIComponent(place.lat)+'&lon='+encodeURIComponent(place.lon));
+        if (!response.ok) throw new Error('HTTP '+response.status);
+        const data=await response.json();
+        if (id!==imagesRequest) return;
+        container.replaceChildren();
+        if (data.status==='ok') {
+          const summary=t('imageDistance')+': '+data.distance_m+' m'+(data.captured_at?' · '+t('captured')+': '+data.captured_at:'');
+          elem('p',summary+(data.stale?' (cached)':''),container,'media-caption');
+          const url=safeLink(data.embed_url);
+          if (url && new URL(url).hostname==='www.mapillary.com') {
+            const frame=elem('iframe',undefined,container,'street-frame');
+            frame.src=url;frame.title=t('street');frame.loading='lazy';
+            frame.referrerPolicy='strict-origin-when-cross-origin';
+          }
+          const a=elem('a',t('imageLink')+' ↗',container,'external-link');
+          a.href=safeLink(data.view_url)||'https://www.mapillary.com/';
+          a.target='_blank';a.rel='noopener noreferrer';
+        } else {
+          elem('p',data.message||t('imageNone'),container,'media-caption');
+        }
+      } catch(error) {
+        if (id!==imagesRequest) return;
+        container.replaceChildren();
+        elem('p',t('imageNone'),container,'media-caption');
+      }
+      refreshHealth();
+    }
+    $('street-button').onclick=photo;
+
+    async function updateHealth(data) {
+      $('health').replaceChildren();
+      if (!data) {elem('p',t('diagnosticsUnavailable'),$('health'));return;}
+      for (const [name,value] of Object.entries(data.sources||{})) {
+        const row=elem('div',undefined,$('health'),'health-row');
+        elem('span',name==='osm'?'OpenStreetMap':name==='cloud'?'accessibility.cloud':'Mapillary',row);
+        let valueText=WORDS[lang].state[value.status]||value.status||'Unknown';
+        if(value.age_seconds!=null) valueText+=' ('+Math.floor(value.age_seconds/60)+' min)';
+        if(name==='osm'&&value.server) valueText+=' · '+value.server+(value.fallback_used?' ('+t('backup')+')':'');
+        if(value.error) valueText+=' · '+value.error;
+        elem('strong',valueText,row);
       }
     }
-    loadPlaces();
+    async function refreshHealth() {
+      try {
+        const response=await fetch('/api/health');
+        if(!response.ok)throw Error('Status unavailable');
+        lastStats=await response.json();
+        updateHealth(lastStats);
+      } catch {updateHealth(null);}
+    }
+    function translate() {
+      document.documentElement.lang=lang;
+      const labels={
+        'subtitle':'subtitle','pilot-pill':'pilot','language-label':'language','search-heading':'explore',
+        'explore-eyebrow':'eyebrow','count-label':'places','tab-explore':'tabExplore','tab-details':'tabDetails',
+        'rating-label':'rating','category-label':'category','quick-all':'quickAll','quick-food':'quickFood',
+        'quick-toilets':'quickToilets','quick-transport':'quickTransport','quick-outdoors':'quickOutdoors',
+        'reset':'reset','clear':'resetFilters','result-heading':'matches','more-results':'more',
+        'back-results':'back','place-kicker':'placeKicker','info-title':'info','street-heading':'street',
+        'street-warning':'streetWarning','street-button':'streetButton','health-heading':'health',
+        'map-info-title':'mapTitle','map-info-sub':'mapHint','legend-title':'legend','legend-yes':'yes',
+        'legend-limited':'limited','legend-no':'no','legend-unknown':'unknown','map-meta':'mapLocation',
+        'footnote':'attribution'
+      };
+      for (const [id,key] of Object.entries(labels)) $(id).textContent=t(key);
+      $('search').placeholder=t('search');
+      $('search').setAttribute('aria-label',t('search'));
+      const options=['all','yes','limited','no','unknown'];
+      for (let i=0;i<options.length;i++) $('rating').options[i].textContent=t(options[i]);
+      updateCategories();
+      if (selected) choosePlace(selected);
+      applyFilters();
+      updateHealth(lastStats);
+    }
+    $('language').value=lang;
+    $('language').onchange=()=>{
+      lang=$('language').value;
+      localStorage.setItem('buga-language',lang);
+      translate();
+    };
+    async function load() {
+      $('summary').textContent=t('loading');
+      try {
+        const response=await fetch('/api/places');
+        if (!response.ok) throw new Error('HTTP '+response.status);
+        const data=await response.json();
+        places=Array.isArray(data.places)?data.places:[];
+        $('warnings').textContent=(data.warnings||[]).join(' · ');
+        updateCategories();
+        applyFilters();
+        refreshHealth();
+      } catch {
+        $('summary').textContent=t('diagnosticsUnavailable');
+        refreshHealth();
+      }
+    }
+    if(window.matchMedia('(max-width:820px)').matches) {
+      document.querySelector('.map-legend').removeAttribute('open');
+    }
+    translate();
+    load();
+    window.addEventListener('resize',()=>map.resize());
+    // Browsers can restore an old WebGL page from the back/forward cache.
+    // Reset 2D mode and redraw places if the page is restored that way.
+    window.addEventListener('pageshow',event=>{
+      if (!event.persisted) return;
+      threeD=false;
+      map.jumpTo({pitch:0,bearing:0});
+      $('mode-2d').classList.add('active');
+      $('mode-2d').setAttribute('aria-pressed','true');
+      $('mode-3d').classList.remove('active');
+      $('mode-3d').setAttribute('aria-pressed','false');
+      if (map.getLayer('buga-3d-buildings')) {
+        map.setLayoutProperty('buga-3d-buildings','visibility','none');
+      }
+      map.resize();
+      updateMapData();
+    });
   </script>
 </body>
 </html>

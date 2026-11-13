@@ -1,0 +1,142 @@
+"""Regression tests that do not require real tokens or internet access."""
+import asyncio
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+import httpx
+from fastapi.testclient import TestClient
+
+import app
+import phase1
+
+
+OSM = {
+    "type": "node", "id": 42, "lat": 50.0575, "lon": 7.7705,
+    "tags": {"amenity": "cafe", "name": "Test Cafe", "wheelchair": "yes"},
+}
+CLOUD = {
+    "type": "Feature", "id": "abc",
+    "geometry": {"type": "Point", "coordinates": [7.7705, 50.0575]},
+    "properties": {
+        "name": "Test Cafe", "category": "cafe",
+        "originalId": "node/42",
+        "accessibility": {"accessibleWith": {"wheelchair": "no"}},
+    },
+}
+
+
+class NormalizationTests(unittest.TestCase):
+    def test_wheelchair_values(self):
+        self.assertEqual(phase1.wheelchair("yes"), "yes")
+        self.assertEqual(phase1.wheelchair("limited"), "limited")
+        self.assertEqual(phase1.wheelchair("no"), "no")
+        self.assertEqual(phase1.wheelchair(None), "unknown")
+
+    def test_invalid_geometry_is_skipped(self):
+        bad = dict(OSM, lat="not a coordinate")
+        self.assertIsNone(phase1.normalize_osm(bad))
+        bad_cloud = {"geometry": {"type": "LineString", "coordinates": []}, "properties": {}}
+        self.assertIsNone(phase1.normalize_cloud(bad_cloud))
+
+    def test_original_id_deduplication_preserves_conflict(self):
+        osm = phase1.normalize_osm(OSM)
+        cloud = phase1.normalize_cloud(CLOUD)
+        merged = phase1.merge_places([osm], [cloud])
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["source"], "merged")
+        self.assertTrue(merged[0]["conflict"])
+        self.assertEqual(merged[0]["wheelchair"], "unknown")
+        self.assertEqual(len(merged[0]["source_records"]), 2)
+
+    def test_distinct_locations_not_merged(self):
+        osm = phase1.normalize_osm(OSM)
+        moved = dict(CLOUD, geometry={"type": "Point", "coordinates": [7.7905, 50.0675]},
+                     properties={**CLOUD["properties"], "originalId": None})
+        cloud = phase1.normalize_cloud(moved)
+        self.assertEqual(len(phase1.merge_places([osm], [cloud])), 2)
+
+
+class CacheTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old_db = phase1.DB_PATH
+        phase1.DB_PATH = Path(self.tmp.name) / "test.sqlite3"
+
+    async def asyncTearDown(self):
+        phase1.DB_PATH = self.old_db
+        self.tmp.cleanup()
+
+    async def test_persistent_cache(self):
+        phase1.cache_write("test", [{"id": 1}])
+        self.assertEqual(phase1.cache_read("test")["data"], [{"id": 1}])
+
+    async def test_fallback_to_stale_when_upstream_fails(self):
+        phase1.cache_write("source", [{"id": "from-cache"}])
+        with patch.object(phase1, "TTL_SECONDS", -1):
+            store = phase1.SourceStore()
+            async def failing_fetch():
+                raise httpx.ConnectTimeout("simulated timeout")
+            result = await store.load("source", failing_fetch)
+            self.assertEqual(result[0]["id"], "from-cache")
+            self.assertEqual(store.status["source"]["status"], "stale")
+
+    async def test_timeout_error_without_cache(self):
+        store = phase1.SourceStore()
+        async def failing_fetch():
+            raise httpx.ReadTimeout("simulated timeout")
+        result = await store.load("absent", failing_fetch)
+        self.assertEqual(result, [])
+        self.assertEqual(store.status["absent"]["status"], "error")
+
+    async def test_http_retry_eventually_succeeds(self):
+        calls = 0
+        def handler(request):
+            nonlocal calls
+            calls += 1
+            return httpx.Response(503 if calls == 1 else 200, json={"ok": True})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with patch.object(phase1.asyncio, "sleep", new_callable=AsyncMock):
+                response = await phase1.request_with_retry(client, "GET", "https://example.test")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(calls, 2)
+
+    async def test_token_never_in_safe_error(self):
+        request = httpx.Request("GET", "https://example.test/?appToken=SECRET")
+        response = httpx.Response(401, request=request)
+        error = httpx.HTTPStatusError("request failed", request=request, response=response)
+        self.assertEqual(phase1.safe_error(error), "HTTP 401")
+
+
+class EndpointTests(unittest.TestCase):
+    def test_home_and_health(self):
+        client = TestClient(app.app)
+        self.assertEqual(client.get("/").status_code, 200)
+        health = client.get("/api/health").json()
+        self.assertIn("sources", health)
+        self.assertIn("cloud", health["sources"])
+        self.assertNotIn("SECRET", str(health))
+
+    def test_places_response_schema_without_network(self):
+        client = TestClient(app.app)
+        sample = phase1.normalize_osm(OSM)
+        with patch.object(app.store, "load", new_callable=AsyncMock, side_effect=[
+            [sample], []
+        ]):
+            response = client.get("/api/places")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(len(payload["places"]), 1)
+        self.assertIn("source_status", payload)
+        self.assertIn("duplicates_merged", payload)
+
+    def test_streetview_location_validation(self):
+        client = TestClient(app.app)
+        self.assertEqual(client.get("/api/streetview?lat=999&lon=0").status_code, 422)
+        self.assertEqual(client.get("/api/streetview?lat=0&lon=0").status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()
