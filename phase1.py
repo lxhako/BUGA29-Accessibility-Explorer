@@ -6,6 +6,7 @@ URLs with credentials in the cache or in diagnostics.
 from __future__ import annotations
 
 import asyncio
+from contextlib import closing
 import json
 import math
 import os
@@ -34,7 +35,7 @@ def now_iso():
 
 def setup_cache():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with _LOCK, sqlite3.connect(DB_PATH) as db:
+    with _LOCK, closing(sqlite3.connect(DB_PATH)) as db:
         db.execute("""CREATE TABLE IF NOT EXISTS responses (
             cache_key TEXT PRIMARY KEY,
             payload TEXT NOT NULL,
@@ -45,7 +46,7 @@ def setup_cache():
 
 def cache_read(key):
     setup_cache()
-    with _LOCK, sqlite3.connect(DB_PATH) as db:
+    with _LOCK, closing(sqlite3.connect(DB_PATH)) as db:
         row = db.execute(
             "SELECT payload, saved_at FROM responses WHERE cache_key = ?", (key,)
         ).fetchone()
@@ -60,7 +61,7 @@ def cache_read(key):
 
 def cache_write(key, data):
     setup_cache()
-    with _LOCK, sqlite3.connect(DB_PATH) as db:
+    with _LOCK, closing(sqlite3.connect(DB_PATH)) as db:
         db.execute(
             "INSERT OR REPLACE INTO responses(cache_key,payload,saved_at) VALUES(?,?,?)",
             (key, json.dumps(data, ensure_ascii=False), time.time()),
