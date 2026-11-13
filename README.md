@@ -12,7 +12,8 @@ Interactive bilingual 2D/3D accessibility web application for Bacharach, the BUG
 - Data source diagnostics without exposing tokens.
 - Conservative duplicate detection with original records and conflicts preserved.
 - Search, category and accessibility filters, German and English language support.
-- Responsive layout with keyboard-accessible place result list.
+- Liquid-glass inspired frontend with a large map, floating 2D/3D controls, accessibility legend and organized filters.
+- Responsive layout with keyboard-accessible place result list and reduced-motion support.
 
 ## Installation (Windows PowerShell)
 
