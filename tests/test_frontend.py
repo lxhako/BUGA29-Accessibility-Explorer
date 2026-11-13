@@ -75,6 +75,21 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("de:{", HTML)
         self.assertIn("aria-live=\"polite\"", HTML)
 
+    def test_all_seven_languages_and_flag_picker(self):
+        for language in ("en", "de", "el", "sq", "it", "es", "fr"):
+            self.assertIn(f'data-language="{language}"', HTML)
+            self.assertIn(f'{language}:', HTML)
+        self.assertIn('id="language-dropdown"', HTML)
+        self.assertIn('id="selected-language-flag"', HTML)
+        self.assertIn('updateLanguagePicker()', HTML)
+        self.assertIn("localStorage.setItem('buga-language',lang)", HTML)
+
+    def test_scale_is_not_covered_by_info_card(self):
+        self.assertIn("new maplibregl.ScaleControl({maxWidth:95})", HTML)
+        self.assertIn("'bottom-left'", HTML)
+        self.assertIn("left: 20px; top: 134px; bottom: auto", HTML)
+        self.assertIn("top: 118px; bottom: auto", HTML)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_javascript_module_syntax(self):
         match = re.search(r'<script type="module">(.*?)</script>', HTML, flags=re.S)
