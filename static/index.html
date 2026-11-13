@@ -857,6 +857,22 @@
     translate();
     load();
     window.addEventListener('resize',()=>map.resize());
+    // Browsers can restore an old WebGL page from the back/forward cache.
+    // Reset 2D mode and redraw places if the page is restored that way.
+    window.addEventListener('pageshow',event=>{
+      if (!event.persisted) return;
+      threeD=false;
+      map.jumpTo({pitch:0,bearing:0});
+      $('mode-2d').classList.add('active');
+      $('mode-2d').setAttribute('aria-pressed','true');
+      $('mode-3d').classList.remove('active');
+      $('mode-3d').setAttribute('aria-pressed','false');
+      if (map.getLayer('buga-3d-buildings')) {
+        map.setLayoutProperty('buga-3d-buildings','visibility','none');
+      }
+      map.resize();
+      updateMapData();
+    });
   </script>
 </body>
 </html>
