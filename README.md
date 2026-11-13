@@ -11,7 +11,8 @@ Interactive bilingual 2D/3D accessibility web application for Bacharach, the BUG
 - Persistent SQLite caching per provider with retries and stale fallback.
 - Data source diagnostics without exposing tokens.
 - Conservative duplicate detection with original records and conflicts preserved.
-- Search, category and accessibility filters, German and English language support.
+- Search, category and accessibility filters in English, German, Greek, Albanian, Italian, Spanish and French with a flag-and-name selector.
+- Translated common place categories and data-source statuses in all seven languages.
 - Modern map-first interface with restrained liquid-glass controls, native clustered map markers, a map legend and a dedicated place-details tab.
 - Search, category shortcuts and source filters with incremental place results.
 - Responsive layout with keyboard-accessible place result list and reduced-motion support.
