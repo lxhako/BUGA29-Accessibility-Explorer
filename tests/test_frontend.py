@@ -1,0 +1,40 @@
+"""Static checks for the embedded frontend module.
+
+This is not a browser test. It catches broken JavaScript syntax in CI and
+checks that basic accessibility controls exist in the document.
+"""
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+HTML = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
+
+
+class FrontendTests(unittest.TestCase):
+    def test_required_controls_present(self):
+        for marker in (
+            'id="mode-2d"', 'id="mode-3d"', 'id="search"',
+            'id="results"', 'id="language"', 'id="health"',
+            'id="show-osm"', 'id="show-cloud"', 'id="rating"',
+            'id="category"'
+        ):
+            self.assertIn(marker, HTML)
+
+    def test_language_definitions_present(self):
+        self.assertIn("en:{", HTML)
+        self.assertIn("de:{", HTML)
+        self.assertIn("aria-live=\"polite\"", HTML)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
+    def test_javascript_module_syntax(self):
+        match = re.search(r'<script type="module">(.*?)</script>', HTML, flags=re.S)
+        self.assertIsNotNone(match, "Frontend module script must exist")
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "frontend.mjs"
+            target.write_text(match.group(1), encoding="utf-8")
+            result = subprocess.run(["node", "--check", str(target)],
+                                    capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
