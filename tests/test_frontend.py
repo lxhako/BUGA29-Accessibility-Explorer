@@ -45,6 +45,19 @@ class FrontendTests(unittest.TestCase):
         self.assertIn('legend-yes', HTML)
         self.assertIn('legend-unknown', HTML)
 
+    def test_clustered_map_and_details_tabs(self):
+        for marker in (
+            "cluster:true", "clusterMaxZoom:16", "'clusters'",
+            "'cluster-count'", "'place-points'", "getClusterExpansionZoom",
+            'id="tab-explore"', 'id="tab-details"', 'id="panel-explore"',
+            'id="panel-details"', 'id="more-results"', "aria-selected",
+        ):
+            self.assertIn(marker, HTML)
+
+    def test_no_unbounded_dom_marker_loop(self):
+        self.assertNotIn("new maplibregl.Marker(", HTML)
+        self.assertIn("getSource('places').setData", HTML)
+
     def test_language_definitions_present(self):
         self.assertIn("en:{", HTML)
         self.assertIn("de:{", HTML)
