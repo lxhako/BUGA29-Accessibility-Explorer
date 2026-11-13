@@ -1,56 +1,78 @@
-
 # BUGA29 Accessibility Explorer
 
-An interactive 3D accessibility web application developed as part of an interdisciplinary university project at Frankfurt University of Applied Sciences.
+Interactive bilingual 2D/3D accessibility web application for Bacharach, the BUGA 2029 pilot area. University project at Frankfurt University of Applied Sciences.
 
-## About the Project
+## Current features
 
-The application helps visitors explore wheelchair accessibility in the BUGA 2029 region.
+- MapLibre 2D and 3D map with OpenStreetMap / OpenFreeMap vector tiles.
+- OSM Overpass locations and accessibility.cloud (Wheelmap ecosystem) records.
+- Mapillary nearby street photographs.
+- Persistent SQLite caching per provider with retries and stale fallback.
+- Data source diagnostics without exposing tokens.
+- Conservative duplicate detection with original records and conflicts preserved.
+- Search, category and accessibility filters, German and English language support.
+- Responsive layout with keyboard-accessible place result list.
 
-The initial pilot area is Bacharach, Germany.
+## Installation (Windows PowerShell)
 
-## Features
+    git clone https://github.com/lxhako/BUGA29-Accessibility-Explorer.git
+    cd BUGA29-Accessibility-Explorer
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    python -m pip install -r requirements.txt
+    Copy-Item .env.example .env
 
-- Interactive 2D and 3D map
-- OpenStreetMap integration
-- accessibility.cloud (Wheelmap ecosystem) integration
-- Mapillary street-level imagery
-- Wheelchair accessibility filters
-- Location information and accessibility ratings
+Edit the new .env file and insert your own values:
 
-## Technologies
+    ACCESSIBILITY_CLOUD_TOKEN=your_accessibility_cloud_token
+    MAPILLARY_ACCESS_TOKEN=your_mapillary_access_token
 
-- Python
-- FastAPI
-- MapLibre GL JS
-- OpenStreetMap Overpass API
-- accessibility.cloud API
-- Mapillary API
+Never push .env to GitHub. Start the server:
 
-## Installation
+    python -m uvicorn app:app --reload
 
-1. Clone the repository.
-2. Create a Python virtual environment.
-3. Install dependencies using `pip install -r requirements.txt`.
-4. Create a `.env` file with the API tokens:
+Open http://localhost:8000. For diagnostics visit http://localhost:8000/api/health.
 
-```dotenv
-ACCESSIBILITY_CLOUD_TOKEN=your_token
-MAPILLARY_ACCESS_TOKEN=your_token
-```
+The map and OSM layer do not require a token. Mapillary and accessibility.cloud data need their respective tokens. If a source fails, the app may show older cached data with a stale label.
 
-5. Start the server:
+## Testing
 
-```powershell
-python -m uvicorn app:app --reload
-```
+    python -m unittest discover -s tests -v
 
-6. Open http://localhost:8000.
+Tests use mock HTTP responses and require no tokens or live network. GitHub Actions also runs tests on pull requests.
 
-## Development Status
+Manual browser testing is documented in docs/SMOKE_TEST.md and still needs to be performed on actual devices.
 
-This project is currently under development.
+## Main files
 
-## Data Attribution
+- app.py: FastAPI endpoints and provider requests.
+- phase1.py: resilient cache, normalization and duplicate matching.
+- static/index.html: 3D map, search and multilingual UI.
+- tests/test_phase1.py: automated baseline tests.
+- docs/API_CONTRACTS.md: API format, attribution and duplicate matching.
+- docs/ACCESSIBILITY_REQUIREMENTS.md: accessibility and reliability checklist.
+- docs/DATA_MODEL.md: database design for the next stages.
+- docs/USABILITY_STUDY.md: proposed evaluation protocol.
+- docs/SMOKE_TEST.md: manual test checklist.
+- .env.example: configuration template only.
 
-OpenStreetMap data is subject to the Open Database License (ODbL). Accessibility data and street-level imagery are subject to their respective providers' licensing terms.
+## Optional configuration
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| ACCESSIBILITY_CLOUD_TOKEN | empty | Accessibility dataset token |
+| MAPILLARY_ACCESS_TOKEN | empty | Street imagery token |
+| BUGA_OVERPASS_URL | https://overpass-api.de/api/interpreter | Overpass endpoint |
+| BUGA_API_TIMEOUT | 25 | Request timeout seconds |
+| BUGA_API_RETRIES | 3 | Retry attempts |
+| BUGA_CACHE_SECONDS | 900 | Fresh cache lifetime |
+| BUGA_STALE_SECONDS | 604800 | Maximum stale fallback age |
+| BUGA_CACHE_DB | data/places.sqlite3 | SQLite cache file |
+
+## Known limitations
+
+Data comes from external providers. A wheelchair accessibility rating is not proof of safe access. Unknown locations must remain unknown. Conflicting source ratings are shown as uncertain. Nearby images may be historical. Matching duplicate places is intentionally cautious. The accessibility.cloud query only fetches its first page (up to 1,000 places). The pilot does not describe future BUGA 2029 construction as already accessible.
+
+## Attribution
+
+OpenStreetMap contributors (ODbL), OpenFreeMap, relevant accessibility.cloud data providers and Mapillary contributors. Respect each provider's data and image licence before redistributing.
