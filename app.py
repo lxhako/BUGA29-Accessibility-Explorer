@@ -23,9 +23,12 @@ ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", override=True)
 
 from phase1 import (  # noqa: E402
-    REQUEST_TIMEOUT, TTL_SECONDS, cache_read, cache_write, distance_m,
+    TTL_SECONDS, cache_read, cache_write, distance_m,
     merge_places, normalize_cloud, normalize_osm, now_iso, request_with_retry,
     safe_error, store, valid_coords,
+)
+from overpass import (  # noqa: E402
+    OverpassUnavailable, configured_servers, overpass_query as query_overpass,
 )
 
 ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
@@ -33,9 +36,7 @@ MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
 LAT = 50.057556
 LON = 7.7705002
 RADIUS = 1500
-OVERPASS_URL = os.getenv(
-    "BUGA_OVERPASS_URL", "https://overpass-api.de/api/interpreter"
-)
+OVERPASS_DIAGNOSTICS = {}
 CLOUD_URL = "https://accessibility-cloud-v2.freetls.fastly.net/place-infos.json"
 MAPILLARY_URL = "https://graph.mapillary.com/images"
 
@@ -56,18 +57,24 @@ def overpass_query():
 
 
 async def fetch_osm():
+    """Query an available public Overpass server and normalize the response."""
+    OVERPASS_DIAGNOSTICS.clear()
     async with httpx.AsyncClient(
         headers={"User-Agent": "BUGA29-Accessibility-Student-Project/0.3"}
     ) as client:
-        response = await request_with_retry(
-            client, "POST", OVERPASS_URL, data={"data": overpass_query()}
-        )
-    payload = response.json()
-    if not isinstance(payload, dict) or not isinstance(payload.get("elements"), list):
-        raise ValueError("Unexpected OSM response")
-    return [record for item in payload["elements"]
-            if (record := normalize_osm(item)) is not None]
+        try:
+            payload, details = await query_overpass(
+                client, overpass_query(), servers=configured_servers()
+            )
+        except OverpassUnavailable as error:
+            OVERPASS_DIAGNOSTICS["attempts"] = error.attempts
+            raise
 
+    OVERPASS_DIAGNOSTICS.update(details)
+    return [
+        record for item in payload["elements"]
+        if (record := normalize_osm(item)) is not None
+    ]
 
 async def fetch_cloud():
     async with httpx.AsyncClient(
@@ -96,6 +103,11 @@ async def load_places():
     )
     statuses = {key: dict(store.status.get(key, {"status": "unknown"}))
                 for key in ("osm", "cloud")}
+    if statuses["osm"].get("status") == "ok" and OVERPASS_DIAGNOSTICS:
+        statuses["osm"].update(OVERPASS_DIAGNOSTICS)
+    elif statuses["osm"].get("status") in ("error", "stale") and OVERPASS_DIAGNOSTICS.get("attempts"):
+        statuses["osm"]["attempts"] = OVERPASS_DIAGNOSTICS["attempts"]
+    store.status["osm"] = statuses["osm"]
     places = merge_places(osm, cloud)
     warnings = []
     for source, state in statuses.items():
@@ -104,6 +116,8 @@ async def load_places():
                 f"{source}: {state['status']}"
                 + (f" ({state['error']})" if state.get("error") else "")
             )
+    if statuses["osm"].get("fallback_used") and statuses["osm"].get("status") == "ok":
+        warnings.append("OpenStreetMap loaded through a backup Overpass server")
     if len(cloud) >= 1000:
         warnings.append("accessibility.cloud returned the first-page limit; results may be incomplete")
     return {"places": places, "source_status": statuses,
