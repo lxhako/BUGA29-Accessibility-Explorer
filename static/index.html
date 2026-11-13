@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BUGA29 Accessibility Explorer</title>
+  <link href="https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.css" rel="stylesheet">
+  <style>
+    :root { color-scheme: light; font-family: system-ui, Arial, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #193043; background: #f5f7f9; }
+    header { padding: 12px 20px; background: #fff; border-bottom: 1px solid #dce2e8; }
+    h1 { margin: 0 0 3px; font-size: 22px; }
+    header p { margin: 0; color: #526474; font-size: 13px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      padding: 10px 20px; background: #fff; border-bottom: 1px solid #dce2e8; }
+    label, button, select { font: inherit; }
+    label { font-size: 13px; }
+    select, button { border: 1px solid #aebbc6; background: #fff;
+      padding: 8px 10px; border-radius: 7px; cursor: pointer; }
+    button:hover, select:hover { background: #eff4f7; }
+    button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible {
+      outline: 3px solid #1970cf; outline-offset: 2px; }
+    button.active { background: #193e57; color: #fff; border-color: #193e57; }
+    .mode { display: flex; gap: 5px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px;
+      height: calc(100vh - 145px); min-height: 480px; }
+    #map { width: 100%; height: 100%; background: #dae6e9; }
+    aside { overflow-y: auto; background: #fff; padding: 18px;
+      border-left: 1px solid #dce2e8; }
+    aside h2 { font-size: 19px; margin: 0 0 10px; }
+    .muted { color: #526474; font-size: 13px; line-height: 1.5; }
+    .summary { padding: 9px 12px; font-size: 13px; background: #edf3f6;
+      border-radius: 7px; margin-bottom: 14px; }
+    .notice { color: #7a4b00; font-size: 13px; line-height: 1.5; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 5px;
+      font-size: 12px; font-weight: 650; color: white; }
+    .yes { background: #178047; }
+    .limited { background: #a66a00; }
+    .no { background: #ba3039; }
+    .unknown { background: #617386; }
+    .detail { margin: 12px 0; font-size: 14px; }
+    .detail dt { color: #526474; margin-top: 9px; font-size: 12px; }
+    .detail dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+    .primary { background: #193e57; color: #fff; border-color: #193e57; }
+    .primary:hover { background: #2a5775; }
+    .street { margin-top: 16px; border-top: 1px solid #dce2e8; padding-top: 14px; }
+    .street iframe { display: block; width: 100%; height: 270px;
+      border: 1px solid #d0d9e0; border-radius: 8px; margin-top: 12px; }
+    .street a, aside a { color: #12609b; overflow-wrap: anywhere; }
+    .map-marker { width: 17px; height: 17px; border-radius: 50%;
+      border: 2px solid #fff; box-shadow: 0 0 0 1px #24384a, 0 1px 5px #0004;
+      cursor: pointer; }
+    .map-marker.cloud { border: 3px solid #24384a; width: 19px; height: 19px; }
+    .map-marker:focus-visible { outline: 3px solid #1970cf; outline-offset: 3px; }
+    .footnote { padding: 8px 20px; background: #fff; color: #526474;
+      border-top: 1px solid #dce2e8; font-size: 11px; }
+    @media (max-width: 850px) {
+      .layout { grid-template-columns: 1fr; height: auto; }
+      #map { height: 52vh; min-height: 350px; }
+      aside { min-height: 300px; border-left: 0; border-top: 1px solid #dce2e8; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>BUGA29 Accessibility Explorer</h1>
+    <p>Bacharach pilot area | OpenStreetMap + accessibility.cloud + Mapillary</p>
+  </header>
+  <div class="toolbar" aria-label="Map controls">
+    <div class="mode">
+      <button type="button" id="mode-2d" aria-pressed="false">2D map</button>
+      <button type="button" id="mode-3d" class="active" aria-pressed="true">3D map</button>
+    </div>
+    <label><input type="checkbox" id="show-osm" checked> OpenStreetMap</label>
+    <label><input type="checkbox" id="show-cloud" checked> accessibility.cloud</label>
+    <label for="rating">Accessibility:</label>
+    <select id="rating">
+      <option value="all">All</option>
+      <option value="yes">Accessible</option>
+      <option value="limited">Partially accessible</option>
+      <option value="no">Not accessible</option>
+      <option value="unknown">Unknown</option>
+    </select>
+    <button type="button" id="reset">Back to Bacharach</button>
+  </div>
+  <main class="layout">
+    <div id="map" role="region" aria-label="Interactive 3D map of Bacharach"></div>
+    <aside>
+      <div class="summary" id="summary" role="status" aria-live="polite">Loading locations...</div>
+      <h2 id="place-title">Select a place</h2>
+      <p class="muted" id="place-hint">Click a marker on the map to see its accessibility rating and inspect nearby street-level imagery.</p>
+      <div id="place-details"></div>
+      <div class="street" id="street-section" hidden>
+        <h2>Real surroundings</h2>
+        <p class="muted">Mapillary photos may be old or taken some distance from the selected place. They do not prove that an entrance or path is accessible.</p>
+        <button type="button" class="primary" id="street-button">Find nearby street images</button>
+        <div id="street-result" role="status" aria-live="polite"></div>
+      </div>
+      <p class="notice" id="warnings"></p>
+    </aside>
+  </main>
+  <footer class="footnote">
+    Map and building data: &copy; OpenStreetMap contributors (ODbL), OpenFreeMap.
+    Accessibility data: original accessibility.cloud providers, subject to source licences.
+    Street-level photographs: Mapillary contributors.
+    3D buildings are approximate models, not verified architectural measurements.
+  </footer>
+
+  <script type="module">
+    import * as maplibregl from "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs";
+    const CENTER = [7.7705002, 50.057556];
+    const COLORS = {yes:'#178047', limited:'#a66a00', no:'#ba3039', unknown:'#617386'};
+    const RATINGS = {yes:'Accessible', limited:'Partially accessible', no:'Not accessible', unknown:'Unknown'};
+
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: 'https://tiles.openfreemap.org/styles/bright',
+      center: CENTER,
+      zoom: 16,
+      pitch: 60,
+      bearing: -20,
+      canvasContextAttributes: {antialias: true}
+    });
+    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+    map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
+
+    let places = [];
+    let markers = [];
+    let selected = null;
+    let mapReady = false;
+
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      })[char]);
+    }
+
+    function add3DBuildings() {
+      if (!map.getSource('buga-buildings')) {
+        map.addSource('buga-buildings', {
+          type: 'vector', url: 'https://tiles.openfreemap.org/planet'
+        });
+      }
+      const firstLabel = map.getStyle().layers.find(layer =>
+        layer.type === 'symbol' && layer.layout && layer.layout['text-field']
+      );
+      map.addLayer({
+        id: 'buga-3d-buildings',
+        type: 'fill-extrusion',
+        source: 'buga-buildings',
+        'source-layer': 'building',
+        minzoom: 15,
+        filter: ['!=', ['get', 'hide_3d'], true],
+        paint: {
+          'fill-extrusion-color': '#a7b5c3',
+          'fill-extrusion-opacity': 0.74,
+          'fill-extrusion-height': [
+            'interpolate', ['linear'], ['zoom'], 15, 0, 16,
+            ['coalesce', ['get', 'render_height'], 8]
+          ],
+          'fill-extrusion-base': [
+            'interpolate', ['linear'], ['zoom'], 15, 0, 16,
+            ['coalesce', ['get', 'render_min_height'], 0]
+          ]
+        }
+      }, firstLabel ? firstLabel.id : undefined);
+    }
+
+    map.on('load', () => {
+      mapReady = true;
+      try { add3DBuildings(); }
+      catch (error) { document.getElementById('warnings').textContent = '3D buildings could not load: ' + error.message; }
+      renderMarkers();
+    });
+
+    function setMode(threeD) {
+      map.easeTo({pitch: threeD ? 60 : 0, bearing: threeD ? -20 : 0, duration: 650});
+      document.getElementById('mode-2d').classList.toggle('active', !threeD);
+      document.getElementById('mode-3d').classList.toggle('active', threeD);
+      document.getElementById('mode-2d').setAttribute('aria-pressed', String(!threeD));
+      document.getElementById('mode-3d').setAttribute('aria-pressed', String(threeD));
+      if (map.getLayer('buga-3d-buildings')) {
+        map.setLayoutProperty('buga-3d-buildings', 'visibility', threeD ? 'visible' : 'none');
+      }
+    }
+    document.getElementById('mode-2d').onclick = () => setMode(false);
+    document.getElementById('mode-3d').onclick = () => setMode(true);
+    document.getElementById('reset').onclick = () => map.flyTo({center:CENTER, zoom:16, duration:700});
+
+    function renderMarkers() {
+      if (!mapReady) return;
+      markers.forEach(marker => marker.remove());
+      markers = [];
+      const showOSM = document.getElementById('show-osm').checked;
+      const showCloud = document.getElementById('show-cloud').checked;
+      const filter = document.getElementById('rating').value;
+      const visible = places.filter(place =>
+        ((place.source === 'osm' && showOSM) || (place.source === 'cloud' && showCloud)) &&
+        (filter === 'all' || place.wheelchair === filter)
+      );
+      for (const place of visible) {
+        if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) continue;
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.className = 'map-marker ' + place.source;
+        element.style.backgroundColor = COLORS[place.wheelchair] || COLORS.unknown;
+        element.setAttribute('aria-label', `${place.name}: ${RATINGS[place.wheelchair] || 'Unknown'}`);
+        element.title = place.name;
+        element.addEventListener('click', () => choosePlace(place));
+        const marker = new maplibregl.Marker({element, anchor:'center'})
+          .setLngLat([place.lon, place.lat]).addTo(map);
+        markers.push(marker);
+      }
+      const osm = visible.filter(p => p.source === 'osm').length;
+      const cloud = visible.filter(p => p.source === 'cloud').length;
+      document.getElementById('summary').textContent =
+        `${visible.length} visible places (${osm} OSM, ${cloud} accessibility.cloud). Two sources may contain the same place.`;
+    }
+    for (const id of ['show-osm', 'show-cloud', 'rating']) {
+      document.getElementById(id).addEventListener('change', renderMarkers);
+    }
+
+    function choosePlace(place) {
+      selected = place;
+      document.getElementById('place-title').textContent = place.name;
+      document.getElementById('place-hint').textContent = 'Location details and accessibility information';
+      document.getElementById('place-details').innerHTML = `
+        <span class="badge ${escapeHTML(place.wheelchair)}">${escapeHTML(RATINGS[place.wheelchair] || 'Unknown')}</span>
+        <dl class="detail">
+          <dt>Category</dt><dd>${escapeHTML(place.category)}</dd>
+          <dt>Data layer</dt><dd>${place.source === 'osm' ? 'OpenStreetMap' : 'accessibility.cloud'}</dd>
+          <dt>Provider</dt><dd>${escapeHTML(place.provider)}</dd>
+          <dt>Licence</dt><dd>${escapeHTML(place.license)}</dd>
+          <dt>Coordinates</dt><dd>${place.lat.toFixed(6)}, ${place.lon.toFixed(6)}</dd>
+        </dl>
+        ${place.url ? `<a href="${escapeHTML(place.url)}" target="_blank" rel="noopener noreferrer">View OpenStreetMap record</a>` : ''}
+      `;
+      document.getElementById('street-section').hidden = false;
+      document.getElementById('street-result').replaceChildren();
+      map.flyTo({center:[place.lon,place.lat], zoom:Math.max(map.getZoom(),16), duration:600});
+    }
+
+    document.getElementById('street-button').addEventListener('click', async () => {
+      if (!selected) return;
+      const place = selected;
+      const output = document.getElementById('street-result');
+      output.textContent = 'Searching for nearby street images...';
+      const directLink = 'https://www.mapillary.com/app/?lat=' +
+        place.lat.toFixed(6) + '&lng=' + place.lon.toFixed(6) + '&z=17';
+      try {
+        const url = '/api/streetview?lat=' + encodeURIComponent(place.lat) + '&lon=' + encodeURIComponent(place.lon);
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Request failed (HTTP ' + response.status + ')');
+        const data = await response.json();
+        if (selected !== place) return;
+        if (data.status !== 'ok') {
+          output.innerHTML = `<p class="notice">${escapeHTML(data.message || 'No street-level imagery available nearby.')}</p>
+            <p><a href="${escapeHTML(directLink)}" target="_blank" rel="noopener noreferrer">Explore this area on Mapillary</a></p>`;
+          return;
+        }
+        output.innerHTML = `
+          <p class="muted">Nearest image: about ${data.distance_m} m away.
+          ${data.captured_at ? 'Captured on ' + escapeHTML(data.captured_at) + '.' : 'Capture date unknown.'}</p>
+          <iframe title="Mapillary street-level imagery" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="${escapeHTML(data.embed_url)}"></iframe>
+          <p><a href="${escapeHTML(data.view_url)}" target="_blank" rel="noopener noreferrer">Open this photo in Mapillary</a></p>`;
+      } catch (error) {
+        output.innerHTML = `<p class="notice">${escapeHTML(error.message)}</p>
+          <p><a href="${escapeHTML(directLink)}" target="_blank" rel="noopener noreferrer">Explore this area on Mapillary</a></p>`;
+      }
+    });
+
+    async function loadPlaces() {
+      try {
+        const response = await fetch('/api/places');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        places = data.places || [];
+        document.getElementById('warnings').textContent = (data.warnings || []).join(' | ');
+        renderMarkers();
+      } catch (error) {
+        document.getElementById('summary').textContent = 'Could not load accessibility places';
+        document.getElementById('warnings').textContent = error.message;
+      }
+    }
+    loadPlaces();
+  </script>
+</body>
+</html>
