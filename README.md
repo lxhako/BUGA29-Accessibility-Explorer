@@ -1,6 +1,6 @@
 # BUGA29 Accessibility Explorer
 
-Interactive bilingual 2D/3D accessibility web application for Bacharach, the BUGA 2029 pilot area. University project at Frankfurt University of Applied Sciences.
+Interactive multilingual 2D/3D accessibility web application for Bacharach, the BUGA 2029 pilot area. University project at Frankfurt University of Applied Sciences.
 
 ## Current features
 
