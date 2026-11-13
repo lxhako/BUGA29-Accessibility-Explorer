@@ -1,7 +1,12 @@
-"""BUGA29 Accessibility Explorer.
+"""BUGA29 Accessibility Explorer: phase-one API.
 
-Run with: python -m uvicorn app:app --reload
+Run from the repository root:
+    python -m uvicorn app:app --reload
+
+Tokens are loaded only from the local .env file and are never returned by an API.
 """
+from __future__ import annotations
+
 import asyncio
 import math
 import os
@@ -17,49 +22,28 @@ from fastapi.responses import FileResponse
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", override=True)
 
+from phase1 import (  # noqa: E402
+    REQUEST_TIMEOUT, TTL_SECONDS, cache_read, cache_write, distance_m,
+    merge_places, normalize_cloud, normalize_osm, now_iso, request_with_retry,
+    safe_error, store, valid_coords,
+)
+
 ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
 MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
-
 LAT = 50.057556
 LON = 7.7705002
 RADIUS = 1500
-CACHE_SECONDS = 300
-PLACE_CACHE = {"until": 0.0, "data": None}
-PHOTO_CACHE = {}
+OVERPASS_URL = os.getenv(
+    "BUGA_OVERPASS_URL", "https://overpass-api.de/api/interpreter"
+)
+CLOUD_URL = "https://accessibility-cloud-v2.freetls.fastly.net/place-infos.json"
+MAPILLARY_URL = "https://graph.mapillary.com/images"
 
-app = FastAPI(title="BUGA29 Accessibility Explorer")
-
-
-def rating(value):
-    if value is True or str(value).lower() in ("yes", "designated", "true"):
-        return "yes"
-    if str(value).lower() in ("limited", "partial", "partially"):
-        return "limited"
-    if value is False or str(value).lower() in ("no", "false"):
-        return "no"
-    return "unknown"
+app = FastAPI(title="BUGA29 Accessibility Explorer", version="0.3.0")
 
 
-def label(value, fallback="Unknown"):
-    if isinstance(value, str):
-        return value.strip() or fallback
-    if isinstance(value, dict):
-        for language in ("en", "de"):
-            if isinstance(value.get(language), str) and value[language].strip():
-                return value[language].strip()
-    return fallback
-
-
-def distance_metres(lat1, lon1, lat2, lon2):
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp = p2 - p1
-    dl = math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 6371000 * 2 * math.atan2(math.sqrt(a), math.sqrt(max(0, 1 - a)))
-
-
-async def fetch_osm(client):
-    query = f"""
+def overpass_query():
+    return f"""
     [out:json][timeout:25];
     (
       nwr(around:{RADIUS},{LAT},{LON})["amenity"~"^(restaurant|cafe|toilets|parking|bench|drinking_water)$"];
@@ -69,101 +53,85 @@ async def fetch_osm(client):
     );
     out center;
     """
-    response = await client.post(
-        "https://overpass-api.de/api/interpreter", data={"data": query}
-    )
-    response.raise_for_status()
-    places = []
-    for item in response.json().get("elements", []):
-        tags = item.get("tags") or {}
-        point = item if item.get("type") == "node" else (item.get("center") or {})
-        if not isinstance(point.get("lat"), (int, float)) or not isinstance(point.get("lon"), (int, float)):
-            continue
-        kind = next((tags[k] for k in ("amenity", "leisure", "railway", "tourism") if tags.get(k)), "other")
-        osm_type, osm_id = item.get("type"), item.get("id")
-        places.append({
-            "id": f"osm:{osm_type}/{osm_id}",
-            "name": label(tags.get("name"), kind.replace("_", " ").title()),
-            "lat": point["lat"], "lon": point["lon"], "category": kind,
-            "wheelchair": rating(tags.get("wheelchair")),
-            "source": "osm", "provider": "OpenStreetMap", "license": "ODbL",
-            "url": f"https://www.openstreetmap.org/{osm_type}/{osm_id}",
-        })
-    return places
 
 
-async def fetch_accessibility_cloud(client):
-    if not ACCESSIBILITY_TOKEN:
-        return []
-    response = await client.get(
-        "https://accessibility-cloud-v2.freetls.fastly.net/place-infos.json",
-        params={
-            "appToken": ACCESSIBILITY_TOKEN, "latitude": LAT, "longitude": LON,
-            "accuracy": RADIUS, "limit": 1000,
-            "includePlacesWithoutAccessibility": 1,
-            "includeRelated": "source,source.license",
-        },
-    )
-    response.raise_for_status()
+async def fetch_osm():
+    async with httpx.AsyncClient(
+        headers={"User-Agent": "BUGA29-Accessibility-Student-Project/0.3"}
+    ) as client:
+        response = await request_with_retry(
+            client, "POST", OVERPASS_URL, data={"data": overpass_query()}
+        )
     payload = response.json()
-    related = payload.get("related") or {}
-    sources = related.get("sources") or {}
-    licenses = related.get("licenses") or {}
-    places = []
-    for feature in payload.get("features") or []:
-        geometry = feature.get("geometry") or {}
-        if geometry.get("type") != "Point":
-            continue
-        coords = geometry.get("coordinates") or []
-        if len(coords) < 2 or not all(isinstance(c, (float, int)) for c in coords[:2]):
-            continue
-        props = feature.get("properties") or {}
-        cloud_id = props.get("_id") or feature.get("id")
-        if not cloud_id:
-            continue
-        src = sources.get(props.get("sourceId")) or {}
-        lic = licenses.get(src.get("licenseId")) or {}
-        accessibility = props.get("accessibility") or {}
-        wheelchair = (accessibility.get("accessibleWith") or {}).get("wheelchair")
-        category = label(props.get("category"), "other")
-        places.append({
-            "id": f"cloud:{cloud_id}",
-            "name": label(props.get("name"), category.replace("_", " ").title()),
-            "lat": coords[1], "lon": coords[0], "category": category,
-            "wheelchair": rating(wheelchair), "source": "cloud",
-            "provider": label(src.get("name"), "accessibility.cloud data provider"),
-            "license": label(lic.get("name"), "Check source licence"),
-            "url": None,
-        })
-    return places
+    if not isinstance(payload, dict) or not isinstance(payload.get("elements"), list):
+        raise ValueError("Unexpected OSM response")
+    return [record for item in payload["elements"]
+            if (record := normalize_osm(item)) is not None]
+
+
+async def fetch_cloud():
+    async with httpx.AsyncClient(
+        headers={"User-Agent": "BUGA29-Accessibility-Student-Project/0.3"}
+    ) as client:
+        response = await request_with_retry(
+            client, "GET", CLOUD_URL,
+            params={"appToken": ACCESSIBILITY_TOKEN, "latitude": LAT,
+                    "longitude": LON, "accuracy": RADIUS, "limit": 1000,
+                    "includePlacesWithoutAccessibility": 1,
+                    "includeRelated": "source,source.license"},
+        )
+    payload = response.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("features"), list):
+        raise ValueError("Unexpected accessibility.cloud response")
+    return [
+        place for feature in payload["features"]
+        if (place := normalize_cloud(feature, payload.get("related") or {})) is not None
+    ]
+
+
+async def load_places():
+    osm, cloud = await asyncio.gather(
+        store.load("osm", fetch_osm),
+        store.load("cloud", fetch_cloud, configured=bool(ACCESSIBILITY_TOKEN)),
+    )
+    statuses = {key: dict(store.status.get(key, {"status": "unknown"}))
+                for key in ("osm", "cloud")}
+    places = merge_places(osm, cloud)
+    warnings = []
+    for source, state in statuses.items():
+        if state["status"] in ("error", "stale", "token_missing"):
+            warnings.append(
+                f"{source}: {state['status']}"
+                + (f" ({state['error']})" if state.get("error") else "")
+            )
+    if len(cloud) >= 1000:
+        warnings.append("accessibility.cloud returned the first-page limit; results may be incomplete")
+    return {"places": places, "source_status": statuses,
+            "warnings": warnings, "updated_at": now_iso(),
+            "raw_counts": {"osm": len(osm), "cloud": len(cloud)},
+            "duplicates_merged": len(osm) + len(cloud) - len(places)}
 
 
 @app.get("/api/places")
 async def get_places():
-    if PLACE_CACHE["data"] is not None and time.monotonic() < PLACE_CACHE["until"]:
-        return PLACE_CACHE["data"]
-    async with httpx.AsyncClient(timeout=40, headers={"User-Agent": "BUGA29-Student-Prototype/0.2"}) as client:
-        results = await asyncio.gather(
-            fetch_osm(client), fetch_accessibility_cloud(client), return_exceptions=True
-        )
-    places, warnings, statuses = [], [], {}
-    for source, result in zip(("osm", "cloud"), results):
-        if isinstance(result, BaseException):
-            statuses[source] = "error"
-            detail = f"HTTP {result.response.status_code}" if isinstance(result, httpx.HTTPStatusError) else type(result).__name__
-            warnings.append(f"{source}: {detail}")
-        else:
-            statuses[source] = "ok"
-            places.extend(result)
-    if not ACCESSIBILITY_TOKEN:
-        statuses["cloud"] = "token_missing"
-        warnings.append("Add ACCESSIBILITY_CLOUD_TOKEN to .env")
-    if sum(p["source"] == "cloud" for p in places) >= 1000:
-        warnings.append("accessibility.cloud results reach the first-page limit")
-    result = {"places": places, "source_status": statuses, "warnings": warnings}
-    PLACE_CACHE["data"] = result
-    PLACE_CACHE["until"] = time.monotonic() + (60 if "error" in statuses.values() else CACHE_SECONDS)
-    return result
+    return await load_places()
+
+
+@app.get("/api/health")
+async def health():
+    # Configuration is intentionally reduced to booleans.
+    return {
+        "status": "ok",
+        "pilot": "Bacharach",
+        "generated_at": now_iso(),
+        "sources": {
+            "osm": {"configured": True, **store.status.get("osm", {"status": "not_requested"})},
+            "cloud": {"configured": bool(ACCESSIBILITY_TOKEN),
+                      **store.status.get("cloud", {"status": "not_requested"})},
+            "mapillary": {"configured": bool(MAPILLARY_TOKEN),
+                          **store.status.get("mapillary", {"status": "not_requested"})},
+        },
+    }
 
 
 @app.get("/api/streetview")
@@ -171,65 +139,75 @@ async def get_streetview(
     lat: float = Query(ge=-90, le=90),
     lon: float = Query(ge=-180, le=180),
 ):
-    """Find nearest Mapillary photo. Token stays on the server."""
-    if distance_metres(lat, lon, LAT, LON) > 3500:
+    """Nearest street photo, not proof that a path or entrance is accessible."""
+    if not valid_coords(lat, lon):
+        raise HTTPException(400, "Invalid coordinates")
+    target = {"lat": lat, "lon": lon}
+    centre = {"lat": LAT, "lon": LON}
+    if distance_m(target, centre) > 3500:
         raise HTTPException(400, "Location outside the Bacharach pilot area")
+
     if not MAPILLARY_TOKEN:
-        return {"status": "token_missing", "message": "Add MAPILLARY_ACCESS_TOKEN to .env"}
+        store.status["mapillary"] = {"status": "token_missing", "updated_at": None}
+        return {"status": "token_missing", "message": "Mapillary token not configured"}
 
-    cache_key = (round(lat, 4), round(lon, 4))
-    cached = PHOTO_CACHE.get(cache_key)
-    if cached and time.monotonic() < cached[0]:
-        return cached[1]
+    key = f"photo:{round(lat,4)}:{round(lon,4)}"
+    cached = cache_read(key)
+    if cached and cached["age_seconds"] < TTL_SECONDS:
+        return cached["data"]
 
-    search_radius = 160
-    dlat = search_radius / 111320
-    dlon = search_radius / (111320 * max(0.1, math.cos(math.radians(lat))))
-    bbox = f"{lon - dlon:.7f},{lat - dlat:.7f},{lon + dlon:.7f},{lat + dlat:.7f}"
+    radius = 160
+    dlat = radius / 111320
+    dlon = radius / (111320 * max(.1, math.cos(math.radians(lat))))
+    bbox = (f"{lon-dlon:.7f},{lat-dlat:.7f},"
+            f"{lon+dlon:.7f},{lat+dlat:.7f}")
     try:
-        async with httpx.AsyncClient(timeout=25) as client:
-            response = await client.get(
-                "https://graph.mapillary.com/images",
-                params={
-                    "access_token": MAPILLARY_TOKEN,
-                    "fields": "id,computed_geometry,captured_at",
-                    "bbox": bbox,
-                    "limit": 200,
-                },
+        async with httpx.AsyncClient(
+            headers={"User-Agent": "BUGA29-Accessibility-Student-Project/0.3"}
+        ) as client:
+            response = await request_with_retry(
+                client, "GET", MAPILLARY_URL,
+                params={"access_token": MAPILLARY_TOKEN,
+                        "fields": "id,computed_geometry,captured_at",
+                        "bbox": bbox, "limit": 200}
             )
-            response.raise_for_status()
-            images = response.json().get("data") or []
-    except httpx.HTTPStatusError as error:
-        return {"status": "error", "message": f"Mapillary returned HTTP {error.response.status_code}"}
-    except (httpx.RequestError, ValueError):
-        return {"status": "error", "message": "Could not reach Mapillary"}
-
-    nearest = None
-    best_distance = float("inf")
-    for image in images:
-        coords = (image.get("computed_geometry") or {}).get("coordinates") or []
-        if len(coords) < 2 or not all(isinstance(c, (int, float)) for c in coords[:2]):
-            continue
-        dist = distance_metres(lat, lon, coords[1], coords[0])
-        if dist < best_distance:
-            nearest, best_distance = image, dist
-
-    if nearest is None or best_distance > search_radius:
-        result = {"status": "not_found", "message": "No nearby Mapillary image found"}
-    else:
-        image_id = str(nearest["id"])
-        taken = nearest.get("captured_at")
-        captured = None
-        if isinstance(taken, (int, float)):
-            captured = datetime.fromtimestamp(taken / 1000, tz=timezone.utc).date().isoformat()
-        result = {
-            "status": "ok", "image_id": image_id,
-            "distance_m": round(best_distance), "captured_at": captured,
-            "embed_url": f"https://www.mapillary.com/embed?image_key={image_id}&style=photo",
-            "view_url": f"https://www.mapillary.com/app/?pKey={image_id}",
-        }
-    PHOTO_CACHE[cache_key] = (time.monotonic() + CACHE_SECONDS, result)
-    return result
+        payload = response.json()
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise ValueError("Unexpected Mapillary response")
+        best, best_dist = None, float("inf")
+        for image in payload["data"]:
+            point = (image.get("computed_geometry") or {}).get("coordinates") or []
+            if len(point) < 2 or not valid_coords(point[1], point[0]):
+                continue
+            dist = distance_m(target, {"lat": point[1], "lon": point[0]})
+            if dist < best_dist:
+                best, best_dist = image, dist
+        if best is None or best_dist > radius:
+            result = {"status": "not_found", "message": "No nearby Mapillary image found"}
+        else:
+            image_id = str(best["id"])
+            captured = None
+            if isinstance(best.get("captured_at"), (int, float)):
+                captured = datetime.fromtimestamp(
+                    best["captured_at"] / 1000, timezone.utc
+                ).date().isoformat()
+            result = {
+                "status": "ok", "image_id": image_id,
+                "distance_m": round(best_dist), "captured_at": captured,
+                "embed_url": f"https://www.mapillary.com/embed?image_key={image_id}&style=photo",
+                "view_url": f"https://www.mapillary.com/app/?pKey={image_id}",
+            }
+        store.status["mapillary"] = {"status": "ok", "updated_at": now_iso()}
+        cache_write(key, result)
+        return result
+    except Exception as exc:
+        if cached and cached["age_seconds"] <= 604800:
+            store.status["mapillary"] = {"status": "stale", "updated_at": now_iso(),
+                                         "error": safe_error(exc)}
+            return {**cached["data"], "stale": True}
+        store.status["mapillary"] = {"status": "error", "updated_at": now_iso(),
+                                     "error": safe_error(exc)}
+        return {"status": "error", "message": "Mapillary unavailable: " + safe_error(exc)}
 
 
 @app.get("/", include_in_schema=False)
