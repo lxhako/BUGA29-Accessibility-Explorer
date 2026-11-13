@@ -102,6 +102,8 @@ async def request_with_retry(client, method, url, **kwargs):
 
 def safe_error(exc):
     """Do not expose auth query strings or response bodies."""
+    if type(exc).__name__ == "OverpassUnavailable":
+        return "All Overpass servers unavailable"
     if isinstance(exc, httpx.HTTPStatusError):
         return "HTTP " + str(exc.response.status_code)
     if isinstance(exc, httpx.TimeoutException):
