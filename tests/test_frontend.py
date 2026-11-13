@@ -23,6 +23,28 @@ class FrontendTests(unittest.TestCase):
         ):
             self.assertIn(marker, HTML)
 
+    def test_liquid_ui_structure(self):
+        for marker in (
+            'class="map-toolbar glass"',
+            'class="map-legend glass"',
+            'id="explore-panel"',
+            'id="visible-count"',
+            'id="health"',
+            'class="diagnostics"',
+            'id="street-button"',
+            'id="rating"',
+            'id="category"',
+        ):
+            self.assertIn(marker, HTML)
+
+    def test_accessibility_and_motion_preferences(self):
+        self.assertIn('href="#explore-panel"', HTML)
+        self.assertIn('prefers-reduced-motion', HTML)
+        self.assertIn('prefers-reduced-transparency', HTML)
+        self.assertIn('aria-current', HTML)
+        self.assertIn('legend-yes', HTML)
+        self.assertIn('legend-unknown', HTML)
+
     def test_language_definitions_present(self):
         self.assertIn("en:{", HTML)
         self.assertIn("de:{", HTML)
