@@ -6,104 +6,291 @@
   <title>BUGA29 Accessibility Explorer</title>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.css">
   <style>
-    :root { font-family: system-ui, Arial, sans-serif; color:#183247; background:#f3f6f8; color-scheme:light }
-    * { box-sizing:border-box }
-    body { margin:0 }
-    header { padding:12px 18px; background:white; border-bottom:1px solid #d9e2e9 }
-    h1 { margin:0 0 4px; font-size:22px }
-    header p { margin:0; font-size:13px; color:#526474 }
-    .toolbar { padding:10px 18px; background:white; border-bottom:1px solid #d9e2e9; display:flex; align-items:center; gap:10px; flex-wrap:wrap }
-    .toolbar label { font-size:13px }
-    button,input,select { font:inherit }
-    button,select,input[type=search] { border:1px solid #a7b9c6; border-radius:7px; background:#fff; padding:8px; color:#183247 }
-    button { cursor:pointer }
-    button:hover { background:#e7eff5 }
-    button.active { color:white; background:#174664; border-color:#174664 }
-    :focus-visible { outline:3px solid #0769c3 !important; outline-offset:2px }
-    .layout { display:grid; grid-template-columns:minmax(0,1fr) 370px; height:calc(100vh - 164px); min-height:540px }
-    #map { width:100%; height:100%; background:#d4e2e7 }
-    aside { overflow:auto; padding:16px; background:white; border-left:1px solid #d9e2e9 }
-    h2 { font-size:17px; margin:14px 0 8px }
-    .small { font-size:12px; color:#526474; line-height:1.5 }
-    .summary { background:#eaf2f7; border-radius:8px; padding:10px; font-size:13px }
-    .warnings { color:#865000; overflow-wrap:anywhere; font-size:12px }
-    .health { font-size:12px; border:1px solid #d9e2e9; padding:10px; border-radius:7px }
-    .health > div { margin:5px 0 }
-    .filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
-    .filters input[type=search] { min-width:180px; flex:1 }
-    .results { display:grid; gap:5px; padding:0; margin:8px 0; list-style:none; max-height:220px; overflow:auto }
-    .results button { text-align:left; width:100%; padding:9px; display:grid; gap:4px }
-    .results button small { color:#526474 }
-    .detail { margin:9px 0; font-size:14px }
-    .detail dt { color:#526474; font-size:12px; margin-top:8px }
-    .detail dd { margin:2px 0; overflow-wrap:anywhere }
-    .pill { font-weight:bold; display:inline-block; border-radius:5px; color:white; padding:4px 8px; font-size:12px }
-    .yes { background:#126b37 }.limited { background:#8e5b00 }.no { background:#b52e34 }.unknown { background:#536a7d }
-    .street { border-top:1px solid #d9e2e9; margin-top:15px; padding-top:10px }
-    iframe { border:1px solid #b9c5cf; width:100%; height:270px; margin-top:10px }
-    a { color:#125b93 }
-    .map-marker { border:2px solid white; box-shadow:0 0 0 1px #203b4b; border-radius:50%; cursor:pointer; width:18px; height:18px }
-    .map-marker.cloud { border:3px solid #183247 }
-    footer { background:white; font-size:11px; color:#526474; padding:8px 18px; border-top:1px solid #d9e2e9 }
-    @media(max-width:850px) {
-      .layout { grid-template-columns:1fr; height:auto; min-height:0 }
-      #map { height:52vh; min-height:300px }
-      aside { border-left:0; border-top:1px solid #d9e2e9 }
-      .results { max-height:280px }
+    :root {
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      color-scheme: light;
+      --ink: #18344a;
+      --muted: #516779;
+      --brand: #0b5f70;
+      --brand-dark: #093f50;
+      --line: #dce8ed;
+      --panel: #fff;
+      --canvas: #e6f0f2;
+      --shadow: 0 16px 44px rgba(16, 45, 63, .13);
     }
-    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:0.01ms !important } }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { display: flex; flex-direction: column; overflow: hidden; background: var(--canvas); }
+    button, select, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    button, select, input[type="search"] { min-height: 42px; }
+    button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible,
+    summary:focus-visible { outline: 3px solid #1371c4; outline-offset: 3px; }
+    .skip-link { position: absolute; left: 12px; top: -100px; z-index: 1000;
+      padding: 10px 14px; border-radius: 10px; background: white; color: var(--ink); }
+    .skip-link:focus { top: 10px; }
+    .app-header { display:flex; align-items:center; justify-content:space-between; gap:16px;
+      flex:0 0 auto; min-height:82px; padding:14px clamp(16px, 2vw, 32px);
+      background:rgba(255,255,255,.97); border-bottom:1px solid var(--line);
+      box-shadow:0 2px 14px rgba(16,45,63,.04); position:relative; z-index:3; }
+    .brand { display:flex; align-items:center; gap:14px; min-width:0; }
+    .brand-symbol { display:grid; place-items:center; flex:0 0 48px; height:48px; border-radius:16px;
+      background:linear-gradient(145deg,#0b5063,#188776); color:white; box-shadow:0 8px 20px rgba(14,92,97,.19); }
+    .brand-symbol svg { width:27px; height:27px; }
+    .eyebrow { text-transform:uppercase; font-weight:750; letter-spacing:.14em; font-size:10px; color:#477789; }
+    h1 { font-size:clamp(18px,2vw,23px); line-height:1.14; letter-spacing:-.035em; margin:4px 0 3px; }
+    .subtitle { margin:0; color:var(--muted); font-size:12px; }
+    .header-actions { display:flex; gap:10px; align-items:center; flex:0 0 auto; }
+    .pilot-pill { border:1px solid #cce7dc; background:#ecfaf4; color:#196653;
+      border-radius:999px; padding:9px 12px; font-size:12px; font-weight:700; }
+    .language-wrap { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; font-weight:700; }
+    select, input[type="search"] { border:1px solid #cbdce3; border-radius:12px; background:#fff; color:var(--ink);
+      padding:10px 12px; width:100%; }
+    select:hover, input[type="search"]:hover { border-color:#91b6c4; }
+    .language-wrap select { width:auto; min-width:103px; }
+    .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(345px,390px);
+      min-height:0; flex:1 1 auto; }
+    .map-shell { position:relative; min-width:0; min-height:0; isolation:isolate; overflow:hidden; }
+    #map { position:absolute; inset:0; background:#d6e7e9; }
+    .glass { background:rgba(255,255,255,.87); border:1px solid rgba(255,255,255,.88);
+      box-shadow:0 10px 34px rgba(18,58,75,.16); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
+    .map-toolbar { position:absolute; top:18px; left:18px; z-index:2; padding:7px;
+      display:flex; align-items:center; flex-wrap:wrap; gap:7px; border-radius:18px; max-width:calc(100% - 84px); }
+    .mode { display:flex; align-items:center; gap:3px; padding:3px; border-radius:12px; background:#eaf2f5; }
+    .mode button { border:0; border-radius:10px; background:transparent; padding:9px 13px;
+      color:#335568; font-size:12px; font-weight:750; }
+    .mode button.active { background:#0e5868; color:white; box-shadow:0 3px 9px rgba(14,88,104,.2); }
+    .map-action { border:1px solid #d5e4ea; background:white; border-radius:11px;
+      padding:10px 12px; color:var(--brand-dark); font-size:12px; font-weight:750; }
+    .map-action:hover { background:#eaf6f5; }
+    .map-meta { position:absolute; top:86px; left:19px; z-index:2; padding:7px 11px; border-radius:10px;
+      font-size:11px; font-weight:700; color:#1f4c5c; pointer-events:none; }
+    .map-legend { position:absolute; left:18px; bottom:22px; z-index:2; border-radius:17px;
+      padding:12px 14px; max-width:min(340px,calc(100% - 76px)); }
+    .map-legend h2 { margin:0 0 9px; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#31596b; }
+    .legend-items { display:flex; flex-wrap:wrap; gap:8px 12px; }
+    .legend-item { display:flex; align-items:center; gap:6px; white-space:nowrap; font-size:11px; color:#2f4c5c; font-weight:650; }
+    .legend-dot { display:inline-block; width:10px; height:10px; border-radius:50%; box-shadow:0 0 0 2px white,0 0 0 3px #acc1cc; }
+    .legend-dot.yes { background:#126b37; } .legend-dot.limited { background:#8e5b00; }
+    .legend-dot.no { background:#b52e34; } .legend-dot.unknown { background:#536a7d; }
+    .attribution { position:absolute; bottom:10px; right:10px; z-index:1; max-width:55%;
+      border-radius:8px; padding:6px 9px; font-size:9px; line-height:1.45; color:#415f6f; }
+    .sidebar { overflow:auto; background:#f9fcfd; border-left:1px solid var(--line);
+      padding:20px; scrollbar-color:#aec4cf transparent; }
+    .panel-title-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+    .panel-title-row h2 { margin:5px 0 0; font-size:23px; letter-spacing:-.045em; }
+    .counter { text-align:right; border:1px solid #d7e9ed; border-radius:13px; padding:9px 12px;
+      background:#eef7f8; min-width:75px; }
+    .counter strong { display:block; font-size:21px; line-height:1.05; color:var(--brand-dark); }
+    .counter span { color:var(--muted); font-size:10px; font-weight:700; }
+    .search-field { position:relative; }
+    .search-field svg { position:absolute; left:14px; top:14px; width:17px; height:17px; color:#678394; pointer-events:none; }
+    .search-field input { padding:11px 12px 11px 40px; width:100%; background:white; }
+    .search-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; }
+    .clear-button { background:#edf3f5; color:#315568; border:1px solid #d9e5e9; border-radius:11px;
+      padding:9px 13px; font-size:12px; font-weight:750; }
+    .filter-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+    .field-label { display:block; margin-bottom:6px; font-size:11px; font-weight:750; color:#39596b; }
+    .filter-grid select { width:100%; font-size:12px; padding:10px 8px; }
+    .source-filter { display:flex; flex-wrap:wrap; gap:8px; margin-top:13px; }
+    .source-chip { display:flex; align-items:center; gap:6px; border-radius:999px; background:#fff;
+      border:1px solid #d5e4e9; padding:7px 10px; color:#345569; font-size:11px; font-weight:700; }
+    .source-chip input { margin:0; accent-color:#0e6671; height:15px; width:15px; }
+    .summary { margin:14px 0 0; color:#4c6a7b; font-size:11px; line-height:1.4; }
+    .result-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:16px 0 7px; }
+    .result-head h3 { margin:0; font-size:13px; color:#254358; }
+    .result-hint { font-size:11px; color:var(--muted); margin:0 0 9px; }
+    .results { padding:0; margin:0; list-style:none; display:grid; gap:7px; max-height:250px; overflow:auto; }
+    .results button { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px;
+      min-height:62px; padding:10px 11px; border-radius:13px; background:white; border:1px solid #dce8ed; text-align:left;
+      box-shadow:0 2px 8px rgba(19,53,74,.035); }
+    .results button:hover { background:#f2faf9; border-color:#9dccc7; }
+    .results button[aria-current="true"] { border-color:#23857b; box-shadow:0 0 0 2px #d0eeea; }
+    .result-title { display:block; font-size:12px; line-height:1.35; font-weight:750; color:#243e52; }
+    .result-meta { display:block; font-size:10px; color:#5d7480; margin-top:5px; }
+    .status-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+    .status-dot.yes { background:#126b37; } .status-dot.limited { background:#8e5b00; }
+    .status-dot.no { background:#b52e34; } .status-dot.unknown { background:#536a7d; }
+    .section-divider { border:0; height:1px; background:#dde8ec; margin:20px 0; }
+    .place-card { background:#fff; border:1px solid #dce8ed; border-radius:17px; padding:15px;
+      box-shadow:0 3px 16px rgba(20,55,75,.045); }
+    .section-kicker { font-size:10px; font-weight:750; letter-spacing:.1em; text-transform:uppercase; color:#527688; }
+    #place-title { margin:7px 0 9px; font-size:18px; letter-spacing:-.025em; line-height:1.3; overflow-wrap:anywhere; }
+    #place-hint { font-size:12px; line-height:1.55; color:var(--muted); margin:0; }
+    .pill { display:inline-block; padding:6px 10px; font-size:11px; font-weight:750; border-radius:999px; color:white; }
+    .pill.yes { background:#126b37; }.pill.limited { background:#8e5b00; }
+    .pill.no { background:#b52e34; }.pill.unknown { background:#536a7d; }
+    .detail { display:grid; grid-template-columns:minmax(95px,40%) 1fr; gap:9px; font-size:12px; margin:14px 0; }
+    .detail dt { color:var(--muted); font-weight:650; margin:0; }
+    .detail dd { margin:0; overflow-wrap:anywhere; color:#274455; }
+    .place-card a, .street a { font-weight:750; color:#0c5b76; font-size:12px; text-decoration:underline; text-underline-offset:3px; }
+    .street { padding-top:4px; }
+    .street h3 { font-size:15px; margin:0 0 7px; }
+    .small { color:var(--muted); font-size:11px; line-height:1.6; }
+    .primary-button { border:0; border-radius:11px; background:var(--brand-dark); color:white;
+      min-height:43px; padding:10px 14px; font-weight:750; font-size:12px; }
+    .primary-button:hover { background:#125e70; }
+    #street-result iframe { display:block; width:100%; height:220px; border-radius:12px; border:1px solid #d3e1e7; margin:12px 0; }
+    .diagnostics { border:1px solid #dce8ed; border-radius:14px; background:#fff; padding:12px 14px; margin-top:18px; }
+    .diagnostics summary { font-size:12px; font-weight:750; color:#315468; cursor:pointer; }
+    .health { display:grid; gap:8px; margin-top:12px; }
+    .health-row { display:flex; justify-content:space-between; gap:12px; font-size:11px; color:#3a576a; }
+    .health-row strong { color:#254456; overflow-wrap:anywhere; text-align:right; font-size:10px; }
+    .warnings { margin:12px 0 2px; font-size:11px; color:#865000; line-height:1.5; overflow-wrap:anywhere; }
+    .map-marker { width:20px; height:20px; border-radius:50%; border:2px solid white;
+      box-shadow:0 0 0 1px #234255, 0 2px 7px #193b4755; cursor:pointer; }
+    .map-marker.cloud { border:3px solid #284658; }
+    .map-marker:focus-visible { outline:3px solid #1472c6; outline-offset:3px; }
+    [hidden] { display:none !important; }
+    @media(max-width:1080px) {
+      .workspace { grid-template-columns:minmax(0,1fr) 345px; }
+      .sidebar { padding:16px; }
+      .pilot-pill { display:none; }
+    }
+    @media(max-width:820px) {
+      body { overflow:auto; min-height:100dvh; }
+      .app-header { min-height:74px; padding:11px 14px; }
+      .brand-symbol { height:42px; flex-basis:42px; border-radius:13px; }
+      .subtitle { font-size:11px; }
+      .workspace { display:flex; flex-direction:column; overflow:visible; }
+      .map-shell { flex:none; height:52dvh; min-height:330px; }
+      .sidebar { overflow:visible; padding:18px 16px 28px; border-left:0; border-top:1px solid var(--line); }
+      .results { max-height:230px; }
+      .attribution { max-width:62%; }
+    }
+    @media(max-width:500px) {
+      .app-header { align-items:flex-start; gap:8px; }
+      .brand { gap:9px; }
+      .brand-symbol { flex-basis:36px; height:36px; }
+      h1 { font-size:17px; }
+      .eyebrow { font-size:9px; }
+      .language-wrap { flex-direction:column; align-items:flex-end; gap:2px; }
+      .language-wrap select { min-height:34px; padding:4px 7px; min-width:87px; }
+      .map-toolbar { top:12px; left:12px; max-width:calc(100% - 55px); gap:4px; padding:5px; }
+      .mode button, .map-action { font-size:11px; min-height:36px; padding:7px 9px; }
+      .map-meta { top:72px; left:12px; }
+      .map-legend { left:12px; bottom:20px; padding:9px 11px; }
+    }
+    @media(prefers-reduced-transparency:reduce) {
+      .glass { background:#fff; backdrop-filter:none; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      *, *::before, *::after { scroll-behavior:auto !important; transition:none !important; animation:none !important; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>BUGA29 Accessibility Explorer</h1>
-    <p id="subtitle">Bacharach pilot area | OpenStreetMap + accessibility.cloud + Mapillary</p>
-  </header>
-  <div class="toolbar" role="group" aria-label="Map controls">
-    <button id="mode-2d" type="button" aria-pressed="false">2D map</button>
-    <button id="mode-3d" type="button" class="active" aria-pressed="true">3D map</button>
-    <label><input type="checkbox" id="show-osm" checked> OpenStreetMap</label>
-    <label><input type="checkbox" id="show-cloud" checked> accessibility.cloud</label>
-    <label for="rating" id="rating-label">Accessibility</label>
-    <select id="rating">
-      <option value="all">All</option>
-      <option value="yes">Accessible</option>
-      <option value="limited">Partially accessible</option>
-      <option value="no">Inaccessible</option>
-      <option value="unknown">Unknown</option>
-    </select>
-    <label for="category" id="category-label">Category</label>
-    <select id="category"><option value="all">All categories</option></select>
-    <label for="language">Language</label>
-    <select id="language" aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option></select>
-    <button id="reset" type="button">Back to Bacharach</button>
-  </div>
-  <main class="layout">
-    <div id="map" role="region" aria-label="Map of Bacharach"></div>
-    <aside>
-      <div class="summary" id="summary" role="status" aria-live="polite">Loading locations...</div>
-      <h2 id="search-heading">Find a place</h2>
-      <div class="filters">
-        <input id="search" type="search" aria-label="Search places" placeholder="Search by name or category">
-        <button id="clear" type="button">Clear</button>
+  <a href="#explore-panel" class="skip-link">Skip map and explore places</a>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-symbol" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M5 23V10l8-4 7 4 7-4v16l-7 4-7-4-8 4V23Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M13 6v16m7-12v16" stroke="currentColor" stroke-width="2"/>
+          <circle cx="20" cy="14" r="3" fill="currentColor"/>
+        </svg>
       </div>
-      <p id="results-hint" class="small">Choose a result to inspect its details on the map.</p>
-      <ul class="results" id="results" aria-label="Matching places"></ul>
-      <h2 id="place-title">Select a place</h2>
-      <p id="place-hint" class="small">Click a marker or search result to inspect available accessibility information.</p>
-      <div id="details"></div>
-      <section class="street" id="street-section" hidden>
-        <h2 id="street-heading">Real surroundings</h2>
-        <p class="small" id="street-warning">Images may be old or taken some distance away and cannot verify accessibility.</p>
-        <button id="street-button" type="button">Find nearby street images</button>
-        <div id="street-result" role="status" aria-live="polite"></div>
+      <div>
+        <div class="eyebrow">BUGA 2029 · ACCESSIBILITY</div>
+        <h1>BUGA29 Accessibility Explorer</h1>
+        <p class="subtitle" id="subtitle">Bacharach pilot area | OpenStreetMap + accessibility.cloud + Mapillary</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="pilot-pill" id="pilot-pill">Pilot area · Bacharach</span>
+      <label class="language-wrap" for="language"><span id="language-label">Language</span>
+        <select id="language"><option value="en">English</option><option value="de">Deutsch</option></select>
+      </label>
+    </div>
+  </header>
+  <main class="workspace">
+    <section class="map-shell" aria-label="Interactive map">
+      <div id="map" role="region" aria-label="Map of Bacharach"></div>
+      <div class="map-toolbar glass" role="group" aria-label="Map controls">
+        <div class="mode">
+          <button type="button" id="mode-2d" aria-pressed="false">2D map</button>
+          <button type="button" id="mode-3d" class="active" aria-pressed="true">3D map</button>
+        </div>
+        <button type="button" class="map-action" id="reset">Back to Bacharach</button>
+      </div>
+      <div class="map-meta glass" id="map-meta" aria-hidden="true">Bacharach · Rhineland-Palatinate</div>
+      <section class="map-legend glass" aria-label="Accessibility marker legend">
+        <h2 id="legend-title">Accessibility legend</h2>
+        <div class="legend-items">
+          <span class="legend-item"><span class="legend-dot yes"></span><span id="legend-yes">Accessible</span></span>
+          <span class="legend-item"><span class="legend-dot limited"></span><span id="legend-limited">Partial</span></span>
+          <span class="legend-item"><span class="legend-dot no"></span><span id="legend-no">Not accessible</span></span>
+          <span class="legend-item"><span class="legend-dot unknown"></span><span id="legend-unknown">Unknown</span></span>
+        </div>
       </section>
-      <h2 id="health-heading">Data source status</h2>
-      <div id="health" class="health" role="status" aria-live="polite">Not loaded yet</div>
-      <p id="warnings" class="warnings"></p>
+      <div class="attribution glass" id="footnote">Map and buildings: OpenStreetMap contributors (ODbL), OpenFreeMap. Accessibility data: original providers, subject to their licences. Photographs: Mapillary contributors. Unknown does not mean inaccessible.</div>
+    </section>
+    <aside class="sidebar" id="explore-panel" aria-label="Explore locations">
+      <div class="panel-title-row">
+        <div>
+          <div class="eyebrow" id="explore-eyebrow">DISCOVER BACHARACH</div>
+          <h2 id="search-heading">Explore places</h2>
+        </div>
+        <div class="counter" aria-hidden="true"><strong id="visible-count">0</strong><span id="count-label">PLACES</span></div>
+      </div>
+
+      <div class="search-row">
+        <div class="search-field">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="search" type="search" aria-label="Search places" placeholder="Search by name or category" autocomplete="off">
+        </div>
+        <button type="button" class="clear-button" id="clear">Clear</button>
+      </div>
+
+      <div class="filter-grid">
+        <div><label class="field-label" id="rating-label" for="rating">Accessibility</label>
+          <select id="rating">
+            <option value="all">All</option>
+            <option value="yes">Accessible</option>
+            <option value="limited">Partially accessible</option>
+            <option value="no">Not accessible</option>
+            <option value="unknown">Unknown</option>
+          </select>
+        </div>
+        <div><label class="field-label" id="category-label" for="category">Category</label>
+          <select id="category"><option value="all">All categories</option></select>
+        </div>
+      </div>
+      <div class="source-filter" role="group" aria-label="Data sources">
+        <label class="source-chip"><input type="checkbox" id="show-osm" checked> OpenStreetMap</label>
+        <label class="source-chip"><input type="checkbox" id="show-cloud" checked> accessibility.cloud</label>
+      </div>
+      <p class="summary" id="summary" role="status" aria-live="polite">Loading locations...</p>
+
+      <div class="result-head">
+        <h3 id="result-heading">Matching places</h3>
+        <span class="section-kicker" id="result-limit">FIRST 100 RESULTS</span>
+      </div>
+      <p class="result-hint" id="results-hint">Choose a result to inspect its details on the map.</p>
+      <ul class="results" id="results" aria-label="Matching places"></ul>
+
+      <hr class="section-divider">
+      <section class="place-card" id="place-section" aria-labelledby="place-title">
+        <div class="section-kicker" id="place-kicker">PLACE DETAILS</div>
+        <h2 id="place-title">Select a place</h2>
+        <p id="place-hint">Click a marker or search result to inspect available accessibility information.</p>
+        <div id="details"></div>
+        <section class="street" id="street-section" hidden>
+          <hr class="section-divider">
+          <h3 id="street-heading">Real surroundings</h3>
+          <p class="small" id="street-warning">Images may be old or taken some distance away and cannot verify accessibility.</p>
+          <button type="button" class="primary-button" id="street-button">Find nearby street images</button>
+          <div id="street-result" role="status" aria-live="polite"></div>
+        </section>
+      </section>
+      <details class="diagnostics">
+        <summary id="health-heading">Data source status</summary>
+        <div class="health" id="health" role="status" aria-live="polite">Not loaded yet</div>
+        <p id="warnings" class="warnings"></p>
+      </details>
     </aside>
   </main>
-  <footer id="footnote">Map and buildings: OpenStreetMap contributors (ODbL), OpenFreeMap. Accessibility data: original providers, subject to their licences. Photographs: Mapillary contributors. Unknown does not mean inaccessible.</footer>
   <script type="module">
     import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs';
     const CENTER=[7.7705002,50.057556];
