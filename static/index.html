@@ -312,7 +312,11 @@
         imageLink:'Open on Mapillary',imageDistance:'Nearest image',captured:'Captured',
         foot:'Map and buildings: OpenStreetMap contributors (ODbL), OpenFreeMap. Accessibility data: original providers, subject to their licences. Photographs: Mapillary contributors. Unknown does not mean inaccessible.',
         sourceStates:{ok:'Live data',cached:'Cached',stale:'Older cached data',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'},
-        subtitle:'Bacharach pilot area | OpenStreetMap + accessibility.cloud + Mapillary'
+        subtitle:'Bacharach pilot area | OpenStreetMap + accessibility.cloud + Mapillary',
+        pilot:'Pilot area · Bacharach',exploreEyebrow:'DISCOVER BACHARACH',explore:'Explore places',
+        countLabel:'PLACES',resultHeading:'Matching places',first100:'FIRST 100 RESULTS',
+        placeKicker:'PLACE DETAILS',languageLabel:'Language',legendTitle:'Accessibility legend',
+        legendLimited:'Partial',diagnosticsUnavailable:'Diagnostics unavailable',backup:'backup'
       },
       de:{
         mode2d:'2D-Karte',mode3d:'3D-Karte',rating:'Barrierefreiheit',category:'Kategorie',all:'Alle',
@@ -330,7 +334,11 @@
         imageLink:'In Mapillary öffnen',imageDistance:'Nächstes Bild',captured:'Aufgenommen',
         foot:'Karte und Gebäude: OpenStreetMap-Mitwirkende (ODbL), OpenFreeMap. Barrierefreiheitsdaten: jeweilige Anbieter und Lizenzen. Fotos: Mapillary-Mitwirkende. Unbekannt bedeutet nicht unzugänglich.',
         sourceStates:{ok:'Live-Daten',cached:'Zwischengespeichert',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'},
-        subtitle:'Testgebiet Bacharach | OpenStreetMap + accessibility.cloud + Mapillary'
+        subtitle:'Testgebiet Bacharach | OpenStreetMap + accessibility.cloud + Mapillary',
+        pilot:'Testgebiet · Bacharach',exploreEyebrow:'BACHARACH ENTDECKEN',explore:'Orte entdecken',
+        countLabel:'ORTE',resultHeading:'Gefundene Orte',first100:'ERSTE 100 ERGEBNISSE',
+        placeKicker:'ORTSDETAILS',languageLabel:'Sprache',legendTitle:'Legende Barrierefreiheit',
+        legendLimited:'Teilweise',diagnosticsUnavailable:'Diagnose nicht verfügbar',backup:'Ersatzserver'
       }
     };
     const $=id=>document.getElementById(id);
@@ -367,7 +375,9 @@
     map.on('load',()=>{ready=true;try{addBuildings();}catch(e){put('p','3D buildings unavailable: '+e.message,$('warnings'));}render();});
     function setMode(enabled){
       threeD=enabled;
-      map.easeTo({pitch:enabled?60:0,bearing:enabled?-20:0,duration:600});
+      const camera={pitch:enabled?60:0,bearing:enabled?-20:0};
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)map.jumpTo(camera);
+      else map.easeTo({...camera,duration:600});
       for(const [id,active] of [['mode-2d',!enabled],['mode-3d',enabled]]){
         $(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));
       }
@@ -375,7 +385,11 @@
     }
     $('mode-2d').onclick=()=>setMode(false);
     $('mode-3d').onclick=()=>setMode(true);
-    $('reset').onclick=()=>map.flyTo({center:CENTER,zoom:16,duration:700});
+    $('reset').onclick=()=>{
+      const camera={center:CENTER,zoom:16,pitch:threeD?60:0,bearing:threeD?-20:0};
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)map.jumpTo(camera);
+      else map.flyTo({...camera,duration:700});
+    };
     function showSource(place){
       const ss=place.sources||[place.source];
       return ss.map(x=>x==='osm'?'OpenStreetMap':'accessibility.cloud').join(' + ');
@@ -389,11 +403,17 @@
     }
     function renderList(){
       $('results').replaceChildren();
+      $('visible-count').textContent=String(filtered.length);
+      $('result-limit').textContent=filtered.length>100?t('first100'):'';
       filtered.slice(0,100).forEach(place=>{
         const li=put('li','',$('results'));
         const button=document.createElement('button');button.type='button';
-        put('span',place.name,button);
-        put('small',t(place.wheelchair||'unknown')+' | '+showSource(place),button);
+        button.setAttribute('aria-current',String(Boolean(selected&&selected.id===place.id)));
+        const info=put('span','',button);
+        put('span',place.name,info,'result-title');
+        put('small',t(place.wheelchair||'unknown')+' · '+showSource(place),info,'result-meta');
+        const dot=put('span','',button,'status-dot '+(place.wheelchair||'unknown'));
+        dot.setAttribute('aria-hidden','true');
         button.addEventListener('click',()=>choosePlace(place));
         li.appendChild(button);
       });
@@ -450,7 +470,10 @@
       if(url){const link=put('a',t('record'),holder);link.href=url;link.target='_blank';link.rel='noopener noreferrer';}
       $('street-section').hidden=false;
       $('street-result').replaceChildren();
-      map.flyTo({center:[place.lon,place.lat],zoom:Math.max(map.getZoom(),16),duration:600});
+      renderList();
+      const camera={center:[place.lon,place.lat],zoom:Math.max(map.getZoom(),16)};
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)map.jumpTo(camera);
+      else map.flyTo({...camera,duration:600});
     }
     async function photo(){
       if(!selected)return;
@@ -485,17 +508,19 @@
     $('street-button').onclick=photo;
     async function updateHealth(info){
       const box=$('health');box.replaceChildren();
-      if(!info){put('div','No diagnostics available',box);return;}
+      if(!info){put('div',t('diagnosticsUnavailable'),box);return;}
       for(const [name,value] of Object.entries(info.sources||{})){
         const st=value.status||'not_requested';
-        let line=name+': '+(I18N[lang].sourceStates[st]||st);
+        let line=I18N[lang].sourceStates[st]||st;
         if(value.age_seconds!=null)line+=' ('+Math.floor(value.age_seconds/60)+' min)';
         if(name==='osm' && value.server){
-          line+=' | '+value.server;
-          if(value.fallback_used)line+=' (backup)';
+          line+=' · '+value.server;
+          if(value.fallback_used)line+=' ('+t('backup')+')';
         }
         if(value.error)line+=': '+value.error;
-        put('div',line,box);
+        const row=put('div','',box,'health-row');
+        put('span',name==='osm'?'OpenStreetMap':name==='cloud'?'accessibility.cloud':'Mapillary',row);
+        put('strong',line,row);
       }
     }
     async function refreshHealth(){
@@ -505,11 +530,17 @@
     function applyLanguage(){
       document.documentElement.lang=lang;
       const ids={'mode-2d':'mode2d','mode-3d':'mode3d','rating-label':'rating',
-        'category-label':'category','reset':'reset','search-heading':'find','clear':'clear',
+        'category-label':'category','reset':'reset','search-heading':'explore','clear':'clear',
         'results-hint':'hint','street-heading':'street','street-warning':'streetWarning',
-        'street-button':'streetButton','health-heading':'health','subtitle':'subtitle','footnote':'foot'};
+        'street-button':'streetButton','health-heading':'health','subtitle':'subtitle','footnote':'foot',
+        'pilot-pill':'pilot','explore-eyebrow':'exploreEyebrow','count-label':'countLabel',
+        'result-heading':'resultHeading','place-kicker':'placeKicker','language-label':'languageLabel',
+        'legend-title':'legendTitle','legend-yes':'yes','legend-limited':'legendLimited',
+        'legend-no':'no','legend-unknown':'unknown'};
       for(const [id,key] of Object.entries(ids))$(id).textContent=t(key);
       $('search').placeholder=t('search');$('search').setAttribute('aria-label',t('search'));
+      $('map-meta').textContent=lang==='de'?'Bacharach · Rheinland-Pfalz':'Bacharach · Rhineland-Palatinate';
+      $('result-limit').textContent=filtered.length>100?t('first100'):'';
       const options=$('rating').options;
       ['all','yes','limited','no','unknown'].forEach((key,i)=>options[i].textContent=t(key));
       if(!selected){$('place-title').textContent=t('select');$('place-hint').textContent=t('selectHint');}
@@ -537,6 +568,7 @@
       }catch(e){$('summary').textContent='Could not load places: '+e.message;await refreshHealth();}
     }
     applyLanguage();load();
+    window.addEventListener('resize',()=>map.resize());
   </script>
 </body>
 </html>
