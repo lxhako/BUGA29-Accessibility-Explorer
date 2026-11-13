@@ -1,0 +1,29 @@
+# Accessibility evaluation plan
+
+**Status:** Proposed study protocol only. No participants have been recruited and no field testing has been completed.
+
+## Participants and consent
+
+Recruit volunteers with diverse accessibility needs only after obtaining informed consent and following university research/privacy requirements. Avoid collecting diagnoses or more personal information than needed. Do not record voice or video without specific consent.
+
+## Suggested tasks
+
+1. Find a wheelchair-accessibility rating for a cafe in Bacharach.
+2. Filter for toilets and identify which ones have unknown status.
+3. Inspect a selected place and locate its data source.
+4. Switch to German and back to English.
+5. Use keyboard-only navigation to access place details and image controls.
+
+## Evaluation
+
+Measure task success, completion time, navigation errors and participant-rated clarity. Note places with insufficient source data rather than misclassifying them. Evaluate with at least a desktop keyboard and screen reader plus a mobile viewport, then extend to consented participant testing.
+
+## Report template
+
+| Task | Success | Time | Issues observed | Improvement |
+| --- | --- | --- | --- | --- |
+| Search and filter | Not tested | Not tested | Pending | Pending |
+| Keyboard navigation | Not tested | Not tested | Pending | Pending |
+| Language switching | Not tested | Not tested | Pending | Pending |
+
+The first test round should happen during Phase 1. Repeat after routing and on-site survey functionality is built.
