@@ -16,6 +16,11 @@ Interactive multilingual 2D/3D accessibility web application for Bacharach, the 
 - Modern map-first interface with restrained liquid-glass controls, native clustered map markers, a map legend and a dedicated place-details tab.
 - Search, category shortcuts and source filters with incremental place results.
 - Responsive layout with keyboard-accessible place result list and reduced-motion support.
+- Opt-in location discovery with radius-based nearest-first results, user location and GPS accuracy visualization; no server-side location tracking.
+- High-contrast and larger-text display options, preserved locally.
+- Evidence update dates where provided, including source-level dates for conflicting records.
+- Containerized deployment using Docker Compose with non-root execution, read-only filesystem and health checks.
+
 
 ## Installation (Windows PowerShell)
 
@@ -38,6 +43,14 @@ Never push .env to GitHub. Start the server:
 Open http://localhost:8000. For diagnostics visit http://localhost:8000/api/health.
 
 Public Overpass endpoints are shared and may be slow or unavailable. The backend tries the next configured server only on failure and observes per-server cooldowns. If all fail, previously cached data is shown when available. The map and OSM layer do not require a token. Mapillary and accessibility.cloud data need their respective tokens. If a source fails, the app may show older cached data with a stale label.
+
+## Docker deployment
+
+For local Docker testing, create your private `.env` from `.env.example` and run:
+
+    docker compose up --build -d
+
+Open http://localhost:8000. The Compose configuration binds only to localhost. Full deployment instructions and production considerations are in `docs/DEPLOYMENT.md`.
 
 ## Testing
 

@@ -1,0 +1,17 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+data/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+tests/
+docs/
+*.log
+*.db
+*.sqlite3
+.DS_Store

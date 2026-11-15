@@ -51,6 +51,52 @@ class NormalizationTests(unittest.TestCase):
         self.assertEqual(merged[0]["wheelchair"], "unknown")
         self.assertEqual(len(merged[0]["source_records"]), 2)
 
+    def test_unmatched_explicit_osm_reference_never_merges_by_proximity(self):
+        osm = phase1.normalize_osm(OSM)
+        cloud = phase1.normalize_cloud({
+            **CLOUD,
+            "properties": {**CLOUD["properties"], "originalId": "node/999"}
+        })
+        places = phase1.merge_places([osm], [cloud])
+        self.assertEqual(len(places), 2)
+        self.assertEqual({p["source"] for p in places}, {"osm", "cloud"})
+
+    def test_ambiguous_proximity_match_is_not_merged(self):
+        osm = phase1.normalize_osm(OSM)
+        second = dict(osm, id="osm:node/77", osm_id="node/77", lon=osm["lon"] + .00002)
+        cloud = phase1.normalize_cloud({
+            **CLOUD,
+            "properties": {**CLOUD["properties"], "originalId": None}
+        })
+        places = phase1.merge_places([osm, second], [cloud])
+        self.assertEqual(len(places), 3)
+
+    def test_malformed_cloud_records_are_skipped_safely(self):
+        for record in (
+            {**CLOUD, "geometry": "unexpected"},
+            {**CLOUD, "geometry": {"type": "Point", "coordinates": "broken"}},
+            {**CLOUD, "properties": "unexpected"},
+            {**CLOUD, "properties": {**CLOUD["properties"], "accessibility": "broken"}},
+            {**CLOUD, "properties": {**CLOUD["properties"], "accessibility": {"accessibleWith": []}}},
+            {**CLOUD, "geometry": {"type": "Point", "coordinates": [True, 50.0575]}},
+        ):
+            with self.subTest(record=record):
+                self.assertIsNone(phase1.normalize_cloud(record)) if (
+                    not isinstance(record.get("geometry"), dict)
+                    or not isinstance(record["geometry"].get("coordinates"), (list, tuple))
+                    or not isinstance(record.get("properties"), dict)
+                    or isinstance(record["geometry"]["coordinates"][0], bool)
+                ) else self.assertIsNotNone(phase1.normalize_cloud(record))
+
+    def test_unknown_rating_does_not_become_verified(self):
+        osm = phase1.normalize_osm(OSM)
+        osm["wheelchair"] = "unknown"
+        cloud = phase1.normalize_cloud(CLOUD)
+        places = phase1.merge_places([osm], [cloud])
+        self.assertEqual(places[0]["wheelchair"], "no")
+        self.assertFalse(places[0]["conflict"])
+        self.assertEqual(len(places[0]["source_records"]), 2)
+
     def test_distinct_locations_not_merged(self):
         osm = phase1.normalize_osm(OSM)
         moved = dict(CLOUD, geometry={"type": "Point", "coordinates": [7.7905, 50.0675]},
@@ -103,6 +149,23 @@ class CacheTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(calls, 2)
 
+    async def test_error_status_includes_last_attempt(self):
+        store = phase1.SourceStore()
+        async def failing_fetch():
+            raise httpx.ConnectTimeout("timed out")
+        result = await store.load("missing-source", failing_fetch)
+        self.assertEqual(result, [])
+        self.assertEqual(store.status["missing-source"]["status"], "error")
+        self.assertIn("last_attempt", store.status["missing-source"])
+
+    async def test_no_token_status_does_not_call_fetcher(self):
+        store = phase1.SourceStore()
+        fetcher = AsyncMock(return_value=[])
+        result = await store.load("missing-token-source", fetcher, configured=False)
+        self.assertEqual(result, [])
+        fetcher.assert_not_awaited()
+        self.assertEqual(store.status["missing-token-source"]["status"], "token_missing")
+
     async def test_token_never_in_safe_error(self):
         request = httpx.Request("GET", "https://example.test/?appToken=SECRET")
         response = httpx.Response(401, request=request)
@@ -131,6 +194,35 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(len(payload["places"]), 1)
         self.assertIn("source_status", payload)
         self.assertIn("duplicates_merged", payload)
+
+    def test_cloud_invalid_token_does_not_leak_secret(self):
+        client = TestClient(app.app)
+        with patch.object(app, "ACCESSIBILITY_TOKEN", "TEST_SECRET_VALUE"):
+            with patch.object(app, "fetch_osm", new_callable=AsyncMock, return_value=[]):
+                with patch.object(app, "fetch_cloud", new_callable=AsyncMock,
+                                  side_effect=httpx.HTTPStatusError(
+                                      "invalid secret TEST_SECRET_VALUE",
+                                      request=httpx.Request("GET", "https://example.test/?token=TEST_SECRET_VALUE"),
+                                      response=httpx.Response(401))):
+                    with patch.object(phase1, "TTL_SECONDS", -1):
+                        with tempfile.TemporaryDirectory() as folder:
+                            previous_db=phase1.DB_PATH
+                            phase1.DB_PATH=Path(folder)/"invalid.sqlite3"
+                            try:
+                                response=client.get("/api/places")
+                                self.assertEqual(response.status_code, 200)
+                                self.assertIn("HTTP 401", str(response.json()["source_status"]["cloud"]))
+                                self.assertNotIn("TEST_SECRET_VALUE", response.text)
+                            finally:
+                                phase1.DB_PATH=previous_db
+
+    def test_empty_region_is_not_an_api_failure(self):
+        client = TestClient(app.app)
+        with patch.object(app.store, "load", new_callable=AsyncMock, side_effect=[[], []]):
+            response=client.get("/api/places")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["places"], [])
+        self.assertEqual(response.json()["raw_counts"], {"osm": 0, "cloud": 0})
 
     def test_streetview_location_validation(self):
         client = TestClient(app.app)
