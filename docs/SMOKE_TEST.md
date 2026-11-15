@@ -6,7 +6,7 @@ These checks require an actual browser and a network connection. They are **not*
 2. Visit `http://localhost:8000`. Confirm that 2D is selected by default and accessibility markers or numbered clusters appear when place data is available.
 3. Select a numbered cluster and verify that the map zooms in. Select an individual marker and inspect place details.
 4. Switch to 3D and confirm buildings appear where available without losing place points. Refresh and confirm the map returns to 2D with points.
-5. Search for a place by name and category. Try food, toilets, transport and outdoor quick filters.
+5. Search for a place by name and category. Try food, toilets, transport and outdoor quick filters. Confirm that Food shows only restaurants, cafés, bakeries and other food businesses. Verify that unrelated transit POI labels from the basemap are hidden while food filtering is active and that street labels remain readable. Reset filters to restore the basemap POIs.
 6. Filter by wheelchair rating, data source and category. Reset all filters and verify the result count.
 7. Open a place from the keyboard-accessible results list. Navigate between Explore and Place Details tabs with keyboard controls.
 8. Change the language to German, Greek, Albanian, Italian, Spanish and French. Confirm translated labels, category names, accessibility statuses and the flag next to each language. Refresh and verify the preference persists.

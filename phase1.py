@@ -166,6 +166,42 @@ def osm_ref(value):
     return (match.group(1).lower() + "/" + match.group(2)) if match else None
 
 
+def place_category(tags):
+    """A stable category from source tags, independent of partial name matches."""
+    for key in ("amenity", "shop", "leisure", "railway", "highway", "tourism", "historic"):
+        value = tags.get(key)
+        if isinstance(value, str) and value.strip():
+            if key == "historic" and value != "castle":
+                continue
+            if key == "highway" and value != "bus_stop":
+                continue
+            return value.strip().casefold()
+    return "other"
+
+
+def osm_address(tags):
+    """Return a partial address only when its components are explicitly mapped."""
+    street = text(tags.get("addr:street"), "")
+    number = text(tags.get("addr:housenumber"), "")
+    postcode = text(tags.get("addr:postcode"), "")
+    city = text(tags.get("addr:city"), "")
+    road = " ".join(item for item in (street, number) if item)
+    return ", ".join(part for part in (road, " ".join(x for x in (postcode, city) if x)) if part) or None
+
+
+def osm_metadata(tags):
+    """Optional factual fields; absent tags must remain unknown."""
+    return {
+        "address": osm_address(tags),
+        "opening_hours": text(tags.get("opening_hours"), "") or None,
+        "cuisine": text(tags.get("cuisine"), "") or None,
+        "website": text(tags.get("website") or tags.get("contact:website"), "") or None,
+        "phone": text(tags.get("phone") or tags.get("contact:phone"), "") or None,
+        "wheelchair_toilet": wheelchair(tags.get("toilets:wheelchair")),
+        "wheelchair_description": text(tags.get("wheelchair:description"), "") or None,
+    }
+
+
 def normalize_osm(item):
     if not isinstance(item, dict) or item.get("type") not in ("node", "way", "relation"):
         return None
@@ -178,9 +214,7 @@ def normalize_osm(item):
     lat, lon = point.get("lat"), point.get("lon")
     if not valid_coords(lat, lon):
         return None
-    kind = ("castle" if tags.get("historic") == "castle"
-            else next((text(tags[k]) for k in ("amenity", "leisure", "railway", "tourism")
-                       if tags.get(k)), "other"))
+    kind = place_category(tags)
     ident = osm_ref(f"{item['type']}/{item.get('id')}")
     if not ident:
         return None
@@ -192,6 +226,7 @@ def normalize_osm(item):
         "sources": ["osm"], "provider": "OpenStreetMap",
         "license": "ODbL", "url": "https://www.openstreetmap.org/" + ident,
         "updated_at": item.get("timestamp") if isinstance(item.get("timestamp"), str) else None,
+        **osm_metadata(tags),
     }
 
 
@@ -221,7 +256,7 @@ def normalize_cloud(feature, related=None):
     access = access if isinstance(access, dict) else {}
     accessible = access.get("accessibleWith") or {}
     accessible = accessible if isinstance(accessible, dict) else {}
-    category = text(props.get("category"), "other")
+    category = text(props.get("category"), "other").casefold().replace(" ", "_")
     original_id = props.get("originalId") or props.get("osmId")
     return {
         "id": "cloud:" + str(ident),
@@ -236,6 +271,10 @@ def normalize_cloud(feature, related=None):
         "url": "https://www.openstreetmap.org/" + osm_ref(original_id) if osm_ref(original_id) else None,
         "updated_at": props.get("updatedAt") if isinstance(props.get("updatedAt"), str) else None,
         "source_id": str(props.get("sourceId")) if props.get("sourceId") else None,
+        "address": text(props.get("address"), "") or None,
+        "opening_hours": text(props.get("openingHours"), "") or None,
+        "cuisine": None, "website": None, "phone": None,
+        "wheelchair_toilet": "unknown", "wheelchair_description": None,
     }
 
 
@@ -299,6 +338,14 @@ def merge_places(osm_places, cloud_places):
              "wheelchair": ratings[1], "url": cloud.get("url"),
              "updated_at": cloud.get("updated_at")},
         ]
+        # Preserve complementary metadata without treating missing fields as evidence.
+        # Source records remain separate for ratings and provenance.
+        for field in ("address", "opening_hours", "cuisine", "website", "phone",
+                      "wheelchair_description"):
+            if not base.get(field) and cloud.get(field):
+                base[field] = cloud[field]
+        if base.get("wheelchair_toilet", "unknown") == "unknown":
+            base["wheelchair_toilet"] = cloud.get("wheelchair_toilet", "unknown")
         base["conflict"] = conflicting
         base["wheelchair"] = "unknown" if conflicting else next(iter(known), "unknown")
     return merged
