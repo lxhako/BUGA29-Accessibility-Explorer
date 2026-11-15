@@ -142,8 +142,8 @@ def wheelchair(value):
 
 
 def valid_coords(lat, lon):
-    return (isinstance(lat, (int, float))
-            and isinstance(lon, (int, float))
+    return (isinstance(lat, (int, float)) and not isinstance(lat, bool)
+            and isinstance(lon, (int, float)) and not isinstance(lon, bool)
             and math.isfinite(lat) and math.isfinite(lon)
             and -90 <= lat <= 90 and -180 <= lon <= 180)
 
@@ -196,22 +196,28 @@ def normalize_cloud(feature, related=None):
     if not isinstance(feature, dict):
         return None
     geometry = feature.get("geometry") or {}
-    if geometry.get("type") != "Point":
+    if not isinstance(geometry, dict) or geometry.get("type") != "Point":
         return None
     coords = geometry.get("coordinates") or []
-    if len(coords) < 2 or not valid_coords(coords[1], coords[0]):
+    if not isinstance(coords, (list, tuple)) or len(coords) < 2 or not valid_coords(coords[1], coords[0]):
         return None
     props = feature.get("properties") or {}
+    if not isinstance(props, dict):
+        return None
     ident = props.get("_id") or feature.get("id")
     if not ident:
         return None
-    related = related or {}
+    related = related if isinstance(related, dict) else {}
     sources = list_to_lookup(related.get("sources"))
     licenses = list_to_lookup(related.get("licenses"))
     src = sources.get(str(props.get("sourceId"))) or {}
+    src = src if isinstance(src, dict) else {}
     license_info = licenses.get(str(src.get("licenseId"))) or {}
+    license_info = license_info if isinstance(license_info, dict) else {}
     access = props.get("accessibility") or {}
+    access = access if isinstance(access, dict) else {}
     accessible = access.get("accessibleWith") or {}
+    accessible = accessible if isinstance(accessible, dict) else {}
     category = text(props.get("category"), "other")
     original_id = props.get("originalId") or props.get("osmId")
     return {
@@ -254,7 +260,9 @@ def merge_places(osm_places, cloud_places):
     used = set()
     for cloud in cloud_places:
         i = by_id.get(cloud.get("osm_id")) if cloud.get("osm_id") else None
-        if i is None:
+        # An explicit but unmatched original OSM identifier must not be
+        # overridden by proximity-based guessing.
+        if i is None and not cloud.get("osm_id"):
             name = match_name(cloud.get("name"))
             candidates = [
                 j for j, place in enumerate(merged)
@@ -298,12 +306,14 @@ class SourceStore:
         record = cache_read(key)
         self.last_attempt[key] = now_iso()
         if not configured:
-            self.status[key] = {"status": "token_missing", "updated_at": None, "count": 0}
+            self.status[key] = {"status": "token_missing", "updated_at": None, "count": 0,
+                                "last_attempt": self.last_attempt[key], "error": None}
             return []
         if record and record["age_seconds"] < TTL_SECONDS:
             self.status[key] = {"status": "cached", "updated_at": datetime.fromtimestamp(
                 record["saved_at"], timezone.utc).isoformat(timespec="seconds"),
-                "age_seconds": record["age_seconds"], "count": len(record["data"])}
+                "age_seconds": record["age_seconds"], "count": len(record["data"]),
+                "last_attempt": self.last_attempt[key], "error": None}
             return record["data"]
         if key not in self.locks:
             self.locks[key] = asyncio.Lock()
@@ -313,7 +323,8 @@ class SourceStore:
             if record and record["age_seconds"] < TTL_SECONDS:
                 self.status[key] = {"status": "cached", "updated_at": datetime.fromtimestamp(
                     record["saved_at"], timezone.utc).isoformat(timespec="seconds"),
-                    "age_seconds": record["age_seconds"], "count": len(record["data"])}
+                    "age_seconds": record["age_seconds"], "count": len(record["data"]),
+                    "last_attempt": self.last_attempt[key], "error": None}
                 return record["data"]
             try:
                 data = await fetcher()
@@ -321,17 +332,20 @@ class SourceStore:
                     raise ValueError("Source must return a list")
                 cache_write(key, data)
                 self.status[key] = {"status": "ok", "updated_at": now_iso(),
-                                    "age_seconds": 0, "count": len(data)}
+                                    "age_seconds": 0, "count": len(data),
+                                    "last_attempt": self.last_attempt[key], "error": None}
                 return data
             except Exception as exc:
                 error = safe_error(exc)
                 if record and record["age_seconds"] <= STALE_SECONDS:
                     self.status[key] = {"status": "stale", "error": error,
                         "updated_at": datetime.fromtimestamp(record["saved_at"], timezone.utc).isoformat(timespec="seconds"),
-                        "age_seconds": record["age_seconds"], "count": len(record["data"])}
+                        "age_seconds": record["age_seconds"], "count": len(record["data"]),
+                        "last_attempt": self.last_attempt[key]}
                     return record["data"]
                 self.status[key] = {"status": "error", "error": error,
-                                    "updated_at": None, "count": 0}
+                                    "updated_at": None, "count": 0,
+                                    "last_attempt": self.last_attempt[key]}
                 return []
 
 
