@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f7faf9">
   <meta name="description" content="Explore reported accessibility in Bacharach with an interactive 3D map, OpenStreetMap, accessibility.cloud and Mapillary.">
   <title>BUGA29 | Accessibility Explorer</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.css">
   <style>
     :root {
@@ -504,6 +505,7 @@
     };
     const WORDS = {
       en:{
+        refreshing:"Refreshing background data",
         demoHeading:"Test without GPS (simulated)",
         demoPreset:"Choose a mapped place",
         demoLat:"Latitude",
@@ -568,6 +570,7 @@
         state:{ok:'Live',cached:'Cached',stale:'Older cache',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'}
       },
       de:{
+        refreshing:"Daten werden aktualisiert",
         demoHeading:"Ohne GPS testen (Simulation)",
         demoPreset:"Kartierten Ort auswählen",
         demoLat:"Breitengrad",
@@ -633,6 +636,7 @@
         state:{ok:'Live',cached:'Cache',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'}
       },
       el:{
+        refreshing:"Ενημέρωση δεδομένων",
         demoHeading:"Δοκιμή χωρίς GPS (προσομοίωση)",
         demoPreset:"Επιλογή σημείου στον χάρτη",
         demoLat:"Γεωγραφικό πλάτος",
@@ -740,6 +744,7 @@
         }
       },
       sq:{
+        refreshing:"Duke përditësuar të dhënat",
         demoHeading:"Provo pa GPS (simulim)",
         demoPreset:"Zgjidh një vend në hartë",
         demoLat:"Gjerësia gjeografike",
@@ -847,6 +852,7 @@
         }
       },
       it:{
+        refreshing:"Aggiornamento dati",
         demoHeading:"Prova senza GPS (simulazione)",
         demoPreset:"Scegli un luogo sulla mappa",
         demoLat:"Latitudine",
@@ -954,6 +960,7 @@
         }
       },
       es:{
+        refreshing:"Actualizando datos",
         demoHeading:"Probar sin GPS (simulación)",
         demoPreset:"Elegir lugar del mapa",
         demoLat:"Latitud",
@@ -1061,6 +1068,7 @@
         }
       },
       fr:{
+        refreshing:"Actualisation des données",
         demoHeading:"Tester sans GPS (simulation)",
         demoPreset:"Choisir un lieu cartographié",
         demoLat:"Latitude",
@@ -1168,8 +1176,8 @@
         }
       }
     };
-    const savedLanguage = localStorage.getItem('buga-language');
-    let lang = Object.hasOwn(WORDS,savedLanguage) ? savedLanguage : 'en';
+    // Every new page starts in English. Users may switch languages for this tab.
+    let lang = 'en';
     const LANG_INFO = {
       en:{name:'English',flag:'gb'},de:{name:'Deutsch',flag:'de'},
       el:{name:'Ελληνικά',flag:'gr'},sq:{name:'Shqip',flag:'al'},
@@ -1852,7 +1860,6 @@
     for(const button of document.querySelectorAll('[data-language]')){
       button.addEventListener('click',()=>{
         lang=button.dataset.language;
-        localStorage.setItem('buga-language',lang);
         $('language-dropdown').open=false;
         translate();
         $('language').focus();
@@ -1867,22 +1874,47 @@
         $('language').focus();
       }
     });
+    // Fast mode lets the initial view render with cached data instead of
+    // waiting for public Overpass servers or accessibility.cloud.
+    let placeRefreshTimer=null;
     async function load() {
       $('summary').textContent=t('loading');
-      try {
-        const response=await fetch('/api/places');
-        if (!response.ok) throw new Error('HTTP '+response.status);
-        const data=await response.json();
-        places=Array.isArray(data.places)?data.places:[];
-        $('warnings').textContent=(data.warnings||[]).join(' · ');
-        updateCategories();
-        updateDemoPreset();
-        applyFilters();
-        refreshHealth();
-      } catch {
-        $('summary').textContent=t('diagnosticsUnavailable');
-        refreshHealth();
-      }
+      let attempts=0;
+      const getLatest=async()=>{
+        try {
+          const response=await fetch('/api/places?fast=true',{cache:'no-store'});
+          if(!response.ok)throw Error('Places unavailable');
+          const data=await response.json();
+          const current=Array.isArray(data.places)?data.places:[];
+          const statuses=data.source_status||{};
+          const refreshing=Object.values(statuses).some(source=>
+            source.status==='loading'||source.status==='refreshing');
+          places=current;
+          $('warnings').textContent=(data.warnings||[]).join(' · ');
+          updateCategories();
+          updateDemoPreset();
+          applyFilters();
+          if(refreshing){
+            $('summary').textContent=places.length
+              ? String(filtered.length)+' '+t('visible')+' · '+t('refreshing')
+              :t('loading');
+          }
+          refreshHealth();
+          // Poll briefly during the first load or stale refresh. A slow
+          // provider must not block the map or cause an infinite polling loop.
+          if(refreshing&&attempts++<20){
+            placeRefreshTimer=setTimeout(getLatest,1500);
+          }else{
+            placeRefreshTimer=null;
+          }
+        }catch{
+          $('summary').textContent=t('diagnosticsUnavailable');
+          refreshHealth();
+          placeRefreshTimer=null;
+        }
+      };
+      if(placeRefreshTimer)clearTimeout(placeRefreshTimer);
+      await getLatest();
     }
     if(window.matchMedia('(max-width:820px)').matches) {
       document.querySelector('.map-legend').removeAttribute('open');
