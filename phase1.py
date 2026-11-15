@@ -310,8 +310,71 @@ class SourceStore:
         self.status = {}
         self.locks = {}
         self.last_attempt = {}
+        self._pending = {}
+        self._retry_until = {}
 
-    async def load(self, key, fetcher, configured=True):
+    def _load_background(self, key, fetcher, configured):
+        """Return a usable cache immediately and refresh it without blocking the map.
+
+        A single background task per source prevents overlapping upstream requests.
+        Retry cooldown prevents repeated failed requests while clients poll.
+        """
+        record = cache_read(key)
+        cached = record is not None and record["age_seconds"] <= STALE_SECONDS
+        saved_at = (datetime.fromtimestamp(record["saved_at"], timezone.utc).isoformat(timespec="seconds")
+                    if record else None)
+        if not configured:
+            self.status[key] = {"status": "token_missing", "updated_at": None,
+                                "count": 0, "error": None}
+            return []
+
+        pending = self._pending.get(key)
+        if pending is not None and not pending.done():
+            # Keep the loading status and any stale age visible to the frontend.
+            return record["data"] if cached else []
+
+        if record and record["age_seconds"] < TTL_SECONDS:
+            self.status[key] = {"status": "cached", "updated_at": saved_at,
+                                "age_seconds": record["age_seconds"],
+                                "count": len(record["data"]), "error": None,
+                                "last_attempt": self.last_attempt.get(key)}
+            return record["data"]
+
+        if time.monotonic() < self._retry_until.get(key, 0):
+            return record["data"] if cached else []
+
+        self.last_attempt[key] = now_iso()
+        self.status[key] = {
+            "status": "refreshing" if cached else "loading",
+            "updated_at": saved_at if cached else None,
+            "count": len(record["data"]) if cached else 0,
+            "age_seconds": record["age_seconds"] if cached else None,
+            "last_attempt": self.last_attempt[key],
+        }
+        task = asyncio.create_task(self._refresh_background(key, fetcher))
+        self._pending[key] = task
+        task.add_done_callback(lambda completed: self._pending.pop(key, None)
+                               if self._pending.get(key) is completed else None)
+        return record["data"] if cached else []
+
+    async def _refresh_background(self, key, fetcher):
+        # Reuse the existing lock, retry, cache and safe-error implementation.
+        try:
+            await self.load(key, fetcher, configured=True, background=False)
+            if self.status.get(key, {}).get("status") in ("error", "stale"):
+                self._retry_until[key] = time.monotonic() + 30
+            else:
+                self._retry_until.pop(key, None)
+        except Exception:
+            # Do not leave a source perpetually marked as loading.
+            self._retry_until[key] = time.monotonic() + 30
+            self.status[key] = {"status": "error", "error": "Unexpected source error",
+                                "updated_at": None, "count": 0,
+                                "last_attempt": self.last_attempt.get(key)}
+
+    async def load(self, key, fetcher, configured=True, background=False):
+        if background:
+            return self._load_background(key, fetcher, configured)
         record = cache_read(key)
         self.last_attempt[key] = now_iso()
         if not configured:
