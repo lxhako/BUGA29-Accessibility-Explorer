@@ -46,6 +46,41 @@ class NormalizationTests(unittest.TestCase):
         self.assertEqual(normalized["name"], "Demo Castle")
         self.assertEqual(normalized["wheelchair"], "unknown")
 
+    def test_food_and_transport_categories_are_distinct(self):
+        cases = [
+            ({"amenity": "restaurant"}, "restaurant"),
+            ({"amenity": "cafe"}, "cafe"),
+            ({"shop": "bakery"}, "bakery"),
+            ({"shop": "greengrocer"}, "greengrocer"),
+            ({"highway": "bus_stop"}, "bus_stop"),
+            ({"railway": "station"}, "station"),
+            ({"historic": "castle"}, "castle"),
+            ({"highway": "residential"}, "other"),
+        ]
+        for tags, expected in cases:
+            with self.subTest(tags=tags):
+                record = dict(OSM, tags={"name": "Example", **tags})
+                self.assertEqual(phase1.normalize_osm(record)["category"], expected)
+
+    def test_osm_optional_place_details_and_unknown_data(self):
+        record = dict(OSM, tags={
+            "amenity": "restaurant", "name": "Example",
+            "addr:street": "Main Street", "addr:housenumber": "7",
+            "addr:postcode": "55422", "addr:city": "Bacharach",
+            "opening_hours": "Mo-Fr 10:00-18:00",
+            "cuisine": "italian", "website": "https://example.org",
+            "phone": "+49 000 000", "toilets:wheelchair": "yes",
+        })
+        result = phase1.normalize_osm(record)
+        self.assertEqual(result["address"], "Main Street 7, 55422 Bacharach")
+        self.assertEqual(result["opening_hours"], "Mo-Fr 10:00-18:00")
+        self.assertEqual(result["cuisine"], "italian")
+        self.assertEqual(result["website"], "https://example.org")
+        self.assertEqual(result["wheelchair_toilet"], "yes")
+        unknown = phase1.normalize_osm(OSM)
+        self.assertIsNone(unknown["opening_hours"])
+        self.assertEqual(unknown["wheelchair_toilet"], "unknown")
+
     def test_invalid_geometry_is_skipped(self):
         bad = dict(OSM, lat="not a coordinate")
         self.assertIsNone(phase1.normalize_osm(bad))
