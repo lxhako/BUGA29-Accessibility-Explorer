@@ -177,6 +177,66 @@ class CacheTests(unittest.IsolatedAsyncioTestCase):
         fetcher.assert_not_awaited()
         self.assertEqual(store.status["missing-token-source"]["status"], "token_missing")
 
+    async def test_fast_loading_returns_immediately_and_updates_cache(self):
+        event = asyncio.Event()
+        attempts = 0
+        store = phase1.SourceStore()
+
+        async def slow_fetch():
+            nonlocal attempts
+            attempts += 1
+            await event.wait()
+            return [{"id": "fresh"}]
+
+        result = await store.load("fast-test", slow_fetch, background=True)
+        self.assertEqual(result, [])
+        self.assertEqual(store.status["fast-test"]["status"], "loading")
+
+        # A second fast request should never launch another upstream fetch.
+        again = await store.load("fast-test", slow_fetch, background=True)
+        self.assertEqual(again, [])
+        await asyncio.sleep(0)
+        self.assertEqual(attempts, 1)
+
+        event.set()
+        await store._pending["fast-test"]
+        self.assertEqual(phase1.cache_read("fast-test")["data"], [{"id": "fresh"}])
+        self.assertEqual(store.status["fast-test"]["status"], "ok")
+        self.assertEqual((await store.load("fast-test", slow_fetch, background=True))[0]["id"], "fresh")
+
+    async def test_fast_loading_serves_stale_cache_during_refresh(self):
+        store = phase1.SourceStore()
+        phase1.cache_write("fast-stale", [{"id": "previous"}])
+        started = asyncio.Event()
+        unblock = asyncio.Event()
+
+        async def refresh():
+            started.set()
+            await unblock.wait()
+            return [{"id": "updated"}]
+
+        with patch.object(phase1, "TTL_SECONDS", -1):
+            before = await store.load("fast-stale", refresh, background=True)
+            self.assertEqual(before, [{"id": "previous"}])
+            self.assertEqual(store.status["fast-stale"]["status"], "refreshing")
+            await started.wait()
+            unblock.set()
+            await store._pending["fast-stale"]
+            self.assertEqual(phase1.cache_read("fast-stale")["data"], [{"id": "updated"}])
+
+    async def test_fast_loading_failure_does_not_retry_on_every_poll(self):
+        store = phase1.SourceStore()
+
+        async def fails():
+            raise httpx.ConnectTimeout("test")
+
+        await store.load("fast-error", fails, background=True)
+        await store._pending["fast-error"]
+        self.assertEqual(store.status["fast-error"]["status"], "error")
+        self.assertGreater(store._retry_until["fast-error"], 0)
+        await store.load("fast-error", fails, background=True)
+        self.assertIsNone(store._pending.get("fast-error"))
+
     async def test_token_never_in_safe_error(self):
         request = httpx.Request("GET", "https://example.test/?appToken=SECRET")
         response = httpx.Response(401, request=request)
@@ -188,6 +248,9 @@ class EndpointTests(unittest.TestCase):
     def test_home_and_health(self):
         client = TestClient(app.app)
         self.assertEqual(client.get("/").status_code, 200)
+        favicon = client.get("/favicon.ico")
+        self.assertEqual(favicon.status_code, 200)
+        self.assertIn("image/svg+xml", favicon.headers["content-type"])
         health = client.get("/api/health").json()
         self.assertIn("sources", health)
         self.assertIn("cloud", health["sources"])
