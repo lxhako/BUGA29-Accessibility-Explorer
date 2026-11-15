@@ -82,7 +82,9 @@ class FrontendTests(unittest.TestCase):
         self.assertIn('id="language-dropdown"', HTML)
         self.assertIn('id="selected-language-flag"', HTML)
         self.assertIn('updateLanguagePicker()', HTML)
-        self.assertIn("localStorage.setItem('buga-language',lang)", HTML)
+        self.assertIn("let lang = 'en';", HTML)
+        self.assertNotIn("localStorage.setItem('buga-language',lang)", HTML)
+        self.assertNotIn("localStorage.getItem('buga-language')", HTML)
 
     def test_scale_is_not_covered_by_info_card(self):
         self.assertIn("new maplibregl.ScaleControl({maxWidth:95})", HTML)
@@ -150,6 +152,13 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("locationAccuracy=null;", HTML)
         self.assertIn("nearbyEnabled=true;", HTML)
         self.assertIn("distanceMeters(visitorLocation,p)", HTML)
+
+    def test_fast_cached_loading_and_favicon(self):
+        self.assertIn('href="/favicon.ico"', HTML)
+        self.assertIn("fetch('/api/places?fast=true',{cache:'no-store'})", HTML)
+        self.assertIn("source.status==='loading'||source.status==='refreshing'", HTML)
+        self.assertIn("refreshing:", HTML)
+        self.assertIn("placeRefreshTimer=setTimeout(getLatest,1500)", HTML)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_javascript_module_syntax(self):
