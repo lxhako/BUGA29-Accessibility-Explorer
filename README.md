@@ -18,6 +18,9 @@ Interactive multilingual 2D/3D accessibility web application for Bacharach, the 
 - Translated common place categories and data-source statuses in all seven languages.
 - Modern map-first interface with restrained liquid-glass controls, native clustered map markers, a map legend and a dedicated place-details tab.
 - Search, category shortcuts and source filters with incremental place results.
+- Exact category-matched quick filters, with unrelated basemap points of interest hidden when filtering.
+- Broader OpenStreetMap food, grocery, public transport and hospitality coverage.
+- More detailed place records where OSM data exists: address, opening hours, cuisine, website, phone and wheelchair toilet information.
 - Responsive layout with keyboard-accessible place result list and reduced-motion support.
 - Opt-in location discovery with radius-based nearest-first results, user location and GPS accuracy visualization; no server-side location tracking.
 - Mock location testing from Bacharach center, a mapped station, bench or castle, custom coordinates or a map click. Simulation is labelled and works without GPS or travelling to Bacharach.
