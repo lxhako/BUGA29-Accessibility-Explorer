@@ -17,6 +17,13 @@ These checks require an actual browser and a network connection. They are **not*
 13. Open a Mapillary image only when nearby imagery exists. Check photo date, distance and attribution when provided.
 14. Confirm that `/api/health` and `/api/places` do not return raw API credentials.
 15. Carry out keyboard, screen-reader and contrast checks against `docs/ACCESSIBILITY_REQUIREMENTS.md`.
+16. From localhost or HTTPS, click Find nearby. Allow geolocation: confirm a blue position marker, accuracy circle and distances filtered by the selected radius.
+17. Change the radius to 250 m, 500 m, 1 km and 2 km. Confirm the matching list updates and is nearest-first. Try denied permission, timeout and an outside-pilot location.
+18. Click Clear location. Confirm the marker disappears, the full result list returns and no location is transmitted to the backend.
+19. Enable high contrast and larger text. Confirm key results, controls and map remain usable at 200% browser zoom, then refresh and verify display preference persistence.
+20. Inspect a merged record and confirm sources, accessibility conflicts and timestamps are visible. Missing timestamps must read as unknown.
+21. Use a disconnected network or an invalid accessibility.cloud token in a local test environment and confirm a safe status without sensitive URLs or secrets.
+
 
 Run `python -m unittest discover -s tests -v` for the isolated automated baseline tests. These tests do not replace manual browser validation.
 
