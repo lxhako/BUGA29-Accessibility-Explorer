@@ -462,6 +462,7 @@
     };
     const WORDS = {
       en:{
+        dataUpdated:"Source updated",
         nearbyTitle:"Near me",
         nearbyRadius:"Radius",
         findNearby:"Find nearby",
@@ -504,6 +505,7 @@
         state:{ok:'Live',cached:'Cached',stale:'Older cache',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'}
       },
       de:{
+        dataUpdated:"Quellenaktualisierung",
         nearbyTitle:"In meiner Nähe",
         nearbyRadius:"Umkreis",
         findNearby:"In der Nähe suchen",
@@ -547,6 +549,7 @@
         state:{ok:'Live',cached:'Cache',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'}
       },
       el:{
+        dataUpdated:"Ενημέρωση πηγής",
         nearbyTitle:"Κοντά μου",
         nearbyRadius:"Ακτίνα",
         findNearby:"Εύρεση κοντινών",
@@ -632,6 +635,7 @@
         }
       },
       sq:{
+        dataUpdated:"Përditësimi i burimit",
         nearbyTitle:"Pranë meje",
         nearbyRadius:"Rrezja",
         findNearby:"Gjej pranë meje",
@@ -717,6 +721,7 @@
         }
       },
       it:{
+        dataUpdated:"Aggiornamento fonte",
         nearbyTitle:"Vicino a me",
         nearbyRadius:"Raggio",
         findNearby:"Trova vicino",
@@ -802,6 +807,7 @@
         }
       },
       es:{
+        dataUpdated:"Actualización de la fuente",
         nearbyTitle:"Cerca de mí",
         nearbyRadius:"Radio",
         findNearby:"Buscar cerca",
@@ -887,6 +893,7 @@
         }
       },
       fr:{
+        dataUpdated:"Mise à jour de la source",
         nearbyTitle:"Autour de moi",
         nearbyRadius:"Rayon",
         findNearby:"Trouver à proximité",
@@ -1357,6 +1364,11 @@
       renderList();
     };
 
+    function displayDate(value) {
+      if(typeof value!=='string'||!value.trim())return t('unknown');
+      const date=new Date(value);
+      return Number.isNaN(date.getTime())?t('unknown'):date.toLocaleDateString(lang,{year:'numeric',month:'short',day:'numeric'});
+    }
     function detailRow(title,value,definitionList) {
       elem('dt',title,definitionList);
       elem('dd',value??t('unknown'),definitionList);
@@ -1376,11 +1388,14 @@
       detailRow(t('source'),displaySource(place),$('details'));
       detailRow(t('provider'),place.provider,$('details'));
       detailRow(t('licence'),place.license,$('details'));
+      detailRow(t('dataUpdated'),displayDate(place.updated_at),$('details'));
       if(Number.isFinite(place.lat)&&Number.isFinite(place.lon)) {
         detailRow(t('coordinates'),place.lat.toFixed(6)+', '+place.lon.toFixed(6),$('details'));
       }
       if (Array.isArray(place.source_records)) {
-        for(const record of place.source_records) detailRow(record.provider,t(rating(record.wheelchair)),$('details'));
+        for(const record of place.source_records) {
+          detailRow(record.provider,t(rating(record.wheelchair))+' · '+t('dataUpdated')+': '+displayDate(record.updated_at),$('details'));
+        }
       }
       $('place-links').replaceChildren();
       const link=safeLink(place.url);
