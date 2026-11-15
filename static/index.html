@@ -95,6 +95,27 @@
     .map-action { min-height: 41px; border: 1px solid #d8e5e5; background: white; color: var(--teal-dark);
       border-radius: 12px; padding: 9px 13px; font-weight: 750; font-size: 12px; }
     .map-action:hover { background: #eef8f5; }
+    .nearby-panel { margin-top: 12px; padding: 13px; background: #f1f8f6; border: 1px solid var(--line); border-radius: 14px; }
+    .nearby-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; justify-content: space-between; }
+    .nearby-heading strong { font-size: 12px; color: var(--ink); }
+    .nearby-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+    .nearby-actions button { min-height: 39px; border: 1px solid #b9d7d1; border-radius: 10px; background: white; color: var(--teal-dark); padding: 9px 12px; font-size: 12px; font-weight: 750; cursor: pointer; }
+    .nearby-actions button.primary { background: var(--teal-dark); color: white; }
+    .nearby-actions button:disabled { opacity: .6; cursor: wait; }
+    .nearby-actions label { display: flex; gap: 5px; align-items: center; font-size: 11px; font-weight: 700; color: var(--ink-2); }
+    .nearby-actions select { min-height: 38px; max-width: 120px; border: 1px solid var(--line-strong); border-radius: 10px; background: white; padding: 7px; }
+    .nearby-status { font-size: 11px; margin: 9px 0 0; color: var(--ink-2); line-height: 1.5; }
+    .nearby-status:empty { display: none; }
+    body.high-contrast { --bg:#fff; --ink:#07151b; --ink-2:#10272f; --muted:#213b46; --line:#5a747d; --line-strong:#284550; --teal-dark:#00424b; --teal-soft:#e6ffff; --shadow:0 0 0 1px #56717a; }
+    body.high-contrast .glass { background:#fff; backdrop-filter:none; -webkit-backdrop-filter:none; }
+    body.large-text .sidebar { font-size: 115%; }
+    body.large-text .result-name, body.large-text .result-meta, body.large-text .place-note, body.large-text .detail-grid { font-size: 1rem; }
+    body.large-text .topbar { min-height: 100px; }
+    .accessibility-controls { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .accessibility-controls button { min-height:40px; border:1px solid var(--line-strong); background:var(--white); color:var(--ink);
+       border-radius:10px; padding:8px 10px; font-size:12px; font-weight:700; }
+    .accessibility-controls button[aria-pressed="true"] { border:2px solid var(--teal-dark); background:var(--teal-soft); }
+
     .map-location { position: absolute; top: 90px; left: 21px; z-index: 3; display: flex; align-items: center;
       gap: 7px; border-radius: 999px; padding: 8px 12px; color: #275869; font-size: 11px; font-weight: 750;
       pointer-events: none; }
@@ -366,6 +387,26 @@
             <label class="source-chip"><input type="checkbox" id="show-osm" checked> OpenStreetMap</label>
             <label class="source-chip"><input type="checkbox" id="show-cloud" checked> accessibility.cloud</label>
           </div>
+          <div class="nearby-panel" role="group" aria-labelledby="nearby-heading">
+            <div class="nearby-heading"><strong id="nearby-heading">Near me</strong></div>
+            <div class="nearby-actions">
+              <button type="button" class="primary" id="locate" aria-describedby="nearby-status">Find nearby</button>
+              <label for="nearby-radius"><span id="nearby-radius-label">Radius</span>
+                <select id="nearby-radius">
+                  <option value="250">250 m</option>
+                  <option value="500">500 m</option>
+                  <option value="1000" selected>1 km</option>
+                  <option value="2000">2 km</option>
+                </select>
+              </label>
+              <button type="button" id="clear-location" hidden>Clear location</button>
+            </div>
+            <p id="nearby-status" class="nearby-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="accessibility-controls" role="group" aria-label="Display accessibility">
+            <button type="button" id="high-contrast" aria-pressed="false">High contrast</button>
+            <button type="button" id="large-text" aria-pressed="false">Larger text</button>
+          </div>
           <div class="filter-bottom">
             <p class="summary" id="summary" role="status" aria-live="polite">Loading places...</p>
             <button class="small-button" type="button" id="clear">Reset filters</button>
@@ -421,6 +462,22 @@
     };
     const WORDS = {
       en:{
+        nearbyTitle:"Near me",
+        nearbyRadius:"Radius",
+        findNearby:"Find nearby",
+        refreshLocation:"Update location",
+        clearLocation:"Clear location",
+        nearbyIdle:"Location is used only after you click. It is not stored or tracked.",
+        nearbyLoading:"Requesting your location…",
+        nearbySecure:"Location requires HTTPS or localhost and a supported browser.",
+        nearbyUnavailable:"Location is unavailable. Check your device settings.",
+        nearbyOutside:"You are outside the Bacharach pilot area.",
+        nearbyDenied:"Location permission denied. You can still search manually.",
+        nearbyTimeout:"Location request timed out. Please try again.",
+        nearbySuccess:"Showing nearby places. Distances are approximate.",
+        nearbyLowAccuracy:"GPS accuracy is low. Nearby results may be incomplete.",
+        highContrast:"High contrast",
+        largeText:"Larger text",
         subtitle:'Explore Bacharach with accessibility information from OpenStreetMap and accessibility.cloud',
         pilot:'Bacharach · Pilot area', language:'Language', explore:'Explore places',
         eyebrow:'YOUR ACCESSIBILITY GUIDE', places:'Places', tabExplore:'Explore', tabDetails:'Place details',
@@ -447,6 +504,22 @@
         state:{ok:'Live',cached:'Cached',stale:'Older cache',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'}
       },
       de:{
+        nearbyTitle:"In meiner Nähe",
+        nearbyRadius:"Umkreis",
+        findNearby:"In der Nähe suchen",
+        refreshLocation:"Standort aktualisieren",
+        clearLocation:"Standort löschen",
+        nearbyIdle:"Dein Standort wird nur auf Klick verwendet, nicht gespeichert oder verfolgt.",
+        nearbyLoading:"Standort wird ermittelt…",
+        nearbySecure:"Standort benötigt HTTPS oder localhost und einen kompatiblen Browser.",
+        nearbyUnavailable:"Standort nicht verfügbar. Bitte Geräteeinstellungen prüfen.",
+        nearbyOutside:"Du befindest dich außerhalb des Bacharacher Testgebiets.",
+        nearbyDenied:"Standortzugriff verweigert. Die normale Suche bleibt verfügbar.",
+        nearbyTimeout:"Zeitüberschreitung beim Standortzugriff. Bitte erneut versuchen.",
+        nearbySuccess:"Orte in der Nähe. Entfernungen sind Näherungswerte.",
+        nearbyLowAccuracy:"Standort ist ungenau. Ergebnisse können unvollständig sein.",
+        highContrast:"Hoher Kontrast",
+        largeText:"Größere Schrift",
         subtitle:'Bacharach entdecken mit Daten von OpenStreetMap und accessibility.cloud',
         pilot:'Bacharach · Testgebiet', language:'Sprache', explore:'Orte entdecken',
         eyebrow:'DEIN BARRIEREFREIHEITS-GUIDE', places:'Orte', tabExplore:'Entdecken', tabDetails:'Ortsdetails',
@@ -474,6 +547,22 @@
         state:{ok:'Live',cached:'Cache',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'}
       },
       el:{
+        nearbyTitle:"Κοντά μου",
+        nearbyRadius:"Ακτίνα",
+        findNearby:"Εύρεση κοντινών",
+        refreshLocation:"Ανανέωση θέσης",
+        clearLocation:"Καθαρισμός θέσης",
+        nearbyIdle:"Η τοποθεσία χρησιμοποιείται μόνο με επιλογή σας και δεν αποθηκεύεται.",
+        nearbyLoading:"Εντοπισμός θέσης…",
+        nearbySecure:"Απαιτείται HTTPS ή localhost και υποστηριζόμενο πρόγραμμα.",
+        nearbyUnavailable:"Η θέση δεν είναι διαθέσιμη. Ελέγξτε τις ρυθμίσεις.",
+        nearbyOutside:"Βρίσκεστε εκτός της πιλοτικής περιοχής Bacharach.",
+        nearbyDenied:"Απορρίφθηκε η πρόσβαση στην τοποθεσία.",
+        nearbyTimeout:"Έληξε ο χρόνος εντοπισμού. Δοκιμάστε ξανά.",
+        nearbySuccess:"Εμφανίζονται κοντινά σημεία. Οι αποστάσεις είναι κατά προσέγγιση.",
+        nearbyLowAccuracy:"Χαμηλή ακρίβεια GPS. Τα αποτελέσματα ίσως είναι ελλιπή.",
+        highContrast:"Υψηλή αντίθεση",
+        largeText:"Μεγαλύτερο κείμενο",
         "subtitle": "Ανακαλύψτε το Bacharach με πληροφορίες προσβασιμότητας από το OpenStreetMap και το accessibility.cloud",
         "pilot": "Bacharach · Πιλοτική περιοχή",
         "language": "Γλώσσα",
@@ -543,6 +632,22 @@
         }
       },
       sq:{
+        nearbyTitle:"Pranë meje",
+        nearbyRadius:"Rrezja",
+        findNearby:"Gjej pranë meje",
+        refreshLocation:"Përditëso vendndodhjen",
+        clearLocation:"Fshi vendndodhjen",
+        nearbyIdle:"Vendndodhja përdoret vetëm me klikim dhe nuk ruhet apo gjurmohet.",
+        nearbyLoading:"Po merret vendndodhja…",
+        nearbySecure:"Vendndodhja kërkon HTTPS ose localhost dhe një shfletues të përshtatshëm.",
+        nearbyUnavailable:"Vendndodhja nuk është e disponueshme. Kontrollo cilësimet.",
+        nearbyOutside:"Je jashtë zonës pilot të Bacharach.",
+        nearbyDenied:"Leja për vendndodhjen u refuzua.",
+        nearbyTimeout:"Kërkesa për vendndodhjen skadoi. Provo përsëri.",
+        nearbySuccess:"Po shfaqen vendet pranë. Distancat janë të përafërta.",
+        nearbyLowAccuracy:"Saktësia e GPS është e ulët. Rezultatet mund të jenë të paplota.",
+        highContrast:"Kontrast i lartë",
+        largeText:"Tekst më i madh",
         "subtitle": "Eksploroni Bacharach me të dhëna për aksesueshmërinë nga OpenStreetMap dhe accessibility.cloud",
         "pilot": "Bacharach · Zonë pilot",
         "language": "Gjuha",
@@ -612,6 +717,22 @@
         }
       },
       it:{
+        nearbyTitle:"Vicino a me",
+        nearbyRadius:"Raggio",
+        findNearby:"Trova vicino",
+        refreshLocation:"Aggiorna posizione",
+        clearLocation:"Cancella posizione",
+        nearbyIdle:"La posizione viene usata solo su richiesta e non è memorizzata.",
+        nearbyLoading:"Ricerca della posizione…",
+        nearbySecure:"La posizione richiede HTTPS o localhost e un browser supportato.",
+        nearbyUnavailable:"Posizione non disponibile. Controlla le impostazioni.",
+        nearbyOutside:"Sei fuori dall'area pilota di Bacharach.",
+        nearbyDenied:"Accesso alla posizione negato.",
+        nearbyTimeout:"Richiesta della posizione scaduta. Riprova.",
+        nearbySuccess:"Visualizzazione dei luoghi vicini. Distanze approssimative.",
+        nearbyLowAccuracy:"Precisione GPS bassa. I risultati potrebbero essere incompleti.",
+        highContrast:"Contrasto elevato",
+        largeText:"Testo più grande",
         "subtitle": "Esplora Bacharach con informazioni sull'accessibilità da OpenStreetMap e accessibility.cloud",
         "pilot": "Bacharach · Area pilota",
         "language": "Lingua",
@@ -681,6 +802,22 @@
         }
       },
       es:{
+        nearbyTitle:"Cerca de mí",
+        nearbyRadius:"Radio",
+        findNearby:"Buscar cerca",
+        refreshLocation:"Actualizar ubicación",
+        clearLocation:"Borrar ubicación",
+        nearbyIdle:"Tu ubicación solo se usa cuando lo solicitas y no se guarda.",
+        nearbyLoading:"Solicitando ubicación…",
+        nearbySecure:"La ubicación requiere HTTPS o localhost y un navegador compatible.",
+        nearbyUnavailable:"Ubicación no disponible. Comprueba la configuración.",
+        nearbyOutside:"Estás fuera del área piloto de Bacharach.",
+        nearbyDenied:"Permiso de ubicación denegado.",
+        nearbyTimeout:"La solicitud de ubicación agotó el tiempo. Inténtalo de nuevo.",
+        nearbySuccess:"Mostrando lugares cercanos. Las distancias son aproximadas.",
+        nearbyLowAccuracy:"La precisión GPS es baja. Pueden faltar resultados.",
+        highContrast:"Alto contraste",
+        largeText:"Texto más grande",
         "subtitle": "Explora Bacharach con información de accesibilidad de OpenStreetMap y accessibility.cloud",
         "pilot": "Bacharach · Zona piloto",
         "language": "Idioma",
@@ -750,6 +887,22 @@
         }
       },
       fr:{
+        nearbyTitle:"Autour de moi",
+        nearbyRadius:"Rayon",
+        findNearby:"Trouver à proximité",
+        refreshLocation:"Actualiser la position",
+        clearLocation:"Effacer la position",
+        nearbyIdle:"La position est utilisée sur demande uniquement et n'est pas conservée.",
+        nearbyLoading:"Recherche de position…",
+        nearbySecure:"La position nécessite HTTPS ou localhost et un navigateur compatible.",
+        nearbyUnavailable:"Position indisponible. Vérifiez les réglages.",
+        nearbyOutside:"Vous êtes hors de la zone pilote de Bacharach.",
+        nearbyDenied:"Accès à la position refusé.",
+        nearbyTimeout:"La demande de position a expiré. Réessayez.",
+        nearbySuccess:"Affichage des lieux proches. Distances approximatives.",
+        nearbyLowAccuracy:"Précision GPS faible. Résultats potentiellement incomplets.",
+        highContrast:"Contraste élevé",
+        largeText:"Texte plus grand",
         "subtitle": "Explorez Bacharach avec les informations d'accessibilité d'OpenStreetMap et d'accessibility.cloud",
         "pilot": "Bacharach · Zone pilote",
         "language": "Langue",
@@ -829,6 +982,7 @@
     };
     let places = [], filtered = [], selected = null, ready = false, threeD = false, lastStats = null;
     let quickFilter = 'all', visibleLimit = 40, activeTab = 'explore', imagesRequest = 0;
+    let visitorLocation = null, nearbyEnabled = false, locationAccuracy = null;
     const t = key => WORDS[lang][key] || key;
     const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const map = new maplibregl.Map({
@@ -936,6 +1090,13 @@
           'circle-stroke-color':'#fff','circle-stroke-width':2.1
         }
       });
+      map.addSource('visitor-location',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+      map.addLayer({id:'visitor-accuracy',type:'circle',source:'visitor-location',paint:{
+        'circle-radius':0,'circle-color':'#0072b8','circle-opacity':0.12,'circle-stroke-color':'#0072b8','circle-stroke-width':1
+      }});
+      map.addLayer({id:'visitor-dot',type:'circle',source:'visitor-location',paint:{
+        'circle-radius':8,'circle-color':'#0072b8','circle-stroke-color':'#fff','circle-stroke-width':3
+      }});
       map.addSource('selected-place',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
       map.addLayer({
         id:'selected-ring',type:'circle',source:'selected-place',
@@ -969,6 +1130,7 @@
         properties:{uid:String(p.id),wheelchair:rating(p.wheelchair),name:p.name}
       }));
       map.getSource('places').setData({type:'FeatureCollection',features});
+      updateVisitorLocation();
       const match = selected && filtered.some(p=>p.id===selected.id);
       const selectedFeature = match ? features.find(f=>f.properties.uid===String(selected.id)) : null;
       map.getSource('selected-place').setData({type:'FeatureCollection',features:selectedFeature?[selectedFeature]:[]});
@@ -1062,11 +1224,112 @@
         (access==='all'||rating(p.wheelchair)===access) &&
         (category==='all'||p.category===category) &&
         matchesQuick(p) &&
+        (!nearbyEnabled || (visitorLocation && distanceMeters(visitorLocation,p)<=Number($('nearby-radius').value))) &&
         (!q||(String(p.name)+' '+categoryName(p.category)).toLocaleLowerCase().includes(q))
       );
+      if(nearbyEnabled && visitorLocation) {
+        filtered.sort((a,b)=>distanceMeters(visitorLocation,a)-distanceMeters(visitorLocation,b));
+      }
       renderList();
       updateMapData();
     }
+    function distanceMeters(a,b){
+      const radians=Math.PI/180;
+      const p1=a.lat*radians, p2=b.lat*radians, dp=(b.lat-a.lat)*radians;
+      const dl=(b.lon-a.lon)*radians;
+      const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+      return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(Math.max(0,1-h)));
+    }
+    function updateVisitorLocation(){
+      const source=map.getSource('visitor-location');
+      if(!source)return;
+      const point=visitorLocation&&nearbyEnabled?{
+        type:'Feature',geometry:{type:'Point',coordinates:[visitorLocation.lon,visitorLocation.lat]},properties:{}
+      }:null;
+      source.setData({type:'FeatureCollection',features:point?[point]:[]});
+      if(map.getLayer('visitor-accuracy')){
+        const meters=Math.min(locationAccuracy||0,2000);
+        const latitude=visitorLocation?.lat||CENTER[1];
+        const pixelsPerMeter=(512*Math.pow(2,map.getZoom()))/(40075016.686*Math.max(.01,Math.cos(latitude*Math.PI/180)));
+        map.setPaintProperty('visitor-accuracy','circle-radius',meters*pixelsPerMeter);
+      }
+    }
+    function showLocationStatus(key){
+      $('nearby-status').textContent=t(key);
+    }
+    function clearNearby(){
+      visitorLocation=null;
+      nearbyEnabled=false;
+      locationAccuracy=null;
+      $('clear-location').hidden=true;
+      $('locate').disabled=false;
+      $('locate').textContent=t('findNearby');
+      showLocationStatus('nearbyIdle');
+      applyFilters();
+      updateVisitorLocation();
+    }
+    $('clear-location').addEventListener('click',clearNearby);
+    $('nearby-radius').addEventListener('change',()=>{
+      if(nearbyEnabled) {
+        showLocationStatus('nearbySuccess');
+        applyFilters();
+      }
+    });
+    $('locate').addEventListener('click',()=>{
+      if(!window.isSecureContext || !navigator.geolocation){
+        showLocationStatus('nearbySecure');
+        return;
+      }
+      $('locate').disabled=true;
+      showLocationStatus('nearbyLoading');
+      navigator.geolocation.getCurrentPosition(
+        position=>{
+          $('locate').disabled=false;
+          if(!Number.isFinite(position.coords.latitude)||!Number.isFinite(position.coords.longitude)){
+            showLocationStatus('nearbyUnavailable');return;
+          }
+          const candidate={lat:position.coords.latitude,lon:position.coords.longitude};
+          if(distanceMeters(candidate,{lat:CENTER[1],lon:CENTER[0]})>4000){
+            clearNearby();
+            showLocationStatus('nearbyOutside');
+            return;
+          }
+          visitorLocation=candidate;
+          locationAccuracy=position.coords.accuracy;
+          nearbyEnabled=true;
+          $('clear-location').hidden=false;
+          $('locate').textContent=t('refreshLocation');
+          showLocationStatus(locationAccuracy>150?'nearbyLowAccuracy':'nearbySuccess');
+          applyFilters();
+          updateVisitorLocation();
+          animate({center:[candidate.lon,candidate.lat],zoom:Math.max(map.getZoom(),15.5)});
+        },
+        error=>{
+          $('locate').disabled=false;
+          showLocationStatus(error.code===1?'nearbyDenied':error.code===3?'nearbyTimeout':'nearbyUnavailable');
+        },
+        {enableHighAccuracy:true,timeout:12000,maximumAge:0}
+      );
+    });
+    for(const [id,cls,key] of [
+      ['high-contrast','high-contrast','highContrast'],
+      ['large-text','large-text','largeText']
+    ]){
+      $(id).addEventListener('click',()=>{
+        const enabled=!document.body.classList.contains(cls);
+        document.body.classList.toggle(cls,enabled);
+        $(id).setAttribute('aria-pressed',String(enabled));
+        try{localStorage.setItem('buga-'+cls,String(enabled));}catch{}
+        map.resize();
+      });
+      try{
+        if(localStorage.getItem('buga-'+cls)==='true'){
+          document.body.classList.add(cls);
+          $(id).setAttribute('aria-pressed','true');
+        }
+      }catch{}
+    }
+    map.on('zoom',updateVisitorLocation);
     $('search').addEventListener('input',()=>{visibleLimit=40;applyFilters();});
     for(const id of ['rating','category','show-osm','show-cloud']) {
       $(id).addEventListener('change',()=>{visibleLimit=40;applyFilters();});
@@ -1207,6 +1470,13 @@
         'footnote':'attribution'
       };
       for (const [id,key] of Object.entries(labels)) $(id).textContent=t(key);
+      $('nearby-heading').textContent=t('nearbyTitle');
+      $('nearby-radius-label').textContent=t('nearbyRadius');
+      $('locate').textContent=t(nearbyEnabled?'refreshLocation':'findNearby');
+      $('clear-location').textContent=t('clearLocation');
+      $('high-contrast').textContent=t('highContrast');
+      $('large-text').textContent=t('largeText');
+      if (!nearbyEnabled && !$('locate').disabled) showLocationStatus('nearbyIdle');
       $('search').placeholder=t('search');
       $('search').setAttribute('aria-label',t('search'));
       const options=['all','yes','limited','no','unknown'];
