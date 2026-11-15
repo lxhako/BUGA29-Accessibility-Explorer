@@ -47,10 +47,14 @@ def overpass_query():
     return f"""
     [out:json][timeout:25];
     (
-      nwr(around:{RADIUS},{LAT},{LON})["amenity"~"^(restaurant|cafe|toilets|parking|bench|drinking_water)$"];
-      nwr(around:{RADIUS},{LAT},{LON})["leisure"~"^(park|playground)$"];
-      nwr(around:{RADIUS},{LAT},{LON})["railway"="station"];
-      nwr(around:{RADIUS},{LAT},{LON})["tourism"~"^(information|museum|attraction)$"];
+      nwr(around:{RADIUS},{LAT},{LON})["amenity"~"^(restaurant|cafe|fast_food|food_court|bar|pub|biergarten|ice_cream|toilets|parking|bench|drinking_water)$"];
+      nwr(around:{RADIUS},{LAT},{LON})["shop"~"^(bakery|pastry|confectionery|deli|supermarket|greengrocer)$"];
+      nwr(around:{RADIUS},{LAT},{LON})["leisure"~"^(park|playground|garden)$"];
+      nwr(around:{RADIUS},{LAT},{LON})["railway"~"^(station|halt|tram_stop)$"];
+      nwr(around:{RADIUS},{LAT},{LON})["highway"="bus_stop"];
+      nwr(around:{RADIUS},{LAT},{LON})["amenity"="bus_station"];
+      nwr(around:{RADIUS},{LAT},{LON})["amenity"="ferry_terminal"];
+      nwr(around:{RADIUS},{LAT},{LON})["tourism"~"^(information|museum|attraction|hotel|guest_house|hostel)$"];
       nwr(around:{RADIUS},{LAT},{LON})["historic"="castle"];
     );
     out center;
