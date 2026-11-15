@@ -27,5 +27,8 @@ jobs:
           ACCESSIBILITY_CLOUD_TOKEN: ""
           MAPILLARY_ACCESS_TOKEN: ""
         run: python -m unittest discover -s tests -v
+      - name: Build production container image
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: docker build -t buga29-accessibility-explorer:ci .
       - name: Check Python source compilation
         run: python -m compileall -q app.py phase1.py tests
