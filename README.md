@@ -9,6 +9,9 @@ Interactive multilingual 2D/3D accessibility web application for Bacharach, the 
 - Automatic switching to a backup public Overpass server after timeouts, rate limits or invalid responses.
 - Mapillary nearby street photographs.
 - Persistent SQLite caching per provider with retries and stale fallback.
+- Fast initial data loading: cached locations display immediately while expired data refreshes in the background. A first uncached load still depends on external provider speed.
+- English is the default language on each new page load. Language changes apply to the current page only.
+- Branded SVG favicon served at `/favicon.ico`.
 - Data source diagnostics without exposing tokens.
 - Conservative duplicate detection with original records and conflicts preserved.
 - Search, category and accessibility filters in English, German, Greek, Albanian, Italian, Spanish and French with a flag-and-name selector.
