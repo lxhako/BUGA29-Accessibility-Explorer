@@ -496,15 +496,26 @@
     const $ = id => document.getElementById(id);
     const CENTER = [7.7705002, 50.057556];
     const COLORS = {yes:'#16764d', limited:'#996315', no:'#b23c42', unknown:'#647788'};
+    // Exact membership prevents unrelated substring matches from leaking into filters.
     const QUICK = {
       all: null,
-      food: ['restaurant','cafe','fast_food','bar','pub','biergarten'],
-      toilets: ['toilets','toilet','restroom'],
-      transport: ['station','train_station','bus_station','bus_stop','platform','ferry_terminal','tram_stop'],
-      outdoors: ['park','playground','garden','viewpoint','picnic_site','attraction']
+      food: ['restaurant','cafe','fast_food','food_court','bar','pub','biergarten','ice_cream','bakery','pastry','confectionery','deli'],
+      toilets: ['toilets','toilet','restroom','public_toilet'],
+      transport: ['station','halt','train_station','bus_station','bus_stop','platform','ferry_terminal','tram_stop','railway_station'],
+      outdoors: ['park','playground','garden','viewpoint','picnic_site','attraction','castle']
     };
+    function normalizedCategory(value) {
+      return String(value||'other').trim().toLocaleLowerCase('en').replace(/[\\s-]+/g,'_');
+    }
     const WORDS = {
       en:{
+        placeAddress:"Address",
+        placeHours:"Opening hours (reported)",
+        placeCuisine:"Cuisine",
+        placePhone:"Phone",
+        placeAccessibleToilet:"Accessible toilet (reported)",
+        placeAccessNotes:"Accessibility notes",
+        placeWebsite:"Website",
         refreshing:"Refreshing background data",
         demoHeading:"Test without GPS (simulated)",
         demoPreset:"Choose a mapped place",
@@ -570,6 +581,13 @@
         state:{ok:'Live',cached:'Cached',stale:'Older cache',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'}
       },
       de:{
+        placeAddress:"Adresse",
+        placeHours:"Öffnungszeiten (laut Quelle)",
+        placeCuisine:"Küche",
+        placePhone:"Telefon",
+        placeAccessibleToilet:"Barrierefreie Toilette (laut Quelle)",
+        placeAccessNotes:"Hinweise zur Barrierefreiheit",
+        placeWebsite:"Website",
         refreshing:"Daten werden aktualisiert",
         demoHeading:"Ohne GPS testen (Simulation)",
         demoPreset:"Kartierten Ort auswählen",
@@ -636,6 +654,13 @@
         state:{ok:'Live',cached:'Cache',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'}
       },
       el:{
+        placeAddress:"Διεύθυνση",
+        placeHours:"Ωράριο (σύμφωνα με την πηγή)",
+        placeCuisine:"Κουζίνα",
+        placePhone:"Τηλέφωνο",
+        placeAccessibleToilet:"Προσβάσιμη τουαλέτα (αναφερόμενη)",
+        placeAccessNotes:"Σημειώσεις προσβασιμότητας",
+        placeWebsite:"Ιστότοπος",
         refreshing:"Ενημέρωση δεδομένων",
         demoHeading:"Δοκιμή χωρίς GPS (προσομοίωση)",
         demoPreset:"Επιλογή σημείου στον χάρτη",
@@ -744,6 +769,13 @@
         }
       },
       sq:{
+        placeAddress:"Adresa",
+        placeHours:"Orari (sipas burimit)",
+        placeCuisine:"Kuzhina",
+        placePhone:"Telefoni",
+        placeAccessibleToilet:"Tualet i aksesueshëm (sipas burimit)",
+        placeAccessNotes:"Shënime aksesueshmërie",
+        placeWebsite:"Faqja",
         refreshing:"Duke përditësuar të dhënat",
         demoHeading:"Provo pa GPS (simulim)",
         demoPreset:"Zgjidh një vend në hartë",
@@ -852,6 +884,13 @@
         }
       },
       it:{
+        placeAddress:"Indirizzo",
+        placeHours:"Orari (segnalati)",
+        placeCuisine:"Cucina",
+        placePhone:"Telefono",
+        placeAccessibleToilet:"Bagno accessibile (segnalato)",
+        placeAccessNotes:"Note sull'accessibilità",
+        placeWebsite:"Sito web",
         refreshing:"Aggiornamento dati",
         demoHeading:"Prova senza GPS (simulazione)",
         demoPreset:"Scegli un luogo sulla mappa",
@@ -960,6 +999,13 @@
         }
       },
       es:{
+        placeAddress:"Dirección",
+        placeHours:"Horario (declarado)",
+        placeCuisine:"Cocina",
+        placePhone:"Teléfono",
+        placeAccessibleToilet:"Baño accesible (declarado)",
+        placeAccessNotes:"Notas de accesibilidad",
+        placeWebsite:"Sitio web",
         refreshing:"Actualizando datos",
         demoHeading:"Probar sin GPS (simulación)",
         demoPreset:"Elegir lugar del mapa",
@@ -1068,6 +1114,13 @@
         }
       },
       fr:{
+        placeAddress:"Adresse",
+        placeHours:"Horaires (déclarés)",
+        placeCuisine:"Cuisine",
+        placePhone:"Téléphone",
+        placeAccessibleToilet:"Toilettes accessibles (déclarées)",
+        placeAccessNotes:"Notes d'accessibilité",
+        placeWebsite:"Site web",
         refreshing:"Actualisation des données",
         demoHeading:"Tester sans GPS (simulation)",
         demoPreset:"Choisir un lieu cartographié",
@@ -1215,7 +1268,7 @@
     function rating(value) {
       return Object.hasOwn(COLORS, value) ? value : 'unknown';
     }
-    const CATEGORY_NAMES={"en":{"bench":"Bench","restaurant":"Restaurant","cafe":"Café","toilets":"Toilets","parking":"Parking","drinking_water":"Drinking water","park":"Park","playground":"Playground","station":"Train station","train_station":"Train station","bus_stop":"Bus stop","information":"Information","museum":"Museum","attraction":"Attraction","viewpoint":"Viewpoint","garden":"Garden","other":"Other","castle":"Castle"},"de":{"bench":"Sitzbank","restaurant":"Restaurant","cafe":"Café","toilets":"Toilette","parking":"Parkplatz","drinking_water":"Trinkwasser","park":"Park","playground":"Spielplatz","station":"Bahnhof","train_station":"Bahnhof","bus_stop":"Bushaltestelle","information":"Information","museum":"Museum","attraction":"Sehenswürdigkeit","viewpoint":"Aussichtspunkt","garden":"Garten","other":"Sonstiges","castle":"Burg"},"el":{"bench":"Παγκάκι","restaurant":"Εστιατόριο","cafe":"Καφέ","toilets":"Τουαλέτες","parking":"Χώρος στάθμευσης","drinking_water":"Πόσιμο νερό","park":"Πάρκο","playground":"Παιδική χαρά","station":"Σιδηροδρομικός σταθμός","train_station":"Σιδηροδρομικός σταθμός","bus_stop":"Στάση λεωφορείου","information":"Πληροφορίες","museum":"Μουσείο","attraction":"Αξιοθέατο","viewpoint":"Σημείο θέας","garden":"Κήπος","other":"Άλλο","castle":"Κάστρο"},"sq":{"bench":"Stol","restaurant":"Restorant","cafe":"Kafe","toilets":"Tualete","parking":"Parkim","drinking_water":"Ujë i pijshëm","park":"Park","playground":"Kënd lojërash","station":"Stacion treni","train_station":"Stacion treni","bus_stop":"Stacion autobusi","information":"Informacion","museum":"Muze","attraction":"Atraksion","viewpoint":"Pikë panoramike","garden":"Kopsht","other":"Tjetër","castle":"Kështjellë"},"it":{"bench":"Panchina","restaurant":"Ristorante","cafe":"Caffè","toilets":"Servizi igienici","parking":"Parcheggio","drinking_water":"Acqua potabile","park":"Parco","playground":"Parco giochi","station":"Stazione ferroviaria","train_station":"Stazione ferroviaria","bus_stop":"Fermata autobus","information":"Informazioni","museum":"Museo","attraction":"Attrazione","viewpoint":"Punto panoramico","garden":"Giardino","other":"Altro","castle":"Castello"},"es":{"bench":"Banco","restaurant":"Restaurante","cafe":"Cafetería","toilets":"Aseos","parking":"Aparcamiento","drinking_water":"Agua potable","park":"Parque","playground":"Parque infantil","station":"Estación de tren","train_station":"Estación de tren","bus_stop":"Parada de autobús","information":"Información","museum":"Museo","attraction":"Atracción","viewpoint":"Mirador","garden":"Jardín","other":"Otros","castle":"Castillo"},"fr":{"bench":"Banc","restaurant":"Restaurant","cafe":"Café","toilets":"Toilettes","parking":"Parking","drinking_water":"Eau potable","park":"Parc","playground":"Aire de jeux","station":"Gare","train_station":"Gare","bus_stop":"Arrêt de bus","information":"Information","museum":"Musée","attraction":"Attraction","viewpoint":"Point de vue","garden":"Jardin","other":"Autre","castle":"Château"}};
+    const CATEGORY_NAMES={"en":{"bench":"Bench","restaurant":"Restaurant","cafe":"Café","toilets":"Toilets","parking":"Parking","drinking_water":"Drinking water","park":"Park","playground":"Playground","station":"Train station","train_station":"Train station","bus_stop":"Bus stop","information":"Information","museum":"Museum","attraction":"Attraction","viewpoint":"Viewpoint","garden":"Garden","other":"Other","castle":"Castle","fast_food":"Fast food","food_court":"Food court","bar":"Bar","pub":"Pub","biergarten":"Beer garden","ice_cream":"Ice cream","bakery":"Bakery","pastry":"Pastry","confectionery":"Confectionery","deli":"Deli","supermarket":"Supermarket","greengrocer":"Greengrocer","halt":"Train halt","tram_stop":"Tram stop","ferry_terminal":"Ferry terminal","bus_station":"Bus station","hotel":"Hotel","guest_house":"Guest house","hostel":"Hostel"},"de":{"bench":"Sitzbank","restaurant":"Restaurant","cafe":"Café","toilets":"Toilette","parking":"Parkplatz","drinking_water":"Trinkwasser","park":"Park","playground":"Spielplatz","station":"Bahnhof","train_station":"Bahnhof","bus_stop":"Bushaltestelle","information":"Information","museum":"Museum","attraction":"Sehenswürdigkeit","viewpoint":"Aussichtspunkt","garden":"Garten","other":"Sonstiges","castle":"Burg","fast_food":"Imbiss","food_court":"Gastronomie","bar":"Bar","pub":"Kneipe","biergarten":"Biergarten","ice_cream":"Eisdiele","bakery":"Bäckerei","pastry":"Konditorei","confectionery":"Süßwaren","deli":"Feinkost","supermarket":"Supermarkt","greengrocer":"Obst und Gemüse","halt":"Haltepunkt","tram_stop":"Straßenbahnhaltestelle","ferry_terminal":"Fähranleger","bus_station":"Busbahnhof","hotel":"Hotel","guest_house":"Pension","hostel":"Hostel"},"el":{"bench":"Παγκάκι","restaurant":"Εστιατόριο","cafe":"Καφέ","toilets":"Τουαλέτες","parking":"Χώρος στάθμευσης","drinking_water":"Πόσιμο νερό","park":"Πάρκο","playground":"Παιδική χαρά","station":"Σιδηροδρομικός σταθμός","train_station":"Σιδηροδρομικός σταθμός","bus_stop":"Στάση λεωφορείου","information":"Πληροφορίες","museum":"Μουσείο","attraction":"Αξιοθέατο","viewpoint":"Σημείο θέας","garden":"Κήπος","other":"Άλλο","castle":"Κάστρο"},"sq":{"bench":"Stol","restaurant":"Restorant","cafe":"Kafe","toilets":"Tualete","parking":"Parkim","drinking_water":"Ujë i pijshëm","park":"Park","playground":"Kënd lojërash","station":"Stacion treni","train_station":"Stacion treni","bus_stop":"Stacion autobusi","information":"Informacion","museum":"Muze","attraction":"Atraksion","viewpoint":"Pikë panoramike","garden":"Kopsht","other":"Tjetër","castle":"Kështjellë"},"it":{"bench":"Panchina","restaurant":"Ristorante","cafe":"Caffè","toilets":"Servizi igienici","parking":"Parcheggio","drinking_water":"Acqua potabile","park":"Parco","playground":"Parco giochi","station":"Stazione ferroviaria","train_station":"Stazione ferroviaria","bus_stop":"Fermata autobus","information":"Informazioni","museum":"Museo","attraction":"Attrazione","viewpoint":"Punto panoramico","garden":"Giardino","other":"Altro","castle":"Castello"},"es":{"bench":"Banco","restaurant":"Restaurante","cafe":"Cafetería","toilets":"Aseos","parking":"Aparcamiento","drinking_water":"Agua potable","park":"Parque","playground":"Parque infantil","station":"Estación de tren","train_station":"Estación de tren","bus_stop":"Parada de autobús","information":"Información","museum":"Museo","attraction":"Atracción","viewpoint":"Mirador","garden":"Jardín","other":"Otros","castle":"Castillo"},"fr":{"bench":"Banc","restaurant":"Restaurant","cafe":"Café","toilets":"Toilettes","parking":"Parking","drinking_water":"Eau potable","park":"Parc","playground":"Aire de jeux","station":"Gare","train_station":"Gare","bus_stop":"Arrêt de bus","information":"Information","museum":"Musée","attraction":"Attraction","viewpoint":"Point de vue","garden":"Jardin","other":"Autre","castle":"Château"}};
     function categoryName(value) {
       const key=String(value||'other').toLowerCase();
       return CATEGORY_NAMES[lang][key] || String(value||'other').replaceAll('_',' ').replace(/\b\w/g,m=>m.toUpperCase());
@@ -1364,6 +1417,7 @@
       } catch (error) {
         console.warn('Optional 3D buildings unavailable', error);
       }
+      updateBasemapPoiVisibility();
     }
     map.on('load', initializeMapLayers);
     map.on('error',e=>{
@@ -1395,7 +1449,33 @@
     }
     function matchesQuick(place) {
       const allowed=QUICK[quickFilter];
-      return !allowed || allowed.some(token=>String(place.category||'').toLowerCase().includes(token));
+      return !allowed || allowed.includes(normalizedCategory(place.category));
+    }
+    // POI icons and labels drawn by the basemap are not part of the filtered
+    // GeoJSON data. Hide only basemap POI symbol layers for active filters;
+    // keep street names, settlements, roads and map navigation intact.
+    const hiddenBasePoi=new Map();
+    function updateBasemapPoiVisibility() {
+      if(!map.isStyleLoaded())return;
+      const active=quickFilter!=='all'||$('category').value!=='all'
+        ||$('rating').value!=='all'||$('search').value.trim()!=='';
+      for(const layer of map.getStyle().layers||[]) {
+        if(layer.type!=='symbol')continue;
+        const sourceLayer=String(layer['source-layer']||'').toLowerCase();
+        const layerId=String(layer.id||'').toLowerCase();
+        const isPoi=sourceLayer==='poi'||sourceLayer==='pois'
+          ||/(^|[-_])poi(s)?($|[-_])/.test(layerId);
+        if(!isPoi)continue;
+        if(active){
+          if(!hiddenBasePoi.has(layer.id)){
+            hiddenBasePoi.set(layer.id,map.getLayoutProperty(layer.id,'visibility')||'visible');
+          }
+          map.setLayoutProperty(layer.id,'visibility','none');
+        }else if(hiddenBasePoi.has(layer.id)){
+          map.setLayoutProperty(layer.id,'visibility',hiddenBasePoi.get(layer.id));
+          hiddenBasePoi.delete(layer.id);
+        }
+      }
     }
     function renderList() {
       const list=$('results');
@@ -1433,13 +1513,15 @@
         (category==='all'||p.category===category) &&
         matchesQuick(p) &&
         (!nearbyEnabled || (visitorLocation && distanceMeters(visitorLocation,p)<=Number($('nearby-radius').value))) &&
-        (!q||(String(p.name)+' '+categoryName(p.category)).toLocaleLowerCase().includes(q))
+        (!q||([p.name,categoryName(p.category),p.address,p.cuisine,p.opening_hours]
+          .filter(Boolean).join(' ')).toLocaleLowerCase().includes(q))
       );
       if(nearbyEnabled && visitorLocation) {
         filtered.sort((a,b)=>distanceMeters(visitorLocation,a)-distanceMeters(visitorLocation,b));
       }
       renderList();
       updateMapData();
+      updateBasemapPoiVisibility();
     }
     function distanceMeters(a,b){
       const radians=Math.PI/180;
@@ -1721,6 +1803,13 @@
       detailRow(t('provider'),place.provider,$('details'));
       detailRow(t('licence'),place.license,$('details'));
       detailRow(t('dataUpdated'),displayDate(place.updated_at),$('details'));
+      if(place.address)detailRow(t('placeAddress'),place.address,$('details'));
+      if(place.opening_hours)detailRow(t('placeHours'),place.opening_hours,$('details'));
+      if(place.cuisine)detailRow(t('placeCuisine'),place.cuisine.replaceAll(';',', '),$('details'));
+      if(place.phone)detailRow(t('placePhone'),place.phone,$('details'));
+      if(place.wheelchair_toilet&&place.wheelchair_toilet!=='unknown')
+        detailRow(t('placeAccessibleToilet'),t(rating(place.wheelchair_toilet)),$('details'));
+      if(place.wheelchair_description)detailRow(t('placeAccessNotes'),place.wheelchair_description,$('details'));
       if(Number.isFinite(place.lat)&&Number.isFinite(place.lon)) {
         detailRow(t('coordinates'),place.lat.toFixed(6)+', '+place.lon.toFixed(6),$('details'));
       }
@@ -1730,6 +1819,11 @@
         }
       }
       $('place-links').replaceChildren();
+      const website=safeLink(place.website);
+      if(website){
+        const web=elem('a',t('placeWebsite')+' ↗',$('place-links'),'external-link');
+        web.href=website;web.target='_blank';web.rel='noopener noreferrer';
+      }
       const link=safeLink(place.url);
       if(link) {
         const a=elem('a',t('record')+' ↗',$('place-links'),'external-link');
