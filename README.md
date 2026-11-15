@@ -17,6 +17,7 @@ Interactive multilingual 2D/3D accessibility web application for Bacharach, the 
 - Search, category shortcuts and source filters with incremental place results.
 - Responsive layout with keyboard-accessible place result list and reduced-motion support.
 - Opt-in location discovery with radius-based nearest-first results, user location and GPS accuracy visualization; no server-side location tracking.
+- Mock location testing from Bacharach center, a mapped station, bench or castle, custom coordinates or a map click. Simulation is labelled and works without GPS or travelling to Bacharach.
 - High-contrast and larger-text display options, preserved locally.
 - Evidence update dates where provided, including source-level dates for conflicting records.
 - Containerized deployment using Docker Compose with non-root execution, read-only filesystem and health checks.
