@@ -90,6 +90,32 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("left: 20px; top: 134px; bottom: auto", HTML)
         self.assertIn("top: 118px; bottom: auto", HTML)
 
+    def test_opt_in_nearby_location_and_privacy(self):
+        for marker in (
+            'id="locate"', 'id="nearby-radius"', 'id="clear-location"',
+            'id="nearby-status"', 'role="status" aria-live="polite"',
+            'navigator.geolocation.getCurrentPosition',
+            'window.isSecureContext', 'maximumAge:0',
+            "visitorLocation=null", "'visitor-location'",
+            "map.on('zoom',updateVisitorLocation)",
+            "Math.atan2(Math.sqrt(h)",
+        ):
+            self.assertIn(marker, HTML)
+
+    def test_accessibility_modes_and_translated_controls(self):
+        for marker in (
+            'id="high-contrast"', 'id="large-text"',
+            'body.high-contrast', 'body.large-text',
+            "localStorage.setItem('buga-'+cls,String(enabled))",
+        ):
+            self.assertIn(marker, HTML)
+        for key in (
+            'nearbyTitle', 'findNearby', 'refreshLocation', 'clearLocation',
+            'nearbySecure', 'nearbyDenied', 'nearbyOutside',
+            'highContrast', 'largeText',
+        ):
+            self.assertGreaterEqual(HTML.count(key + ':'), 7)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_javascript_module_syntax(self):
         match = re.search(r'<script type="module">(.*?)</script>', HTML, flags=re.S)
