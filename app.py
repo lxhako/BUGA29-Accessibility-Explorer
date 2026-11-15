@@ -51,6 +51,7 @@ def overpass_query():
       nwr(around:{RADIUS},{LAT},{LON})["leisure"~"^(park|playground)$"];
       nwr(around:{RADIUS},{LAT},{LON})["railway"="station"];
       nwr(around:{RADIUS},{LAT},{LON})["tourism"~"^(information|museum|attraction)$"];
+      nwr(around:{RADIUS},{LAT},{LON})["historic"="castle"];
     );
     out center;
     """
