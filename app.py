@@ -97,10 +97,11 @@ async def fetch_cloud():
     ]
 
 
-async def load_places():
+async def load_places(background=False):
     osm, cloud = await asyncio.gather(
-        store.load("osm", fetch_osm),
-        store.load("cloud", fetch_cloud, configured=bool(ACCESSIBILITY_TOKEN)),
+        store.load("osm", fetch_osm, background=background),
+        store.load("cloud", fetch_cloud, configured=bool(ACCESSIBILITY_TOKEN),
+                   background=background),
     )
     statuses = {key: dict(store.status.get(key, {"status": "unknown"}))
                 for key in ("osm", "cloud")}
@@ -128,8 +129,10 @@ async def load_places():
 
 
 @app.get("/api/places")
-async def get_places():
-    return await load_places()
+async def get_places(fast: bool = False):
+    # fast=True returns cached data immediately and refreshes upstream data in
+    # background. The default preserves the blocking response for API consumers.
+    return await load_places(background=fast)
 
 
 @app.get("/api/health")
@@ -223,6 +226,11 @@ async def get_streetview(
         store.status["mapillary"] = {"status": "error", "updated_at": now_iso(),
                                      "error": safe_error(exc)}
         return {"status": "error", "message": "Mapillary unavailable: " + safe_error(exc)}
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(ROOT / "static" / "favicon.svg", media_type="image/svg+xml")
 
 
 @app.get("/", include_in_schema=False)
