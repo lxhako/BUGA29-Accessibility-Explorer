@@ -35,6 +35,17 @@ class NormalizationTests(unittest.TestCase):
         self.assertEqual(phase1.wheelchair("no"), "no")
         self.assertEqual(phase1.wheelchair(None), "unknown")
 
+    def test_historic_castle_normalization(self):
+        castle = {
+            "type": "node", "id": 875,
+            "lat": 50.05756, "lon": 7.7705,
+            "tags": {"historic": "castle", "name": "Demo Castle"}
+        }
+        normalized = phase1.normalize_osm(castle)
+        self.assertEqual(normalized["category"], "castle")
+        self.assertEqual(normalized["name"], "Demo Castle")
+        self.assertEqual(normalized["wheelchair"], "unknown")
+
     def test_invalid_geometry_is_skipped(self):
         bad = dict(OSM, lat="not a coordinate")
         self.assertIsNone(phase1.normalize_osm(bad))

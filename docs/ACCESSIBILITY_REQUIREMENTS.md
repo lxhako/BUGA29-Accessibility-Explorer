@@ -28,6 +28,10 @@
 - Device geolocation is requested only after the user activates **Find nearby**.
 - Location coordinates are used in browser memory only for radius-based filtering. No GPS coordinates are transmitted to the FastAPI backend by the current feature.
 - GPS accuracy and unavailable or denied permission states must be explained clearly.
+- Development mock-location mode must be explicitly labelled as **simulated**, never presented as actual device GPS or independently verified accessibility.
+- Mock position coordinates are held in browser memory and do not modify production source data.
+- Mock presets select real currently loaded mapped features when available. A missing preset must fail visibly rather than fabricate a place.
+- Demo positions must remain within the Bacharach pilot boundary and must be clearable at any time.
 - Geolocation requires HTTPS or a localhost origin in supported browsers.
 - The text-based results list remains an accessible alternative to the interactive map. User testing is still required.
 - High contrast and larger text are optional presentation aids, not a substitute for WCAG 2.2 AA evaluation.

@@ -23,6 +23,14 @@ These checks require an actual browser and a network connection. They are **not*
 19. Enable high contrast and larger text. Confirm key results, controls and map remain usable at 200% browser zoom, then refresh and verify display preference persistence.
 20. Inspect a merged record and confirm sources, accessibility conflicts and timestamps are visible. Missing timestamps must read as unknown.
 21. Use a disconnected network or an invalid accessibility.cloud token in a local test environment and confirm a safe status without sensitive URLs or secrets.
+22. Open **Test without GPS (simulated)**. Choose Bacharach pilot center and apply. Confirm a purple simulated-position marker and clearly labelled DEMO badge appear.
+23. Choose station, bench and castle presets. Where a matching real mapped place is available, verify the coordinates update to that record. Where missing, confirm a clear no-data message instead of fabricated geometry.
+24. Select custom coordinates, enter a point within 4 km of Bacharach and apply. Repeat with invalid coordinates and confirm they are rejected.
+25. Choose **Pick on map**, click an arbitrary point in the map and verify the purple marker and nearest-place filtering. Test Escape to cancel selection without changing the position.
+26. While a simulated position is active, change the radius and wheelchair filter. Verify distance sorting and that simulated GPS is never sent to the backend.
+27. Stop the simulation, verify the marker and DEMO badge disappear, then press **Find nearby** to check that real GPS continues to be a separate opt-in action.
+28. Begin an actual GPS request, then choose a simulated position before the GPS callback arrives. Verify that the late GPS response cannot overwrite the simulation.
+
 
 
 Run `python -m unittest discover -s tests -v` for the isolated automated baseline tests. These tests do not replace manual browser validation.
