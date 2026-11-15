@@ -160,6 +160,26 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("refreshing:", HTML)
         self.assertIn("placeRefreshTimer=setTimeout(getLatest,1500)", HTML)
 
+    def test_precise_quick_filter_and_base_poi_visibility(self):
+        self.assertIn("allowed.includes(normalizedCategory(place.category))", HTML)
+        self.assertNotIn("allowed.some(token=>String(place.category||'').toLowerCase().includes(token))", HTML)
+        for category in ("'restaurant'","'bakery'","'fast_food'","'station'","'bus_stop'"):
+            self.assertIn(category, HTML)
+        self.assertIn("function updateBasemapPoiVisibility()", HTML)
+        self.assertIn("const isPoi=sourceLayer==='poi'||sourceLayer==='pois'", HTML)
+        self.assertIn("map.setLayoutProperty(layer.id,'visibility','none')", HTML)
+        self.assertIn("updateBasemapPoiVisibility();", HTML)
+
+    def test_search_and_detail_use_optional_metadata(self):
+        for value in (
+            "place.address", "place.opening_hours", "place.cuisine",
+            "place.phone", "place.website", "place.wheelchair_description",
+            "p.address,p.cuisine,p.opening_hours",
+        ):
+            self.assertIn(value, HTML)
+        for key in ("placeAddress", "placeHours", "placeCuisine", "placeWebsite"):
+            self.assertGreaterEqual(HTML.count(key+":"),7)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_javascript_module_syntax(self):
         match = re.search(r'<script type="module">(.*?)</script>', HTML, flags=re.S)
