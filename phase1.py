@@ -173,6 +173,8 @@ def normalize_osm(item):
     if not isinstance(tags, dict):
         return None
     point = item if item["type"] == "node" else (item.get("center") or {})
+    if not isinstance(point, dict):
+        return None
     lat, lon = point.get("lat"), point.get("lon")
     if not valid_coords(lat, lon):
         return None
@@ -188,7 +190,7 @@ def normalize_osm(item):
         "wheelchair": wheelchair(tags.get("wheelchair")), "source": "osm",
         "sources": ["osm"], "provider": "OpenStreetMap",
         "license": "ODbL", "url": "https://www.openstreetmap.org/" + ident,
-        "updated_at": None,
+        "updated_at": item.get("timestamp") if isinstance(item.get("timestamp"), str) else None,
     }
 
 
@@ -230,8 +232,9 @@ def normalize_cloud(feature, related=None):
         "source": "cloud", "sources": ["cloud"],
         "provider": text(src.get("name"), "accessibility.cloud provider"),
         "license": text(license_info.get("name"), "Check source licence"),
-        "url": None,
+        "url": "https://www.openstreetmap.org/" + osm_ref(original_id) if osm_ref(original_id) else None,
         "updated_at": props.get("updatedAt") if isinstance(props.get("updatedAt"), str) else None,
+        "source_id": str(props.get("sourceId")) if props.get("sourceId") else None,
     }
 
 
@@ -285,10 +288,15 @@ def merge_places(osm_places, cloud_places):
         base["sources"] = ["osm", "cloud"]
         base["source"] = "merged"
         base["source_records"] = [
-            {"id": base["id"], "provider": base["provider"], "license": base["license"],
-             "wheelchair": ratings[0], "url": base.get("url")},
-            {"id": cloud["id"], "provider": cloud["provider"], "license": cloud["license"],
-             "wheelchair": ratings[1], "url": cloud.get("url")},
+            {"id": base["id"], "osm_id": base.get("osm_id"),
+             "provider": base["provider"], "license": base["license"],
+             "wheelchair": ratings[0], "url": base.get("url"),
+             "updated_at": base.get("updated_at")},
+            {"id": cloud["id"], "osm_id": cloud.get("osm_id"),
+             "source_id": cloud.get("source_id"),
+             "provider": cloud["provider"], "license": cloud["license"],
+             "wheelchair": ratings[1], "url": cloud.get("url"),
+             "updated_at": cloud.get("updated_at")},
         ]
         base["conflict"] = conflicting
         base["wheelchair"] = "unknown" if conflicting else next(iter(known), "unknown")
