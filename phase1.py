@@ -178,8 +178,9 @@ def normalize_osm(item):
     lat, lon = point.get("lat"), point.get("lon")
     if not valid_coords(lat, lon):
         return None
-    kind = next((text(tags[k]) for k in ("amenity", "leisure", "railway", "tourism")
-                 if tags.get(k)), "other")
+    kind = ("castle" if tags.get("historic") == "castle"
+            else next((text(tags[k]) for k in ("amenity", "leisure", "railway", "tourism")
+                       if tags.get(k)), "other"))
     ident = osm_ref(f"{item['type']}/{item.get('id')}")
     if not ident:
         return None
