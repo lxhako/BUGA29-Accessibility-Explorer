@@ -116,6 +116,41 @@ class FrontendTests(unittest.TestCase):
         ):
             self.assertGreaterEqual(HTML.count(key + ':'), 7)
 
+    def test_mock_location_controls_and_separation(self):
+        for marker in (
+            'id="demo-location"', 'id="demo-preset"', 'id="demo-lat"',
+            'id="demo-lon"', 'id="demo-apply"', 'id="demo-pick"',
+            'id="demo-stop"', 'id="map-demo-label"',
+            "let locationMode = 'none', demoPickMode = false, gpsRequestVersion = 0",
+            'function validPilotPosition(lat,lon)',
+            'function findDemoPlace(kind)',
+            'function setDemoPosition(lat,lon,label)',
+            'function exitDemoPick()',
+            "locationMode='demo'",
+            "locationMode='gps'",
+            "const thisRequest=++gpsRequestVersion",
+            "if(thisRequest!==gpsRequestVersion)return",
+            "map.on('click',event=>",
+            "event.key==='Escape'&&demoPickMode",
+        ):
+            self.assertIn(marker, HTML)
+        self.assertNotIn("new maplibregl.Marker(", HTML)
+
+    def test_mock_location_translated_to_all_languages(self):
+        for key in (
+            "demoHeading", "demoPreset", "demoCenter", "demoStation",
+            "demoBench", "demoCastle", "demoApply", "demoPick",
+            "demoStop", "demoWarning", "demoInvalid", "demoBadge",
+            "demoNearby", "demoPickHint",
+        ):
+            self.assertGreaterEqual(HTML.count(key + ':'), 7)
+
+    def test_mock_location_has_no_server_api(self):
+        self.assertIn("visitorLocation={lat,lon}", HTML)
+        self.assertIn("locationAccuracy=null;", HTML)
+        self.assertIn("nearbyEnabled=true;", HTML)
+        self.assertIn("distanceMeters(visitorLocation,p)", HTML)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_javascript_module_syntax(self):
         match = re.search(r'<script type="module">(.*?)</script>', HTML, flags=re.S)
