@@ -1515,6 +1515,7 @@
     };
     let places = [], filtered = [], selected = null, ready = false, threeD = false, lastStats = null;
     let quickFilter = 'all', visibleLimit = 40, activeTab = 'explore', imagesRequest = 0;
+    let featuredPoints=[], googleEmbedConfig=null, featuredActiveMode=null, featuredRegion='bacharach';
     let visitorLocation = null, nearbyEnabled = false, locationAccuracy = null;
     let locationMode = 'none', demoPickMode = false, gpsRequestVersion = 0;
     const PILOT_CENTER={lat:CENTER[1],lon:CENTER[0]};
@@ -1550,6 +1551,92 @@
     }
     map.on('moveend',updateGoogleLinks);
     updateGoogleLinks();
+    function selectedFeaturedPoint(){
+      return featuredPoints.find(p=>p.id===$('curated-place-select').value)||featuredPoints[0]||null;
+    }
+    function clearFeaturedFrame(){
+      $('curated-frame').replaceChildren();
+      $('curated-frame').hidden=true;
+      $('curated-close').hidden=true;
+      featuredActiveMode=null;
+    }
+    function refreshFeaturedLinks(){
+      const place=selectedFeaturedPoint();
+      if(!place)return;
+      const mode=featuredActiveMode==='satellite'?'satellite':'streetview';
+      $('curated-external').href=mode==='satellite'
+        ?googleMapsUrl(place.lat,place.lon,18)
+        :googlePanoramaUrl(place.lat,place.lon);
+    }
+    function refreshFeaturedPlaces(){
+      const old=$('curated-place-select').value;
+      const newPoints=curatedLocations(activeRegion,places);
+      const changed=featuredRegion!==activeRegion ||
+        !newPoints.some(p=>p.id===old);
+      featuredRegion=activeRegion;
+      featuredPoints=newPoints;
+      const select=$('curated-place-select');
+      select.replaceChildren();
+      for(const place of newPoints){
+        select.add(new Option(place.name,place.id));
+      }
+      select.value=newPoints.some(p=>p.id===old)?old:newPoints[0]?.id||'';
+      if(changed)clearFeaturedFrame();
+      refreshFeaturedLinks();
+    }
+    async function fetchGoogleEmbedConfig(){
+      try{
+        const response=await fetch('/api/google-embed/config',{cache:'no-store'});
+        if(!response.ok)throw Error('Config unavailable');
+        const config=await response.json();
+        googleEmbedConfig=config.enabled&&typeof config.browser_key==='string'
+          ?config:null;
+      }catch{googleEmbedConfig=null;}
+      if(!featuredActiveMode){
+        $('curated-status').textContent=t(googleEmbedConfig?'curatedReady':'curatedSetup');
+      }
+    }
+    function openFeaturedView(mode){
+      const place=selectedFeaturedPoint();
+      if(!place)return;
+      clearFeaturedFrame();
+      featuredActiveMode=mode;
+      refreshFeaturedLinks();
+      if(!googleEmbedConfig){
+        $('curated-status').textContent=t('curatedSetup');
+        return;
+      }
+      const url=embedUrl({
+        key:googleEmbedConfig.browser_key,mode,lat:place.lat,lon:place.lon,language:lang
+      });
+      if(!url){
+        $('curated-status').textContent=t('curatedError');
+        return;
+      }
+      const iframe=elem('iframe',undefined,$('curated-frame'));
+      iframe.src=url;
+      iframe.title=place.name+' · Google '+(mode==='streetview'?'Street View':'satellite');
+      iframe.loading='lazy';
+      iframe.referrerPolicy='strict-origin-when-cross-origin';
+      iframe.allowFullscreen=true;
+      iframe.setAttribute('allow','fullscreen');
+      $('curated-frame').hidden=false;
+      $('curated-close').hidden=false;
+      $('curated-status').textContent=t('curatedWarning');
+      // A loaded iframe does not prove Street View coverage. Google may show a
+      // missing-panorama message or an image from a nearby road.
+    }
+    $('curated-place-select').addEventListener('change',()=>{
+      clearFeaturedFrame();
+      refreshFeaturedLinks();
+      $('curated-status').textContent=t(googleEmbedConfig?'curatedReady':'curatedSetup');
+    });
+    $('curated-show-satellite').addEventListener('click',()=>openFeaturedView('satellite'));
+    $('curated-show-streetview').addEventListener('click',()=>openFeaturedView('streetview'));
+    $('curated-close').addEventListener('click',()=>{
+      clearFeaturedFrame();
+      $('curated-status').textContent=t(googleEmbedConfig?'curatedReady':'curatedSetup');
+    });
     function rating(value) {
       return Object.hasOwn(COLORS, value) ? value : 'unknown';
     }
@@ -2195,6 +2282,16 @@
       document.documentElement.lang=lang;
       updateLanguagePicker();
       $('pilot-region-label').textContent=t('pilotRegion');
+      $('curated-imagery-title').textContent=t('curatedTitle');
+      $('curated-imagery-description').textContent=t('curatedDescription');
+      $('curated-place-label').textContent=t('curatedPlace');
+      $('curated-show-satellite').textContent=t('curatedSatellite');
+      $('curated-show-streetview').textContent=t('curatedStreet');
+      $('curated-close').textContent=t('curatedClose');
+      $('curated-external').textContent=t('curatedOpen');
+      if(!featuredActiveMode){
+        $('curated-status').textContent=t(googleEmbedConfig?'curatedReady':'curatedSetup');
+      }
       $('google-imagery-menu').textContent=t('googleImagery');
       $('google-satellite').textContent=t('googleSatellite');
       $('google-panorama').textContent=t('googleStreet');
@@ -2296,6 +2393,7 @@
           $('warnings').textContent=(data.warnings||[]).join(' · ');
           updateCategories();
           updateDemoPreset();
+          refreshFeaturedPlaces();
           applyFilters();
           if(refreshing){
             $('summary').textContent=places.length
@@ -2387,6 +2485,7 @@
       }
       places=[];
       filtered=[];
+      refreshFeaturedPlaces();
       updateCategories();
       applyFilters();
       $('map-meta').textContent=REGIONS[target].label;
@@ -2401,7 +2500,9 @@
         if(window.matchMedia('(max-width:820px)').matches) {
       document.querySelector('.map-legend').removeAttribute('open');
     }
+    refreshFeaturedPlaces();
     translate();
+    fetchGoogleEmbedConfig();
     refreshDesignPreview();
     load();
     window.addEventListener('resize',()=>map.resize());
