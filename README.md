@@ -102,6 +102,12 @@ Manual browser testing is documented in docs/SMOKE_TEST.md and still needs to be
 | BUGA_STALE_SECONDS | 604800 | Maximum stale fallback age |
 | BUGA_CACHE_DB | data/places.sqlite3 | SQLite cache file |
 
+## Google accessibility information
+
+The **Place details** panel optionally shows a Google Places UI Kit card for named places. Click **Check Google accessibility**, then select the corresponding Google business. Google's own Place Details component shows whatever accessibility features the listing provides, without modifying our OpenStreetMap or accessibility.cloud data or the MapLibre wheelchair filter.
+
+This is a separate Google Cloud service from Maps Embed API. Enable **Places UI Kit API** and set a referrer- and API-restricted browser key in the ignored `.env` file as `GOOGLE_PLACES_UI_KIT_API_KEY`. The user must explicitly request and select a listing, and availability depends on Google's data. Read `docs/GOOGLE_PLACES_ACCESSIBILITY.md`.
+
 ## External imagery
 
 Use the **Imagery** menu above the map to open Google satellite imagery or Street View at the displayed map centre. In **Place details**, links open Google imagery at the selected place. This is user-initiated, external navigation. Google content is never displayed as part of the MapLibre base map, downloaded to our server or saved to the OSM dataset.
