@@ -112,48 +112,23 @@
     .plan-entries strong { display:block; font-size:12px; }
     .plan-entries span { display:block; margin-top:4px; font-size:11px; color:var(--ink-2); }
     .plan-source { color:var(--ink-2); font-size:11px; }
-    .plan-studio { margin:12px 14px 16px; border:1px solid #bcadc9; border-radius:14px;
-      background:linear-gradient(150deg,#f9f7fd,#fff); padding:12px; }
-    .plan-studio>summary { font-size:13px; font-weight:800; color:#513777; cursor:pointer; }
-    .plan-studio p { font-size:12px; line-height:1.5; color:#3e4660; }
-    .plan-studio .plan-studio-alert { padding:10px; border-radius:9px;
-      border:1px solid #d7b9a8; background:#fff4e9; color:#663d19; }
-    .plan-studio label { display:grid; gap:5px; font-size:11px;
-      font-weight:750; color:var(--ink-2); }
-    .plan-studio textarea { width:100%; border:1px solid var(--line-strong);
-      border-radius:9px; padding:9px; font:inherit; font-size:12px;
-      color:var(--ink); background:#fff; resize:vertical; }
-    .plan-studio input[type=file], .plan-studio input[type=text],
-    .plan-studio input[type=number], .plan-studio select { border:1px solid var(--line-strong);
-      border-radius:9px; background:#fff; color:var(--ink); min-height:38px;
-      padding:8px; width:100%; font:inherit; }
-    .plan-studio input[type=range] { width:100%; accent-color:#6d4294; }
-    .plan-preview-frame { width:100%; border:1px dashed #b39cbc;
-      border-radius:10px; overflow:auto; max-height:470px; background:#efebf4; margin-top:8px; }
-    .plan-preview-content { position:relative; width:150%; }
-    .plan-preview-content canvas { display:block; width:100%; height:auto; }
-    .plan-preview-content #plan-workbench-canvas { cursor:crosshair; }
-    .plan-preview-content #plan-workbench-marks { position:absolute; inset:0;
-      pointer-events:none; }
-    .plan-studio-buttons { display:flex; gap:7px; flex-wrap:wrap; margin-top:9px; }
-    .plan-studio button { font-size:11px; font-weight:750; background:#fff;
-      color:#583579; border:1px solid #ab8bc0; border-radius:9px; padding:9px;
-      min-height:37px; }
-    .plan-studio button[aria-pressed=true] { background:#583579; color:white; }
-    .plan-studio button:disabled { opacity:.45; }
-    .plan-workbench-status { padding:9px; min-height:39px; border-radius:8px;
-      background:#f4f0fa; font-size:11px; }
-    .plan-workbench-status[data-level=error] { background:#ffebea; color:#802b28; }
-    .plan-studio-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
-    .plan-studio-list { max-height:210px; overflow:auto; font-size:11px;
-      padding-left:20px; margin:8px 0; }
-    .plan-studio-list li { margin-bottom:6px; line-height:1.45; }
-    .plan-draft-list { list-style:none; padding:0; }
-    .plan-draft-list li { display:flex; align-items:center; justify-content:space-between; gap:8px;
-      padding:7px; background:#fff; border:1px solid var(--line); border-radius:8px; }
-    .plan-draft-list button { flex-shrink:0; padding:5px; min-height:30px; }
-    #map.plan-map-picking { cursor:crosshair; }
-    .maplibregl-canvas.plan-map-picking { cursor:crosshair!important; }
+    .map-external { position:relative; }
+    .map-external summary { min-height:41px; padding:10px 13px; display:flex;
+      align-items:center; border:1px solid var(--line-strong); border-radius:12px;
+      background:var(--white); color:var(--teal-dark); font-size:12px;
+      font-weight:750; cursor:pointer; }
+    .map-external summary:hover { background:var(--teal-soft); }
+    .map-external-menu { position:absolute; z-index:10; top:calc(100% + 9px); right:0;
+      width:255px; max-width:75vw; border:1px solid var(--line-strong); border-radius:13px;
+      background:var(--white); box-shadow:var(--shadow); padding:10px; display:grid; gap:7px; }
+    .map-external-menu a { display:block; padding:10px 12px; color:var(--teal-dark);
+      font-size:12px; font-weight:750; border:1px solid var(--line);
+      border-radius:9px; text-decoration:none; }
+    .map-external-menu a:hover { background:var(--teal-soft); }
+    .map-external-menu p { font-size:11px; line-height:1.5;
+      color:var(--ink-2); margin:3px 0 0; }
+    .external-imagery-note { font-size:11px; color:var(--ink-2);
+      margin-top:7px; line-height:1.45; }
     .nearby-panel { margin-top: 12px; padding: 13px; background: #f1f8f6; border: 1px solid var(--line); border-radius: 14px; }
     .nearby-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; justify-content: space-between; }
     .nearby-heading strong { font-size: 12px; color: var(--ink); }
@@ -351,7 +326,10 @@
       .language-dropdown summary { padding:6px 8px; min-height:36px; }
       .language-options { min-width:174px; }
       .language-label { align-items:flex-end; }
-      .map-toolbar { gap: 4px; }
+      .map-toolbar { gap: 4px; flex-wrap:wrap; max-width:calc(100% - 65px); }
+      .map-location { top:115px; }
+      .map-info { top:155px; }
+      .map-external-menu { left:0; right:auto; }
       .mode-control button { padding: 7px 10px; min-height: 34px; }
       .map-action { padding: 7px 10px; min-height: 39px; }
       .map-info span { display: none; }
@@ -411,6 +389,16 @@
           <button id="mode-3d" type="button" aria-pressed="false">3D</button>
         </div>
         <button type="button" id="reset" class="map-action">Reset view</button>
+        <details class="map-external" id="google-imagery-menu-wrap">
+          <summary id="google-imagery-menu">Imagery</summary>
+          <div class="map-external-menu">
+            <a id="google-satellite" href="https://www.google.com/maps/" target="_blank"
+              rel="noopener noreferrer" aria-describedby="google-imagery-notice">Google satellite</a>
+            <a id="google-panorama" href="https://www.google.com/maps/" target="_blank"
+              rel="noopener noreferrer" aria-describedby="google-imagery-notice">Google Street View</a>
+            <p id="google-imagery-notice">Opens Google Maps. Street View may not cover castle grounds.</p>
+          </div>
+        </details>
       </div>
       <div class="map-demo-label" id="map-demo-label" hidden>DEMO · Simulated location</div>
       <div class="map-location glass" id="map-meta" aria-hidden="true">Bacharach · Rhine Valley</div>
@@ -454,82 +442,6 @@
           <div id="rheinfels-plan-gradients" class="plan-source"></div>
           <ul id="rheinfels-plan-entries" class="plan-entries"></ul>
           <p id="rheinfels-plan-footnote" class="plan-source"></p>
-        </details>
-        <details id="rheinfels-workbench" class="plan-studio" hidden>
-          <summary data-plan-i18n="title">Plan studio: align PDF and digitize draft features</summary>
-          <p class="plan-studio-alert" data-plan-i18n="warning">Design data only. Approximate alignment is not suitable for verified wheelchair routes or facilities. PDF stays on your device.</p>
-          <label for="plan-workbench-file"><span data-plan-i18n="file">Open your own plan file (PDF, PNG, JPEG or WebP)</span>
-            <input type="file" id="plan-workbench-file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp">
-          </label>
-          <div id="plan-image-preview" hidden>
-            <p data-plan-i18n="instructions">Click a landmark on the drawing, then click that same landmark on the map. Repeat with at least three well-spaced pairs.</p>
-            <label for="plan-preview-scale"><span data-plan-i18n="zoom">Preview zoom (scroll to inspect details)</span>
-              <input id="plan-preview-scale" type="range" min="100" max="450" step="25" value="150">
-            </label>
-            <div class="plan-preview-frame">
-              <div class="plan-preview-content" id="plan-preview-content">
-                <canvas id="plan-workbench-canvas" width="1" height="1" aria-label="Click recognizable reference points on your uploaded plan"></canvas>
-                <canvas id="plan-workbench-marks" width="1" height="1" aria-hidden="true"></canvas>
-              </div>
-            </div>
-          </div>
-          <p id="plan-workbench-status" class="plan-workbench-status" role="status" aria-live="polite">Choose a local PDF or image. Nothing is uploaded to the server.</p>
-          <p id="plan-anchor-count">0 matched points. At least 3 required.</p>
-          <div class="plan-studio-buttons">
-            <button type="button" id="plan-add-anchor" data-plan-i18n="match" aria-pressed="false">Match a reference point</button>
-            <button type="button" id="plan-undo-anchor" data-plan-i18n="undo">Undo last point</button>
-            <button type="button" id="plan-clear-calibration" data-plan-i18n="reset">Reset alignment</button>
-            <button type="button" id="plan-cancel" data-plan-i18n="cancel">Cancel map action</button>
-          </div>
-          <ol id="plan-anchor-list" class="plan-studio-list"></ol>
-          <label for="plan-overlay-opacity"><span data-plan-i18n="opacity">Plan overlay opacity</span>
-            <input type="range" id="plan-overlay-opacity" min="10" max="95" value="55">
-          </label>
-          <p data-plan-i18n="draftHeading">Draft GIS digitization (purple markers and lines are not verified visitor data).</p>
-          <label for="plan-entry-select"><span data-plan-i18n="catalog">Architectural plan entry</span>
-            <select id="plan-entry-select"><option value="custom">Custom draft feature</option></select>
-          </label>
-          <label for="plan-draft-name"><span data-plan-i18n="name">Draft name</span>
-            <input id="plan-draft-name" type="text" maxlength="120" value="Draft feature" autocomplete="off">
-          </label>
-          <div class="plan-studio-columns">
-            <label for="plan-draft-surface"><span data-plan-i18n="surface">Surface</span>
-              <select id="plan-draft-surface">
-                <option value="unknown">Unknown</option>
-                <option value="natural_stone">Natural stone</option>
-                <option value="historic_paving">Historical paving</option>
-                <option value="asphalt">Asphalt</option>
-                <option value="water_bound">Water-bound path</option>
-                <option value="concrete_pavers">Concrete pavers</option>
-                <option value="grass">Grass</option>
-                <option value="other">Other / unclassified</option>
-              </select>
-            </label>
-            <label for="plan-draft-gradient"><span data-plan-i18n="gradient">Gradient (%) if measured for this path</span>
-              <input id="plan-draft-gradient" type="number" step="0.1" min="-100" max="100" placeholder="Unknown">
-            </label>
-            <label for="plan-draft-width"><span data-plan-i18n="width">Path width (m) if measured</span>
-              <input id="plan-draft-width" type="number" min="0.1" max="100" step="0.1" placeholder="Unknown">
-            </label>
-          </div>
-          <label for="plan-draft-notes"><span data-plan-i18n="notes">Research notes (optional, not validated)</span>
-            <textarea id="plan-draft-notes" rows="2" maxlength="500" placeholder="Observations, questions and source notes"></textarea>
-          </label>
-          <div class="plan-studio-buttons">
-            <button type="button" id="plan-add-point" data-plan-i18n="point" aria-pressed="false">Place draft feature</button>
-            <button type="button" id="plan-start-path" data-plan-i18n="path" aria-pressed="false">Trace draft path</button>
-            <button type="button" id="plan-finish-path" data-plan-i18n="finish">Finish path</button>
-          </div>
-          <ul id="plan-draft-list" class="plan-studio-list plan-draft-list"></ul>
-          <div class="plan-studio-buttons">
-            <button type="button" id="plan-export-geojson" data-plan-i18n="geojson">Export draft GeoJSON</button>
-            <button type="button" id="plan-export-project" data-plan-i18n="exportProject">Export calibration project</button>
-            <button type="button" id="plan-clear-drafts" data-plan-i18n="clearDrafts">Clear drafts</button>
-          </div>
-          <label for="plan-import-project"><span data-plan-i18n="import">Import a saved project or draft GeoJSON</span>
-            <input id="plan-import-project" type="file" accept=".json,.geojson,application/json,application/geo+json">
-          </label>
-          <p data-plan-i18n="footnote">Calibration and drafts are stored locally in this browser and can be exported. Your source PDF is not stored or uploaded. Future sessions require reopening the PDF.</p>
         </details>
         <div class="filters">
           <div class="search-wrap">
@@ -620,6 +532,7 @@
             <span class="section-label" id="info-title">PLACE INFORMATION</span>
             <dl id="details" class="detail-grid"></dl>
             <div id="place-links"></div>
+            <p class="external-imagery-note" id="google-details-notice">Google imagery may be unavailable near this point. It does not prove accessibility.</p>
           </div>
           <section class="detail-card" id="street-section" hidden>
             <span class="section-label" id="street-heading">STREET-LEVEL IMAGERY</span>
@@ -641,7 +554,7 @@
   </main>
   <script type="module">
     import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs';
-    import {initPlanWorkbench} from '/assets/plan-workbench.mjs';
+    import {googleMapsUrl,googlePanoramaUrl} from '/assets/google-links.mjs';
 
     const $ = id => document.getElementById(id);
     const REGIONS={
@@ -664,6 +577,11 @@
     }
     const WORDS = {
       en:{
+        googleImagery:"Imagery",
+        googleSatellite:"Google satellite",
+        googleStreet:"Google Street View",
+        googleExternal:"Opens Google Maps in a separate tab. Street View may not cover castle grounds.",
+        googleAvailability:"Street View availability and position may vary. Imagery does not verify accessibility.",
         pilotRegion:"BUGA29 pilot location",
         designTitle:"Burg Rheinfels · architecture plan",
         designNotice:"Planning draft only. Locations, construction and accessibility have not been verified. Not a wheelchair route map.",
@@ -743,6 +661,11 @@
         state:{ok:'Live',cached:'Cached',stale:'Older cache',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'}
       },
       de:{
+        googleImagery:"Bildansichten",
+        googleSatellite:"Google Satellit",
+        googleStreet:"Google Street View",
+        googleExternal:"Öffnet Google Maps in einem neuen Tab. Street View erfasst möglicherweise nicht das Burggelände.",
+        googleAvailability:"Street View ist nicht überall verfügbar. Bilder bestätigen keine Barrierefreiheit.",
         pilotRegion:"BUGA29-Pilotstandort",
         designTitle:"Burg Rheinfels · Entwurfsplan",
         designNotice:"Nur Entwurfsplanung. Standorte, Bauzustand und Barrierefreiheit sind nicht geprüft. Keine Rollstuhl-Routenkarte.",
@@ -823,6 +746,11 @@
         state:{ok:'Live',cached:'Cache',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'}
       },
       el:{
+        googleImagery:"Εικόνες",
+        googleSatellite:"Δορυφορικός χάρτης Google",
+        googleStreet:"Google Street View",
+        googleExternal:"Ανοίγει το Google Maps σε νέα καρτέλα. Μπορεί να μην υπάρχει Street View στο κάστρο.",
+        googleAvailability:"Το Street View μπορεί να μην είναι διαθέσιμο. Οι εικόνες δεν πιστοποιούν προσβασιμότητα.",
         pilotRegion:"Πιλοτική τοποθεσία BUGA29",
         designTitle:"Κάστρο Rheinfels · σχέδιο",
         designNotice:"Μόνο αρχιτεκτονικό σχέδιο. Θέσεις, κατασκευή και προσβασιμότητα δεν έχουν επαληθευτεί.",
@@ -945,6 +873,11 @@
         }
       },
       sq:{
+        googleImagery:"Pamje",
+        googleSatellite:"Google satelit",
+        googleStreet:"Google Street View",
+        googleExternal:"Hap Google Maps në një skedë tjetër. Street View mund të mos mbulojë kalanë.",
+        googleAvailability:"Street View mund të mungojë. Imazhet nuk vërtetojnë aksesueshmërinë.",
         pilotRegion:"Zona pilot BUGA29",
         designTitle:"Kalaja Rheinfels · plani",
         designNotice:"Vetëm plan projektimi. Vendndodhjet, ndërtimi dhe aksesueshmëria nuk janë verifikuar.",
@@ -1067,6 +1000,11 @@
         }
       },
       it:{
+        googleImagery:"Immagini",
+        googleSatellite:"Google satellite",
+        googleStreet:"Google Street View",
+        googleExternal:"Apre Google Maps in una nuova scheda. Street View potrebbe non coprire il castello.",
+        googleAvailability:"Street View potrebbe non essere disponibile. Le immagini non certificano l'accessibilità.",
         pilotRegion:"Area pilota BUGA29",
         designTitle:"Castello Rheinfels · progetto",
         designNotice:"Solo progetto. Posizioni, realizzazione e accessibilità non verificate. Non è una mappa di percorsi accessibili.",
@@ -1189,6 +1127,11 @@
         }
       },
       es:{
+        googleImagery:"Imágenes",
+        googleSatellite:"Google satélite",
+        googleStreet:"Google Street View",
+        googleExternal:"Abre Google Maps en otra pestaña. Street View puede no cubrir el castillo.",
+        googleAvailability:"Puede que no haya Street View. Las imágenes no verifican accesibilidad.",
         pilotRegion:"Zona piloto BUGA29",
         designTitle:"Castillo Rheinfels · plano",
         designNotice:"Solo proyecto. Ubicaciones, construcción y accesibilidad sin verificar. No es un mapa de rutas accesibles.",
@@ -1311,6 +1254,11 @@
         }
       },
       fr:{
+        googleImagery:"Images",
+        googleSatellite:"Google satellite",
+        googleStreet:"Google Street View",
+        googleExternal:"Ouvre Google Maps dans un nouvel onglet. Street View peut ne pas couvrir le château.",
+        googleAvailability:"Street View peut être indisponible. Les images ne certifient pas l'accessibilité.",
         pilotRegion:"Site pilote BUGA29",
         designTitle:"Château de Rheinfels · plan",
         designNotice:"Projet uniquement. Positions, travaux et accessibilité non vérifiés. Ce n'est pas une carte d'itinéraires accessibles.",
@@ -1442,7 +1390,6 @@
       fr:{name:'Français',flag:'fr'}
     };
     let places = [], filtered = [], selected = null, ready = false, threeD = false, lastStats = null;
-    let planWorkbench = null;
     let quickFilter = 'all', visibleLimit = 40, activeTab = 'explore', imagesRequest = 0;
     let visitorLocation = null, nearbyEnabled = false, locationAccuracy = null;
     let locationMode = 'none', demoPickMode = false, gpsRequestVersion = 0;
@@ -1471,6 +1418,14 @@
       try { const u = new URL(value); return u.protocol === 'https:' ? u.href : null; }
       catch { return null; }
     }
+    function updateGoogleLinks(){
+      const p=map.getCenter();
+      const zoom=map.getZoom();
+      $('google-satellite').href=googleMapsUrl(p.lat,p.lng,zoom);
+      $('google-panorama').href=googlePanoramaUrl(p.lat,p.lng);
+    }
+    map.on('moveend',updateGoogleLinks);
+    updateGoogleLinks();
     function rating(value) {
       return Object.hasOwn(COLORS, value) ? value : 'unknown';
     }
@@ -1569,7 +1524,7 @@
           'circle-stroke-color':'#087a82','circle-stroke-width':4}
       });
       map.on('click','clusters',async e=>{
-        if(demoPickMode||planWorkbench?.isPicking())return;
+        if(demoPickMode)return;
         const feature=e.features && e.features[0];
         if (!feature) return;
         try {
@@ -1790,7 +1745,6 @@
         showLocationStatus('nearbySecure');
         return;
       }
-      planWorkbench?.cancel();
       $('locate').disabled=true;
       showLocationStatus('nearbyLoading');
       navigator.geolocation.getCurrentPosition(
@@ -1922,7 +1876,6 @@
       }
     });
     $('demo-pick').addEventListener('click',()=>{
-      planWorkbench?.cancel();
       demoPickMode=!demoPickMode;
       document.querySelector('.map-shell').classList.toggle('map-pick-mode',demoPickMode);
       $('demo-pick').setAttribute('aria-pressed',String(demoPickMode));
@@ -2039,6 +1992,15 @@
         const a=elem('a',t('record')+' ↗',$('place-links'),'external-link');
         a.href=link;a.target='_blank';a.rel='noopener noreferrer';
       }
+      if(Number.isFinite(place.lat)&&Number.isFinite(place.lon)){
+        const mapLink=elem('a',t('googleSatellite')+' ↗',$('place-links'),'external-link');
+        mapLink.href=googleMapsUrl(place.lat,place.lon,18);
+        mapLink.target='_blank';mapLink.rel='noopener noreferrer';
+        const panoLink=elem('a',t('googleStreet')+' ↗',$('place-links'),'external-link');
+        panoLink.href=googlePanoramaUrl(place.lat,place.lon);
+        panoLink.target='_blank';panoLink.rel='noopener noreferrer';
+      }
+      $('google-details-notice').textContent=t('googleAvailability');
       $('street-section').hidden=false;
       $('street-result').replaceChildren();
       switchTab('details');
@@ -2107,9 +2069,13 @@
     }
     function translate() {
       document.documentElement.lang=lang;
-      planWorkbench?.localize(lang);
       updateLanguagePicker();
       $('pilot-region-label').textContent=t('pilotRegion');
+      $('google-imagery-menu').textContent=t('googleImagery');
+      $('google-satellite').textContent=t('googleSatellite');
+      $('google-panorama').textContent=t('googleStreet');
+      $('google-imagery-notice').textContent=t('googleExternal');
+      $('google-details-notice').textContent=t('googleAvailability');
       $('rheinfels-plan-heading').textContent=t('designTitle');
       renderDesignPreview(currentDesignData);
       const labels={
@@ -2247,7 +2213,6 @@
         ?t('designSlopes')+': '+slopes.map(n=>n+'%').join(', '):'';
       const list=$('rheinfels-plan-entries');
       list.replaceChildren();
-      planWorkbench?.setEntries(data?.entries||[]);
       for(const feature of data?.entries||[]){
         const li=elem('li',undefined,list);
         elem('strong',feature.name,li);
@@ -2280,7 +2245,6 @@
       if(!Object.hasOwn(REGIONS,target))return;
       if(activeRegion===target)return;
       activeRegion=target;
-      planWorkbench?.setVisible(target==='st-goar-rheinfels');
       // Cancel stale async requests from the previous region.
       loadGeneration++;
       if(placeRefreshTimer)clearTimeout(placeRefreshTimer);
@@ -2313,7 +2277,6 @@
         if(window.matchMedia('(max-width:820px)').matches) {
       document.querySelector('.map-legend').removeAttribute('open');
     }
-    planWorkbench=initPlanWorkbench({map,onStartMapPick:()=>exitDemoPick()});
     translate();
     refreshDesignPreview();
     load();

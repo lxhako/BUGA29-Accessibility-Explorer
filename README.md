@@ -7,7 +7,8 @@ Interactive multilingual 2D/3D accessibility web application for Bacharach, the 
 - MapLibre 2D and 3D map with OpenStreetMap / OpenFreeMap vector tiles.
 - Region selector for Bacharach and St. Goar / Burg Rheinfels with independent provider retrieval and caches.
 - Architecture plan preview for Burg Rheinfels with source-labelled draft entries and no invented coordinates or accessibility claims. See `docs/RHEINFELS_DESIGN_PREVIEW.md`.
-- Browser-only Rheinfels Plan Studio: load your own PDF or image without sending it to the server, align the drawing with three or more matching map landmarks, preview a translucent image overlay and trace explicitly unverified draft points or paths. Export drafts to GeoJSON or a local calibration project. PDF.js is fetched on demand from a pinned CDN; images remain on your device. No source PDF is included in this repository.
+- Google satellite view and Google Street View buttons for the current map centre and each selected mapped place. These use official Google Maps URLs, open in a separate tab and do not require an API key or billing account. Coverage is not guaranteed.
+- Rheinfels architecture-plan catalog remains separate from verified location markers. The experimental PDF upload and GIS tracing workbench have been removed from the interface.
 - OSM Overpass locations and accessibility.cloud (Wheelmap ecosystem) records.
 - Automatic switching to a backup public Overpass server after timeouts, rate limits or invalid responses.
 - Mapillary nearby street photographs.
@@ -99,6 +100,14 @@ Manual browser testing is documented in docs/SMOKE_TEST.md and still needs to be
 | BUGA_CACHE_SECONDS | 900 | Fresh cache lifetime |
 | BUGA_STALE_SECONDS | 604800 | Maximum stale fallback age |
 | BUGA_CACHE_DB | data/places.sqlite3 | SQLite cache file |
+
+## External imagery
+
+Use the **Imagery** menu above the map to open Google satellite imagery or Street View at the displayed map centre. In **Place details**, links open Google imagery at the selected place. This is user-initiated, external navigation. Google content is never displayed as part of the MapLibre base map, downloaded to our server or saved to the OSM dataset.
+
+Google might not have a panorama within Burg Rheinfels, and the nearest panorama can show an adjacent road rather than the castle interior. Google imagery cannot independently establish wheelchair accessibility. Mapillary remains an optional source of street-level images when its configured token and coverage are available.
+
+The previous local PDF Plan Studio has been removed. If you stored unsaved draft work in your browser using the old workbench, those values are not displayed by the new interface. Export any needed work using an earlier version before updating.
 
 ## Known limitations
 
