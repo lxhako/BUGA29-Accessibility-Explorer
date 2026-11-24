@@ -363,26 +363,16 @@ class EndpointTests(unittest.TestCase):
         self.assertIn("source_status", payload)
         self.assertIn("duplicates_merged", payload)
 
-    def test_cloud_invalid_token_does_not_leak_secret(self):
+    def test_legacy_cloud_is_not_requested(self):
         client = TestClient(app.app)
         with patch.object(app, "ACCESSIBILITY_TOKEN", "TEST_SECRET_VALUE"):
-            with patch.object(app, "fetch_osm", new_callable=AsyncMock, return_value=[]):
-                with patch.object(app, "fetch_cloud", new_callable=AsyncMock,
-                                  side_effect=httpx.HTTPStatusError(
-                                      "invalid secret TEST_SECRET_VALUE",
-                                      request=httpx.Request("GET", "https://example.test/?token=TEST_SECRET_VALUE"),
-                                      response=httpx.Response(401))):
-                    with patch.object(phase1, "TTL_SECONDS", -1):
-                        with tempfile.TemporaryDirectory() as folder:
-                            previous_db=phase1.DB_PATH
-                            phase1.DB_PATH=Path(folder)/"invalid.sqlite3"
-                            try:
-                                response=client.get("/api/places")
-                                self.assertEqual(response.status_code, 200)
-                                self.assertIn("HTTP 401", str(response.json()["source_status"]["cloud"]))
-                                self.assertNotIn("TEST_SECRET_VALUE", response.text)
-                            finally:
-                                phase1.DB_PATH=previous_db
+            with patch.object(app.store, "load", new_callable=AsyncMock, return_value=[]):
+                with patch.object(app, "fetch_cloud", new_callable=AsyncMock) as cloud:
+                    response = client.get("/api/places")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotIn("cloud", response.json()["source_status"])
+                    self.assertNotIn("TEST_SECRET_VALUE", response.text)
+                    cloud.assert_not_called()
 
     def test_empty_region_is_not_an_api_failure(self):
         client = TestClient(app.app)

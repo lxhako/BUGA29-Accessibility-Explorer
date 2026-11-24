@@ -68,3 +68,18 @@ export async function loadPlacesUiKit(browserKey,language='en'){
     throw error;
   }
 }
+
+// The UI Kit exposes IDs and coordinates, but not guaranteed business names.
+// A name-targeted, geographically restricted query is only a probable match.
+// Reject ambiguity rather than assigning an unrelated business's accessibility.
+export function uniqueNearbyMatch(place, candidates, radius=25){
+  if(!Number.isFinite(place?.lat)||!Number.isFinite(place?.lon)||!Array.isArray(candidates)||candidates.length!==1)return null;
+  const candidate=candidates[0],id=validGoogleSelection(candidate);
+  const point=candidate?.location;
+  const lat=typeof point?.lat==='function'?point.lat():point?.lat;
+  const lon=typeof point?.lng==='function'?point.lng():point?.lng;
+  if(!id||!Number.isFinite(lat)||!Number.isFinite(lon))return null;
+  const rad=Math.PI/180;
+  const a=Math.sin((lat-place.lat)*rad/2)**2+Math.cos(lat*rad)*Math.cos(place.lat*rad)*Math.sin((lon-place.lon)*rad/2)**2;
+  return 6371000*2*Math.asin(Math.min(1,Math.sqrt(a)))<=radius?id:null;
+}

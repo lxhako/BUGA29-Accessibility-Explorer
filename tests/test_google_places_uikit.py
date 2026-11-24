@@ -52,14 +52,14 @@ class GooglePlacesUiKitTests(unittest.TestCase):
             "googlePlacesElement('gmp-place-accessible-entrance-icon',contents)",
             "googlePlacesElement('gmp-place-feature-list',contents)",
             "googlePlacesElement('gmp-place-attribution',contents)",
-            "search.addEventListener('gmp-select',event=>",
-            "validGoogleSelection(event.place)",
+            "search.addEventListener('gmp-load'",
+            "uniqueNearbyMatch(place,search.places)",
             "target.place=matchedId",
             "request.textQuery=query",
         ):
             self.assertIn(fragment,HTML)
         self.assertIn('clearGooglePlaces();\n      selected=place;',HTML)
-        self.assertIn("if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;",HTML)
+        self.assertIn("if(!current())return;",HTML)
         self.assertNotIn('accessibilityOptions',HTML)
 
     def test_translations_seven_languages(self):
