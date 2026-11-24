@@ -254,14 +254,6 @@ async def get_streetview(
         return {"status": "error", "message": "Mapillary unavailable: " + safe_error(exc)}
 
 
-@app.get("/assets/{name}", include_in_schema=False)
-def browser_module(name: str):
-    # Explicit allowlist. Never expose uploaded PDFs, secrets or server paths.
-    if name not in {"geo-calibration.mjs", "plan-workbench.mjs"}:
-        raise HTTPException(status_code=404, detail="Asset not found")
-    return FileResponse(ROOT / "static" / name, media_type="text/javascript")
-
-
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     return FileResponse(ROOT / "static" / "favicon.svg", media_type="image/svg+xml")
