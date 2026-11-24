@@ -1,4 +1,7 @@
 import unittest
+import shutil
+import subprocess
+from pathlib import Path
 from fastapi.testclient import TestClient
 import app
 
@@ -12,3 +15,9 @@ class GoogleFirstTests(unittest.TestCase):
             self.assertIn(value,code)
         self.assertNotIn('/api/places?',code)
         self.assertNotIn('uniqueNearbyMatch',code)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+    def test_new_module_syntax(self):
+        target=Path(__file__).resolve().parents[1]/"static"/"google-first.mjs"
+        result=subprocess.run(["node","--check",str(target)],capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stderr)

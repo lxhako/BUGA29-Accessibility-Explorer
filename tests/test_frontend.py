@@ -47,7 +47,7 @@ class FrontendTests(unittest.TestCase):
 
     def test_clustered_map_and_details_tabs(self):
         for marker in (
-            "cluster:true", "clusterMaxZoom:16", "'clusters'",
+            "cluster:true", "clusterMaxZoom:17", "'clusters'",
             "'cluster-count'", "'place-points'", "getClusterExpansionZoom",
             'id="tab-explore"', 'id="tab-details"', 'id="panel-explore"',
             'id="panel-details"', 'id="more-results"', "aria-selected",
@@ -158,7 +158,7 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("fetch('/api/places?fast=true&region='+encodeURIComponent(region)", HTML)
         self.assertIn("source.status==='loading'||source.status==='refreshing'", HTML)
         self.assertIn("refreshing:", HTML)
-        self.assertIn("placeRefreshTimer=setTimeout(getLatest,1500)", HTML)
+        self.assertIn("placeRefreshTimer=setTimeout(getLatest,Math.min(10000,1500*2**Math.min(attempts,3)))", HTML)
 
     def test_precise_quick_filter_and_base_poi_visibility(self):
         self.assertIn("allowed.includes(category)", HTML)
