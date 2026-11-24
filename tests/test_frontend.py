@@ -155,7 +155,7 @@ class FrontendTests(unittest.TestCase):
 
     def test_fast_cached_loading_and_favicon(self):
         self.assertIn('href="/favicon.ico"', HTML)
-        self.assertIn("fetch('/api/places?fast=true',{cache:'no-store'})", HTML)
+        self.assertIn("fetch('/api/places?fast=true&region='+encodeURIComponent(region)", HTML)
         self.assertIn("source.status==='loading'||source.status==='refreshing'", HTML)
         self.assertIn("refreshing:", HTML)
         self.assertIn("placeRefreshTimer=setTimeout(getLatest,1500)", HTML)
