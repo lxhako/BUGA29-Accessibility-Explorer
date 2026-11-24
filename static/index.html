@@ -306,6 +306,27 @@
     .secondary-button { width: 100%; border: 1px solid var(--line-strong); border-radius: 12px;
       background: white; color: var(--teal-dark); font-size: 12px; font-weight: 750; min-height: 40px; }
     .media-warning { line-height: 1.55; font-size: 11px; color: var(--muted); margin: 10px 0 13px; }
+    .google-accessibility { padding:16px; border:1px solid var(--line);
+      border-radius:14px; background:#fff; margin:16px 0; }
+    .google-accessibility .google-places-title { display:block; font-size:13px;
+      font-weight:800; color:var(--ink); }
+    .google-accessibility p { font-size:11px; line-height:1.55;
+      margin:9px 0; color:var(--ink-2); }
+    .google-accessibility .google-places-buttons { display:flex; flex-wrap:wrap;
+      gap:8px; margin:12px 0 7px; }
+    .google-accessibility button { padding:10px 12px; border-radius:9px;
+      font-weight:750; min-height:42px; font-size:12px; cursor:pointer;
+      background:var(--teal-dark); color:white; border:1px solid var(--teal-dark); }
+    .google-accessibility button.secondary { background:white; color:var(--teal-dark); }
+    .google-accessibility button[hidden] { display:none; }
+    .google-accessibility button:disabled { opacity:.55; cursor:wait; }
+    .google-places-widgets { min-width:0; }
+    .google-places-widgets[hidden] { display:none; }
+    .google-places-widgets gmp-place-search,
+    .google-places-widgets gmp-place-details { display:block; width:100%; max-width:100%;
+      margin-top:12px; min-height:80px; }
+    .google-places-widgets gmp-place-details { max-height:400px; overflow:auto; }
+    .google-places-status { font-size:11px; min-height:20px; line-height:1.5; }
     .street-frame { display:block; width:100%; height:clamp(280px,36vh,440px);
       border:1px solid var(--line); border-radius:12px; margin-top:12px; background:#edf2f0; }
     .street-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
@@ -595,6 +616,18 @@
             <div id="place-links"></div>
             <p class="external-imagery-note" id="google-details-notice">Google imagery may be unavailable near this point. It does not prove accessibility.</p>
           </div>
+          <section id="google-accessibility" class="google-accessibility" hidden
+            aria-labelledby="google-places-title">
+            <span id="google-places-title" class="google-places-title">Google accessibility information</span>
+            <p id="google-places-description">Find the matching Google business and review any wheelchair-accessibility features Google reports. Google's information is separate from OpenStreetMap.</p>
+            <div class="google-places-buttons">
+              <button type="button" id="google-places-check">Check Google details</button>
+              <button type="button" id="google-places-close" class="secondary" hidden>Close Google details</button>
+            </div>
+            <p id="google-places-status" class="google-places-status" role="status" aria-live="polite"></p>
+            <div id="google-places-results" class="google-places-widgets" hidden></div>
+            <p id="google-places-caution">Select the same business from Google's results before trusting its details. Unknown does not mean inaccessible. A suitable route must be checked separately.</p>
+          </section>
           <section class="detail-card" id="street-section" hidden>
             <span class="section-label" id="street-heading">STREET-LEVEL IMAGERY</span>
             <p id="street-warning" class="media-warning">Google imagery may be old or unavailable at the exact entrance. It cannot confirm accessibility.</p>
@@ -626,6 +659,7 @@
     import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs';
     import {googleMapsUrl,googlePanoramaUrl} from '/assets/google-links.mjs';
     import {curatedLocations,embedUrl} from '/assets/curated-google-embed.mjs';
+    import {searchPhrase,validGoogleSelection,loadPlacesUiKit} from '/assets/google-places-uikit.mjs';
 
     const $ = id => document.getElementById(id);
     const REGIONS={
@@ -648,6 +682,17 @@
     }
     const WORDS = {
       en:{
+        placesTitle:"Google accessibility information",
+        placesDescription:"Find the corresponding Google business to review accessibility features. Google's information remains separate from OpenStreetMap.",
+        placesCheck:"Check Google accessibility",
+        placesClose:"Close Google details",
+        placesLoading:"Contacting Google's Places UI Kit…",
+        placesSetup:"Enable Places UI Kit and add a separate restricted API key to show Google's place information.",
+        placesChoose:"Select the matching Google business from the results. Do not assume the nearest listing is the same place.",
+        placesReview:"Review the Google business name and any wheelchair-accessibility features it reports. Missing information is unknown.",
+        placesError:"Unable to load Google place details. Check Places UI Kit activation and your API key restrictions.",
+        placesMismatch:"Select a valid Google business from the list.",
+        placesCaution:"Google's entries are separate from OpenStreetMap. Verify the business matches before relying on accessibility information. A wheelchair-accessible entrance does not verify the route to it.",
         streetGoogleButton:"Google 360° Street View",
         streetSatellite:"Google satellite",
         streetMapillary:"View Mapillary instead",
@@ -756,6 +801,17 @@
         state:{ok:'Live',cached:'Cached',stale:'Older cache',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'}
       },
       de:{
+        placesTitle:"Barrierefreiheit bei Google",
+        placesDescription:"Suche das entsprechende Google-Unternehmen, um gemeldete Merkmale zur Barrierefreiheit zu prüfen. Google und OpenStreetMap bleiben getrennt.",
+        placesCheck:"Barrierefreiheit bei Google prüfen",
+        placesClose:"Google-Details schließen",
+        placesLoading:"Google Places UI Kit wird geladen…",
+        placesSetup:"Aktiviere Places UI Kit und hinterlege einen separat eingeschränkten API-Schlüssel.",
+        placesChoose:"Wähle den richtigen Google-Eintrag. Der nächstgelegene Eintrag muss nicht identisch sein.",
+        placesReview:"Prüfe Namen und gemeldete barrierefreie Merkmale. Fehlende Angaben bedeuten unbekannt.",
+        placesError:"Google-Ortsdaten konnten nicht geladen werden. Prüfe API-Freigabe und Schlüsselbeschränkungen.",
+        placesMismatch:"Wähle einen gültigen Google-Eintrag.",
+        placesCaution:"Google-Angaben bleiben von OpenStreetMap getrennt. Prüfe den richtigen Ort. Ein barrierefreier Eingang bedeutet keinen barrierefreien Anreiseweg.",
         streetGoogleButton:"Google 360° Street View",
         streetSatellite:"Google Satellit",
         streetMapillary:"Stattdessen Mapillary ansehen",
@@ -865,6 +921,17 @@
         state:{ok:'Live',cached:'Cache',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'}
       },
       el:{
+        placesTitle:"Προσβασιμότητα Google",
+        placesDescription:"Βρείτε τη σωστή επιχείρηση στο Google και δείτε τα δηλωμένα χαρακτηριστικά προσβασιμότητας. Τα δεδομένα Google παραμένουν ξεχωριστά.",
+        placesCheck:"Έλεγχος Google",
+        placesClose:"Κλείσιμο Google",
+        placesLoading:"Φόρτωση Google Places UI Kit…",
+        placesSetup:"Ενεργοποιήστε το Places UI Kit και προσθέστε ξεχωριστό περιορισμένο κλειδί API.",
+        placesChoose:"Επιλέξτε τη σωστή επιχείρηση Google. Η πιο κοντινή καταχώριση ίσως διαφέρει.",
+        placesReview:"Ελέγξτε την ταυτότητα του καταστήματος και τα χαρακτηριστικά. Η απουσία δεδομένων είναι άγνωστη.",
+        placesError:"Δεν φορτώθηκαν τα δεδομένα Google. Ελέγξτε το API και το κλειδί.",
+        placesMismatch:"Επιλέξτε έγκυρη καταχώριση Google.",
+        placesCaution:"Τα στοιχεία Google δεν συγχωνεύονται με OpenStreetMap. Ελέγξτε την ταύτιση και τη διαδρομή πρόσβασης.",
         streetGoogleButton:"Google Street View 360°",
         streetSatellite:"Δορυφορικό Google",
         streetMapillary:"Εναλλακτικά Mapillary",
@@ -1016,6 +1083,17 @@
         }
       },
       sq:{
+        placesTitle:"Aksesueshmëria nga Google",
+        placesDescription:"Gjej biznesin përkatës në Google dhe shiko të dhënat e aksesueshmërisë. Google mbetet i ndarë nga OpenStreetMap.",
+        placesCheck:"Kontrollo në Google",
+        placesClose:"Mbyll Google",
+        placesLoading:"Duke ngarkuar Places UI Kit…",
+        placesSetup:"Aktivizo Places UI Kit dhe shto një çelës API të kufizuar më vete.",
+        placesChoose:"Zgjidh biznesin e saktë. Më i afërti nuk është domosdoshmërisht i njëjti.",
+        placesReview:"Verifiko emrin dhe të dhënat e aksesueshmërisë. Mungesa e të dhënave do të thotë e panjohur.",
+        placesError:"Detajet e Google nuk u ngarkuan. Kontrollo API-n dhe kufizimet e çelësit.",
+        placesMismatch:"Zgjidh një biznes të vlefshëm Google.",
+        placesCaution:"Të dhënat Google mbeten të ndara nga OpenStreetMap. Verifiko biznesin dhe rrugën e aksesueshme.",
         streetGoogleButton:"Google Street View 360°",
         streetSatellite:"Google satelit",
         streetMapillary:"Shiko Mapillary në vend të tij",
@@ -1167,6 +1245,17 @@
         }
       },
       it:{
+        placesTitle:"Accessibilità Google",
+        placesDescription:"Trova l'attività corretta su Google e consulta le informazioni sull'accessibilità. I dati Google restano separati da OpenStreetMap.",
+        placesCheck:"Controlla su Google",
+        placesClose:"Chiudi Google",
+        placesLoading:"Caricamento Places UI Kit…",
+        placesSetup:"Abilita Places UI Kit e aggiungi una chiave API separata e limitata.",
+        placesChoose:"Seleziona l'attività Google corretta: la più vicina potrebbe essere diversa.",
+        placesReview:"Controlla il nome e le caratteristiche di accessibilità. L'assenza di dati significa sconosciuto.",
+        placesError:"Impossibile caricare i dettagli Google. Verifica API e restrizioni della chiave.",
+        placesMismatch:"Seleziona un'attività Google valida.",
+        placesCaution:"I dati Google non vengono uniti a OpenStreetMap. Verifica l'attività e l'accessibilità del percorso.",
         streetGoogleButton:"Google Street View 360°",
         streetSatellite:"Google satellite",
         streetMapillary:"Usa invece Mapillary",
@@ -1318,6 +1407,17 @@
         }
       },
       es:{
+        placesTitle:"Accesibilidad de Google",
+        placesDescription:"Encuentra el negocio correspondiente en Google y revisa sus características de accesibilidad. Los datos de Google siguen separados.",
+        placesCheck:"Consultar Google",
+        placesClose:"Cerrar Google",
+        placesLoading:"Cargando Places UI Kit…",
+        placesSetup:"Activa Places UI Kit y agrega una clave API independiente y restringida.",
+        placesChoose:"Elige el negocio correcto: el más cercano puede ser diferente.",
+        placesReview:"Comprueba el nombre y las características de accesibilidad. Sin datos significa desconocido.",
+        placesError:"No se pudieron cargar los detalles de Google. Verifica la API y las restricciones.",
+        placesMismatch:"Selecciona un negocio válido de Google.",
+        placesCaution:"La información de Google no se mezcla con OpenStreetMap. Comprueba el negocio y la accesibilidad de la ruta.",
         streetGoogleButton:"Google Street View 360°",
         streetSatellite:"Google satélite",
         streetMapillary:"Ver Mapillary en su lugar",
@@ -1469,6 +1569,17 @@
         }
       },
       fr:{
+        placesTitle:"Accessibilité Google",
+        placesDescription:"Trouvez le bon établissement Google et consultez les informations d'accessibilité. Les données Google restent distinctes d'OpenStreetMap.",
+        placesCheck:"Vérifier sur Google",
+        placesClose:"Fermer Google",
+        placesLoading:"Chargement de Places UI Kit…",
+        placesSetup:"Activez Places UI Kit et ajoutez une clé API distincte et restreinte.",
+        placesChoose:"Choisissez le bon établissement. Le plus proche peut être différent.",
+        placesReview:"Vérifiez le nom et les équipements accessibles. Une absence d'information signifie inconnu.",
+        placesError:"Impossible de charger Google. Vérifiez l'API et les restrictions de la clé.",
+        placesMismatch:"Sélectionnez un établissement Google valide.",
+        placesCaution:"Les données Google restent distinctes d'OpenStreetMap. Vérifiez le bon établissement et l'accessibilité du trajet.",
         streetGoogleButton:"Google Street View 360°",
         streetSatellite:"Google satellite",
         streetMapillary:"Voir plutôt Mapillary",
@@ -1630,6 +1741,7 @@
     };
     let places = [], filtered = [], selected = null, ready = false, threeD = false, lastStats = null;
     let quickFilter = 'all', visibleLimit = 40, activeTab = 'explore', imagesRequest = 0;
+    let googlePlacesConfigPromise=null, googlePlacesConfig=null, googlePlacesRequest=0;
     let featuredPoints=[], googleEmbedConfig=null, googleEmbedConfigPromise=null,
       featuredActiveMode=null, featuredRegion='bacharach';
     let visitorLocation = null, nearbyEnabled = false, locationAccuracy = null;
@@ -2280,11 +2392,112 @@
       const date=new Date(value);
       return Number.isNaN(date.getTime())?t('unknown'):date.toLocaleDateString(lang,{year:'numeric',month:'short',day:'numeric'});
     }
+    // Places UI Kit is permitted alongside non-Google maps. Google's
+    // own widgets render and attribute all Google content. Never merge
+    // Google's accessibility status into OSM accessibility records.
+    function clearGooglePlaces(){
+      googlePlacesRequest++;
+      $('google-places-results').replaceChildren();
+      $('google-places-results').hidden=true;
+      $('google-places-close').hidden=true;
+      $('google-places-check').disabled=false;
+      $('google-places-status').textContent='';
+    }
+    async function getGooglePlacesConfig(){
+      if(googlePlacesConfigPromise)return googlePlacesConfigPromise;
+      googlePlacesConfigPromise=(async()=>{
+        try{
+          const response=await fetch('/api/google-places/config',{cache:'no-store'});
+          if(!response.ok)throw Error('Places UI Kit unavailable');
+          const data=await response.json();
+          googlePlacesConfig=data.enabled&&typeof data.browser_key==='string'
+            ?data:null;
+        }catch{googlePlacesConfig=null;}
+        return googlePlacesConfig;
+      })();
+      return googlePlacesConfigPromise;
+    }
+    function googlePlacesElement(tag,parent){
+      const element=document.createElement(tag);
+      if(parent)parent.appendChild(element);
+      return element;
+    }
+    async function showGooglePlaces(){
+      const place=selected;
+      const query=searchPhrase(place,activeRegion);
+      if(!place||!query)return;
+      clearGooglePlaces();
+      const id=++googlePlacesRequest;
+      const region=activeRegion;
+      $('google-places-check').disabled=true;
+      $('google-places-status').textContent=t('placesLoading');
+      try{
+        const config=await getGooglePlacesConfig();
+        if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
+        if(!config){
+          $('google-places-status').textContent=t('placesSetup');
+          return;
+        }
+        await loadPlacesUiKit(config.browser_key,lang);
+        if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
+        const container=$('google-places-results');
+        const search=googlePlacesElement('gmp-place-search',container);
+        search.setAttribute('selectable','');
+        search.setAttribute('orientation','vertical');
+        const request=googlePlacesElement('gmp-place-text-search-request',search);
+        const searchContents=googlePlacesElement('gmp-place-content-config',search);
+        googlePlacesElement('gmp-place-name',searchContents);
+        googlePlacesElement('gmp-place-address',searchContents);
+        googlePlacesElement('gmp-place-accessible-entrance-icon',searchContents);
+
+        search.addEventListener('gmp-select',event=>{
+          if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
+          const matchedId=validGoogleSelection(event.place);
+          if(!matchedId){
+            $('google-places-status').textContent=t('placesMismatch');
+            return;
+          }
+          // The user picks the correct Google business. We never infer an
+          // OSM-to-Google identity just from proximity or reuse Google data.
+          const old=container.querySelector('gmp-place-details');
+          if(old)old.remove();
+          const details=googlePlacesElement('gmp-place-details',container);
+          const target=googlePlacesElement('gmp-place-details-place-request',details);
+          const contents=googlePlacesElement('gmp-place-content-config',details);
+          googlePlacesElement('gmp-place-name',contents);
+          googlePlacesElement('gmp-place-address',contents);
+          googlePlacesElement('gmp-place-accessible-entrance-icon',contents);
+          googlePlacesElement('gmp-place-feature-list',contents);
+          googlePlacesElement('gmp-place-attribution',contents);
+          details.addEventListener('gmp-error',()=>{
+            if(id===googlePlacesRequest)$('google-places-status').textContent=t('placesError');
+          });
+          target.place=matchedId;
+          $('google-places-status').textContent=t('placesReview');
+        });
+        search.addEventListener('gmp-error',()=>{
+          if(id===googlePlacesRequest)$('google-places-status').textContent=t('placesError');
+        });
+        // Setting textQuery initiates the Google UI Kit search.
+        request.textQuery=query;
+        container.hidden=false;
+        $('google-places-close').hidden=false;
+        $('google-places-status').textContent=t('placesChoose');
+      }catch{
+        if(id===googlePlacesRequest)$('google-places-status').textContent=t('placesError');
+      }finally{
+        if(id===googlePlacesRequest)$('google-places-check').disabled=false;
+      }
+    }
+    $('google-places-check').addEventListener('click',showGooglePlaces);
+    $('google-places-close').addEventListener('click',clearGooglePlaces);
+
     function detailRow(title,value,definitionList) {
       elem('dt',title,definitionList);
       elem('dd',value??t('unknown'),definitionList);
     }
     function choosePlace(place) {
+      clearGooglePlaces();
       selected=place;
       imagesRequest++;
       $('tab-details').disabled=false;
@@ -2335,6 +2548,10 @@
         panoLink.target='_blank';panoLink.rel='noopener noreferrer';
       }
       $('google-details-notice').textContent=t('googleAvailability');
+      const canCheckGoogle=Boolean(searchPhrase(place,activeRegion));
+      $('google-accessibility').hidden=!canCheckGoogle;
+      $('google-places-check').disabled=false;
+      $('google-places-status').textContent='';
       $('street-section').hidden=false;
       $('street-result').replaceChildren();
       $('street-close-button').hidden=true;
@@ -2490,6 +2707,11 @@
       document.documentElement.lang=lang;
       updateLanguagePicker();
       $('pilot-region-label').textContent=t('pilotRegion');
+      $('google-places-title').textContent=t('placesTitle');
+      $('google-places-description').textContent=t('placesDescription');
+      $('google-places-check').textContent=t('placesCheck');
+      $('google-places-close').textContent=t('placesClose');
+      $('google-places-caution').textContent=t('placesCaution');
       $('curated-imagery-title').textContent=t('curatedTitle');
       $('curated-imagery-description').textContent=t('curatedDescription');
       $('curated-place-label').textContent=t('curatedPlace');
@@ -2677,6 +2899,8 @@
       if(!Object.hasOwn(REGIONS,target))return;
       if(activeRegion===target)return;
       activeRegion=target;
+      clearGooglePlaces();
+      $('google-accessibility').hidden=true;
       // Cancel stale async requests from the previous region.
       loadGeneration++;
       if(placeRefreshTimer)clearTimeout(placeRefreshTimer);
