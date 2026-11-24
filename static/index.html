@@ -455,13 +455,13 @@
           <p id="rheinfels-plan-footnote" class="plan-source"></p>
         </details>
         <details id="rheinfels-workbench" class="plan-studio" hidden>
-          <summary>Plan studio: align PDF and digitize draft features</summary>
-          <p class="plan-studio-alert"><strong>Design data only.</strong> Manual plan alignment is approximate. Do not use draft shapes as verified wheelchair routes or built facilities. The PDF stays on your device.</p>
-          <label for="plan-workbench-file">Open your own plan file (PDF, PNG, JPEG or WebP)
+          <summary data-plan-i18n="title">Plan studio: align PDF and digitize draft features</summary>
+          <p class="plan-studio-alert" data-plan-i18n="warning">Design data only. Approximate alignment is not suitable for verified wheelchair routes or facilities. PDF stays on your device.</p>
+          <label for="plan-workbench-file"><span data-plan-i18n="file">Open your own plan file (PDF, PNG, JPEG or WebP)</span>
             <input type="file" id="plan-workbench-file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp">
           </label>
           <div id="plan-image-preview" hidden>
-            <p>Click a landmark on the drawing, then click that same landmark on the map. Repeat with at least three well-spaced pairs.</p>
+            <p data-plan-i18n="instructions">Click a landmark on the drawing, then click that same landmark on the map. Repeat with at least three well-spaced pairs.</p>
             <div class="plan-preview-frame">
               <canvas id="plan-workbench-canvas" width="1" height="1" aria-label="Click recognizable reference points on your uploaded plan"></canvas>
               <canvas id="plan-workbench-marks" width="1" height="1" aria-hidden="true"></canvas>
@@ -470,24 +470,24 @@
           <p id="plan-workbench-status" class="plan-workbench-status" role="status" aria-live="polite">Choose a local PDF or image. Nothing is uploaded to the server.</p>
           <p id="plan-anchor-count">0 matched points. At least 3 required.</p>
           <div class="plan-studio-buttons">
-            <button type="button" id="plan-add-anchor" aria-pressed="false">Match a reference point</button>
-            <button type="button" id="plan-undo-anchor">Undo last point</button>
-            <button type="button" id="plan-clear-calibration">Reset alignment</button>
-            <button type="button" id="plan-cancel">Cancel map action</button>
+            <button type="button" id="plan-add-anchor" data-plan-i18n="match" aria-pressed="false">Match a reference point</button>
+            <button type="button" id="plan-undo-anchor" data-plan-i18n="undo">Undo last point</button>
+            <button type="button" id="plan-clear-calibration" data-plan-i18n="reset">Reset alignment</button>
+            <button type="button" id="plan-cancel" data-plan-i18n="cancel">Cancel map action</button>
           </div>
           <ol id="plan-anchor-list" class="plan-studio-list"></ol>
-          <label for="plan-overlay-opacity">Plan overlay opacity
+          <label for="plan-overlay-opacity"><span data-plan-i18n="opacity">Plan overlay opacity</span>
             <input type="range" id="plan-overlay-opacity" min="10" max="95" value="55">
           </label>
-          <p><strong>Draft GIS digitization</strong> (purple markers and lines are not verified visitor data).</p>
-          <label for="plan-entry-select">Architectural plan entry
+          <p data-plan-i18n="draftHeading">Draft GIS digitization (purple markers and lines are not verified visitor data).</p>
+          <label for="plan-entry-select"><span data-plan-i18n="catalog">Architectural plan entry</span>
             <select id="plan-entry-select"><option value="custom">Custom draft feature</option></select>
           </label>
-          <label for="plan-draft-name">Draft name
+          <label for="plan-draft-name"><span data-plan-i18n="name">Draft name</span>
             <input id="plan-draft-name" type="text" maxlength="120" value="Draft feature" autocomplete="off">
           </label>
           <div class="plan-studio-columns">
-            <label for="plan-draft-surface">Surface
+            <label for="plan-draft-surface"><span data-plan-i18n="surface">Surface</span>
               <select id="plan-draft-surface">
                 <option value="unknown">Unknown</option>
                 <option value="natural_stone">Natural stone</option>
@@ -499,31 +499,31 @@
                 <option value="other">Other / unclassified</option>
               </select>
             </label>
-            <label for="plan-draft-gradient">Gradient (%) if measured for this path
+            <label for="plan-draft-gradient"><span data-plan-i18n="gradient">Gradient (%) if measured for this path</span>
               <input id="plan-draft-gradient" type="number" step="0.1" min="-100" max="100" placeholder="Unknown">
             </label>
-            <label for="plan-draft-width">Path width (m) if measured
+            <label for="plan-draft-width"><span data-plan-i18n="width">Path width (m) if measured</span>
               <input id="plan-draft-width" type="number" min="0.1" max="100" step="0.1" placeholder="Unknown">
             </label>
           </div>
-          <label for="plan-draft-notes">Research notes (optional, not validated)
+          <label for="plan-draft-notes"><span data-plan-i18n="notes">Research notes (optional, not validated)</span>
             <textarea id="plan-draft-notes" rows="2" maxlength="500" placeholder="Observations, questions and source notes"></textarea>
           </label>
           <div class="plan-studio-buttons">
-            <button type="button" id="plan-add-point" aria-pressed="false">Place draft feature</button>
-            <button type="button" id="plan-start-path" aria-pressed="false">Trace draft path</button>
-            <button type="button" id="plan-finish-path">Finish path</button>
+            <button type="button" id="plan-add-point" data-plan-i18n="point" aria-pressed="false">Place draft feature</button>
+            <button type="button" id="plan-start-path" data-plan-i18n="path" aria-pressed="false">Trace draft path</button>
+            <button type="button" id="plan-finish-path" data-plan-i18n="finish">Finish path</button>
           </div>
           <ul id="plan-draft-list" class="plan-studio-list plan-draft-list"></ul>
           <div class="plan-studio-buttons">
-            <button type="button" id="plan-export-geojson">Export draft GeoJSON</button>
-            <button type="button" id="plan-export-project">Export calibration project</button>
-            <button type="button" id="plan-clear-drafts">Clear drafts</button>
+            <button type="button" id="plan-export-geojson" data-plan-i18n="geojson">Export draft GeoJSON</button>
+            <button type="button" id="plan-export-project" data-plan-i18n="exportProject">Export calibration project</button>
+            <button type="button" id="plan-clear-drafts" data-plan-i18n="clearDrafts">Clear drafts</button>
           </div>
-          <label for="plan-import-project">Import a saved project or draft GeoJSON
+          <label for="plan-import-project"><span data-plan-i18n="import">Import a saved project or draft GeoJSON</span>
             <input id="plan-import-project" type="file" accept=".json,.geojson,application/json,application/geo+json">
           </label>
-          <p>Calibration and drafts are stored locally in this browser and can be exported. Your source PDF is not stored or uploaded. Future sessions require reopening the PDF.</p>
+          <p data-plan-i18n="footnote">Calibration and drafts are stored locally in this browser and can be exported. Your source PDF is not stored or uploaded. Future sessions require reopening the PDF.</p>
         </details>
         <div class="filters">
           <div class="search-wrap">
@@ -2101,6 +2101,7 @@
     }
     function translate() {
       document.documentElement.lang=lang;
+      planWorkbench?.localize(lang);
       updateLanguagePicker();
       $('pilot-region-label').textContent=t('pilotRegion');
       $('rheinfels-plan-heading').textContent=t('designTitle');
