@@ -36,3 +36,14 @@ These checks require an actual browser and a network connection. They are **not*
 Run `python -m unittest discover -s tests -v` for the isolated automated baseline tests. These tests do not replace manual browser validation.
 
 Record test date, operating system, browser, device, pass/fail result and any follow-up issue for every manual check.
+
+### Rheinfels plan georeferencing workbench
+
+29. Select **St. Goar · Burg Rheinfels**, expand the Plan Studio and open the supplied PDF. Confirm it renders without an upload to `/api` or any external application endpoint.
+30. Match three widely spaced recognisable landmarks on the PDF and map. Confirm a semi-transparent plan image appears aligned and the status warns that the overlay is approximate. Vary opacity.
+31. Click **Place draft feature**, choose a documented plan entry, then click the map. Verify a purple draft marker appears, distinct from public OSM accessibility data.
+32. Trace two or more path vertices, enter a known source slope only when justified and complete the draft line. Confirm the distance is presented as an estimate and accessibility remains unknown.
+33. Export GeoJSON and calibration project JSON. Reopen the project and re-select the original plan. Confirm the source artwork was never embedded in either JSON file.
+34. Attempt an invalid project (non-finite coordinates, a polygon, values far outside St. Goar, impossible slope, or an imported `accessibility: yes` claim). Confirm rejection or forced unknown status, never trusted accessibility claims.
+35. Switch back to Bacharach and verify that the local plan overlay and draft layers disappear. Switch again to St. Goar and confirm they can be restored during the session.
+36. Test on Chrome and Firefox, with keyboard access and at least one phone/tablet. Validate actual fit against multiple independent landmarks before relying on tracing precision.
