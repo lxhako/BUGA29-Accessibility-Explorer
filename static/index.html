@@ -551,6 +551,7 @@
   </main>
   <script type="module">
     import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs';
+    import {googleMapsUrl,googlePanoramaUrl} from '/assets/google-links.mjs';
 
     const $ = id => document.getElementById(id);
     const REGIONS={
@@ -1413,27 +1414,6 @@
     function safeLink(value) {
       try { const u = new URL(value); return u.protocol === 'https:' ? u.href : null; }
       catch { return null; }
-    }
-    // Official Google Maps URLs API deep links; no API keys, tiles, or
-    // Google data are injected into the MapLibre map.
-    function googlePosition(lat,lon){
-      if(!Number.isFinite(lat)||!Number.isFinite(lon)
-        ||Math.abs(lat)>90||Math.abs(lon)>180)return null;
-      return lat.toFixed(6)+','+lon.toFixed(6);
-    }
-    function googleMapsUrl(lat,lon,zoom=18){
-      const point=googlePosition(lat,lon);
-      return point
-        ?'https://www.google.com/maps/@?api=1&map_action=map&center='+
-          encodeURIComponent(point)+'&zoom='+Math.max(0,Math.min(21,Math.round(zoom)))+
-          '&basemap=satellite'
-        :'https://www.google.com/maps/';
-    }
-    function googlePanoramaUrl(lat,lon){
-      const point=googlePosition(lat,lon);
-      return point
-        ?'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+encodeURIComponent(point)
-        :'https://www.google.com/maps/';
     }
     function updateGoogleLinks(){
       const p=map.getCenter();
