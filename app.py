@@ -37,6 +37,9 @@ MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
 # Browser-only, HTTP-referrer-restricted Maps Embed API key. Never use an
 # unrestricted Google Cloud server key for a client-side iframe.
 GOOGLE_MAPS_EMBED_API_KEY = os.getenv("GOOGLE_MAPS_EMBED_API_KEY", "").strip()
+# Separate referrer- and API-restricted public key for Google's Places UI Kit.
+# This is intentionally NOT the server-side Places API credential.
+GOOGLE_PLACES_UI_KIT_API_KEY = os.getenv("GOOGLE_PLACES_UI_KIT_API_KEY", "").strip()
 LAT = 50.057556
 LON = 7.7705002
 RADIUS = 1500
@@ -270,6 +273,23 @@ def google_embed_config():
          "browser_key": GOOGLE_MAPS_EMBED_API_KEY or None},
         headers={"Cache-Control": "no-store"},
     )
+
+
+@app.get("/api/google-places/config")
+def google_places_config():
+    # Google Places UI Kit uses a browser-visible, explicitly restricted key.
+    # Do not return Google Places web-service secrets or Google Places data.
+    return JSONResponse(
+        {"enabled": bool(GOOGLE_PLACES_UI_KIT_API_KEY),
+         "browser_key": GOOGLE_PLACES_UI_KIT_API_KEY or None},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/assets/google-places-uikit.mjs", include_in_schema=False)
+def google_places_uikit_module():
+    return FileResponse(ROOT / "static" / "google-places-uikit.mjs",
+                        media_type="text/javascript")
 
 
 @app.get("/assets/curated-google-embed.mjs", include_in_schema=False)
