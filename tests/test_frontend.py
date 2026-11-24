@@ -161,7 +161,7 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("placeRefreshTimer=setTimeout(getLatest,1500)", HTML)
 
     def test_precise_quick_filter_and_base_poi_visibility(self):
-        self.assertIn("allowed.includes(normalizedCategory(place.category))", HTML)
+        self.assertIn("allowed.includes(category)", HTML)
         self.assertNotIn("allowed.some(token=>String(place.category||'').toLowerCase().includes(token))", HTML)
         for category in ("'restaurant'","'bakery'","'fast_food'","'station'","'bus_stop'"):
             self.assertIn(category, HTML)
@@ -173,12 +173,22 @@ class FrontendTests(unittest.TestCase):
     def test_search_and_detail_use_optional_metadata(self):
         for value in (
             "place.address", "place.opening_hours", "place.cuisine",
-            "place.phone", "place.website", "place.wheelchair_description",
+            "place.phone", "place.website",
             "p.address,p.cuisine,p.opening_hours",
         ):
             self.assertIn(value, HTML)
         for key in ("placeAddress", "placeHours", "placeCuisine", "placeWebsite"):
             self.assertGreaterEqual(HTML.count(key+":"),7)
+
+    def test_visitor_markers_and_usage(self):
+        for fragment in ("markerCategory(place)", "markerColor", "markerLabel",
+                         "place-category-label", 'id="google-usage-progress"',
+                         "String(data.used)+'/'+String(data.limit)",
+                         "pendingDetail||shownId===matchedId",
+                         "scrollTop=0"):
+            self.assertIn(fragment, HTML)
+        self.assertNotIn("place.wheelchair_description", HTML)
+        self.assertIn("wheelchair:'unknown'", HTML)
 
     def test_regional_explorer_and_rheinfels_preview(self):
         for marker in (

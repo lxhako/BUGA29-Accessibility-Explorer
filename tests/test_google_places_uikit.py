@@ -52,7 +52,7 @@ class GooglePlacesUiKitTests(unittest.TestCase):
             "googlePlacesElement('gmp-place-accessible-entrance-icon',contents)",
             "googlePlacesElement('gmp-place-feature-list',contents)",
             "googlePlacesElement('gmp-place-attribution',contents)",
-            "search.addEventListener('gmp-select',event=>",
+            "search.addEventListener('gmp-select',async event=>",
             "validGoogleSelection(event.place)",
             "target.place=matchedId",
             "request.textQuery=query",
