@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", override=True)
@@ -34,6 +34,9 @@ from planning import PILOTS, design_preview  # noqa: E402
 
 ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
 MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
+# Browser-only, HTTP-referrer-restricted Maps Embed API key. Never use an
+# unrestricted Google Cloud server key for a client-side iframe.
+GOOGLE_MAPS_EMBED_API_KEY = os.getenv("GOOGLE_MAPS_EMBED_API_KEY", "").strip()
 LAT = 50.057556
 LON = 7.7705002
 RADIUS = 1500
@@ -252,6 +255,23 @@ async def get_streetview(
         store.status["mapillary"] = {"status": "error", "updated_at": now_iso(),
                                      "error": safe_error(exc)}
         return {"status": "error", "message": "Mapillary unavailable: " + safe_error(exc)}
+
+
+@app.get("/api/google-embed/config")
+def google_embed_config():
+    # The key used by Google Maps Embed is intentionally browser-visible.
+    # Restrict it in Google Cloud to the Maps Embed API and approved referrers.
+    return JSONResponse(
+        {"enabled": bool(GOOGLE_MAPS_EMBED_API_KEY),
+         "browser_key": GOOGLE_MAPS_EMBED_API_KEY or None},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/assets/curated-google-embed.mjs", include_in_schema=False)
+def curated_google_module():
+    return FileResponse(ROOT / "static" / "curated-google-embed.mjs",
+                        media_type="text/javascript")
 
 
 @app.get("/assets/google-links.mjs", include_in_schema=False)

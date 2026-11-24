@@ -47,3 +47,14 @@ Record test date, operating system, browser, device, pass/fail result and any fo
 34. On a narrow mobile viewport, confirm that the Imagery menu fits without overlapping the map controls.
 35. Confirm no Google API key is required, no Google image is loaded into MapLibre and links open Google only after the visitor selects them.
 36. Where Street View coverage is missing, verify that Google may show nearby imagery or its own unavailable state. Do not present that result as proof of accessible conditions.
+
+### Optional Google Maps Embed viewer
+
+37. With no `GOOGLE_MAPS_EMBED_API_KEY`, confirm Featured views shows a small curated list, the setup explanation and an external Google Maps link. Do not create an iframe.
+38. Set a key restricted to Maps Embed API and the local website referrer, restart Uvicorn and open Featured views.
+39. Choose the castle-area approximate centre, click Show satellite, and confirm Google's separate embedded satellite map appears within the card.
+40. Click Show 360° Street View. Confirm the panorama loads where Google has imagery, or Google shows its own no-imagery state. Do not claim coverage at every point.
+41. With mapped OSM locations loaded, confirm the Featured views list contains at most six points, prioritises certain castle/transport/parking/visitor categories and excludes restaurants not on the curated list.
+42. Change the selected viewpoint, close the iframe and switch between Bacharach and St. Goar. Confirm the prior iframe disappears and is not retained across regions.
+43. Verify no Google embed loads until a person clicks the satellite or Street View button and that the browser key is restricted to the Maps Embed API and allowed referrers.
+44. Test the curated card on mobile, at 200% zoom and via keyboard navigation in all seven languages.

@@ -7,7 +7,7 @@ Interactive multilingual 2D/3D accessibility web application for Bacharach, the 
 - MapLibre 2D and 3D map with OpenStreetMap / OpenFreeMap vector tiles.
 - Region selector for Bacharach and St. Goar / Burg Rheinfels with independent provider retrieval and caches.
 - Architecture plan preview for Burg Rheinfels with source-labelled draft entries and no invented coordinates or accessibility claims. See `docs/RHEINFELS_DESIGN_PREVIEW.md`.
-- Google satellite view and Google Street View buttons for the current map centre and each selected mapped place. These use official Google Maps URLs, open in a separate tab and do not require an API key or billing account. Coverage is not guaranteed.
+- Google satellite and Google Street View external links require no key. Optional **Featured views** embed shows interactive Google satellite/360° Street View directly inside the app for up to six curated points per pilot after configuring an API-restricted, HTTP-referrer-restricted Maps Embed browser key. Embeds are loaded only on demand. See `docs/GOOGLE_MAPS_EMBED.md`.
 - Rheinfels architecture-plan catalog remains separate from verified location markers. The experimental PDF upload and GIS tracing workbench have been removed from the interface.
 - OSM Overpass locations and accessibility.cloud (Wheelmap ecosystem) records.
 - Automatic switching to a backup public Overpass server after timeouts, rate limits or invalid responses.
@@ -106,6 +106,8 @@ Manual browser testing is documented in docs/SMOKE_TEST.md and still needs to be
 Use the **Imagery** menu above the map to open Google satellite imagery or Street View at the displayed map centre. In **Place details**, links open Google imagery at the selected place. This is user-initiated, external navigation. Google content is never displayed as part of the MapLibre base map, downloaded to our server or saved to the OSM dataset.
 
 Google might not have a panorama within Burg Rheinfels, and the nearest panorama can show an adjacent road rather than the castle interior. Google imagery cannot independently establish wheelchair accessibility. Mapillary remains an optional source of street-level images when its configured token and coverage are available.
+
+To show Google satellite and 360-degree Street View **inside** the app at selected locations, create a Maps Embed API browser key in Google Cloud, enable billing and add `GOOGLE_MAPS_EMBED_API_KEY` to `.env`. The Maps Embed API has unlimited no-charge requests. See `docs/GOOGLE_MAPS_EMBED.md` for safe website and API restrictions. Without a key, the existing external Google Maps links remain available.
 
 The previous local PDF Plan Studio has been removed. If you stored unsaved draft work in your browser using the old workbench, those values are not displayed by the new interface. Export any needed work using an earlier version before updating.
 
