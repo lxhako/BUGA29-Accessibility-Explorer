@@ -37,13 +37,13 @@ Run `python -m unittest discover -s tests -v` for the isolated automated baselin
 
 Record test date, operating system, browser, device, pass/fail result and any follow-up issue for every manual check.
 
-### Rheinfels plan georeferencing workbench
+### Google Maps and Street View navigation
 
-29. Select **St. Goar · Burg Rheinfels**, expand the Plan Studio and open the supplied PDF. Confirm it renders without an upload to `/api` or any external application endpoint.
-30. Match three widely spaced recognisable landmarks on the PDF and map. Confirm a semi-transparent plan image appears aligned and the status warns that the overlay is approximate. Vary opacity.
-31. Click **Place draft feature**, choose a documented plan entry, then click the map. Verify a purple draft marker appears, distinct from public OSM accessibility data.
-32. Trace two or more path vertices, enter a known source slope only when justified and complete the draft line. Confirm the distance is presented as an estimate and accessibility remains unknown.
-33. Export GeoJSON and calibration project JSON. Reopen the project and re-select the original plan. Confirm the source artwork was never embedded in either JSON file.
-34. Attempt an invalid project (non-finite coordinates, a polygon, values far outside St. Goar, impossible slope, or an imported `accessibility: yes` claim). Confirm rejection or forced unknown status, never trusted accessibility claims.
-35. Switch back to Bacharach and verify that the local plan overlay and draft layers disappear. Switch again to St. Goar and confirm they can be restored during the session.
-36. Test on Chrome and Firefox, with keyboard access and at least one phone/tablet. Validate actual fit against multiple independent landmarks before relying on tracing precision.
+29. Open St. Goar / Burg Rheinfels. Verify the PDF-upload Plan Studio is absent while the architecture-plan inventory remains available.
+30. Use **Imagery** in the map toolbar. Choose Google satellite and confirm that an external Google Maps tab opens centred on the visible map position with satellite view selected.
+31. Pan the map, then open Google Street View. Check that the new viewpoint coordinates follow the map centre and the interface warns about potentially unavailable panoramas.
+32. Select a real mapped place. In **Place details**, use the Google satellite and Street View links and verify that each points to the selected place rather than the general pilot centre.
+33. Switch between Bacharach and St. Goar, repeat the imagery actions and verify that neither link depends on the PDF design catalog or Mapillary API tokens.
+34. On a narrow mobile viewport, confirm that the Imagery menu fits without overlapping the map controls.
+35. Confirm no Google API key is required, no Google image is loaded into MapLibre and links open Google only after the visitor selects them.
+36. Where Street View coverage is missing, verify that Google may show nearby imagery or its own unavailable state. Do not present that result as proof of accessible conditions.
