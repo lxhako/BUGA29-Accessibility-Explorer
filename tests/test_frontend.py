@@ -155,7 +155,7 @@ class FrontendTests(unittest.TestCase):
 
     def test_fast_cached_loading_and_favicon(self):
         self.assertIn('href="/favicon.ico"', HTML)
-        self.assertIn("fetch('/api/places?fast=true',{cache:'no-store'})", HTML)
+        self.assertIn("fetch('/api/places?fast=true&region='+encodeURIComponent(region)", HTML)
         self.assertIn("source.status==='loading'||source.status==='refreshing'", HTML)
         self.assertIn("refreshing:", HTML)
         self.assertIn("placeRefreshTimer=setTimeout(getLatest,1500)", HTML)
@@ -179,6 +179,31 @@ class FrontendTests(unittest.TestCase):
             self.assertIn(value, HTML)
         for key in ("placeAddress", "placeHours", "placeCuisine", "placeWebsite"):
             self.assertGreaterEqual(HTML.count(key+":"),7)
+
+    def test_regional_explorer_and_rheinfels_preview(self):
+        for marker in (
+            'id="pilot-region"', 'value="st-goar-rheinfels"',
+            'id="rheinfels-plan"', 'id="rheinfels-plan-notice"',
+            'id="rheinfels-plan-entries"',
+            "activeRegion='bacharach'",
+            "function renderDesignPreview(data)",
+            "function refreshDesignPreview(region=activeRegion)",
+            "loadGeneration=0", "generation!==loadGeneration",
+            "/api/places?fast=true&region=",
+            "/api/design-preview?region=",
+            "if(activeRegion!==region)return",
+            "feature.kind.replaceAll('_',' ')",
+        ):
+            self.assertIn(marker, HTML)
+        self.assertIn("if(activeRegion!=='st-goar-rheinfels')", HTML)
+        self.assertIn("source=data?.source", HTML)
+
+    def test_rheinfels_warning_translated_in_seven_languages(self):
+        for key in (
+            'pilotRegion', 'designTitle', 'designNotice',
+            'designSlopes', 'designStatus', 'designUnpinned',
+        ):
+            self.assertGreaterEqual(HTML.count(key+":"), 7)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_javascript_module_syntax(self):

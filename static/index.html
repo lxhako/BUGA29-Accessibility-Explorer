@@ -96,6 +96,22 @@
     .map-action { min-height: 41px; border: 1px solid #d8e5e5; background: white; color: var(--teal-dark);
       border-radius: 12px; padding: 9px 13px; font-weight: 750; font-size: 12px; }
     .map-action:hover { background: #eef8f5; }
+    .region-picker { display:grid; gap:5px; padding:10px 16px 4px; }
+    .region-picker label { font-size:11px; font-weight:800; color:var(--ink-2); }
+    .region-picker select { width:100%; padding:10px 12px; min-height:42px;
+      border:1px solid var(--line-strong); border-radius:10px; color:var(--ink); background:var(--white); }
+    .rheinfels-plan { margin:12px 14px; border:1px solid #b7cbd1; padding:11px 13px;
+      border-radius:13px; background:#f6fafb; }
+    .rheinfels-plan summary { cursor:pointer; font-size:13px; font-weight:800; color:var(--ink); }
+    .rheinfels-plan p { font-size:12px; line-height:1.55; margin:10px 0 0; }
+    .rheinfels-plan .plan-alert { padding:9px 11px; background:#fff2d4; color:#5d4214;
+      border-left:4px solid #bf8b23; border-radius:6px; }
+    .plan-entries { list-style:none; padding:0; margin:10px 0; display:grid; gap:7px; }
+    .plan-entries li { border:1px solid var(--line); border-radius:9px;
+      background:white; padding:9px 11px; }
+    .plan-entries strong { display:block; font-size:12px; }
+    .plan-entries span { display:block; margin-top:4px; font-size:11px; color:var(--ink-2); }
+    .plan-source { color:var(--ink-2); font-size:11px; }
     .nearby-panel { margin-top: 12px; padding: 13px; background: #f1f8f6; border: 1px solid var(--line); border-radius: 14px; }
     .nearby-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; justify-content: space-between; }
     .nearby-heading strong { font-size: 12px; color: var(--ink); }
@@ -372,6 +388,13 @@
     </section>
     <aside class="sidebar" id="explore-panel" aria-label="Explore locations" tabindex="-1">
       <div class="side-top">
+        <div class="region-picker">
+          <label for="pilot-region" id="pilot-region-label">Pilot location</label>
+          <select id="pilot-region" aria-label="Choose BUGA29 pilot location">
+            <option value="bacharach">Bacharach</option>
+            <option value="st-goar-rheinfels">St. Goar · Burg Rheinfels</option>
+          </select>
+        </div>
         <div class="side-heading">
           <div><span class="eyebrow" id="explore-eyebrow">YOUR ACCESSIBILITY GUIDE</span><h2 id="search-heading">Explore places</h2></div>
           <div class="total-card" aria-hidden="true"><strong id="visible-count">0</strong><span id="count-label">Places</span></div>
@@ -382,6 +405,14 @@
         </div>
       </div>
       <section id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore">
+        <details id="rheinfels-plan" class="rheinfels-plan" hidden>
+          <summary id="rheinfels-plan-heading">Burg Rheinfels: design-plan preview</summary>
+          <p id="rheinfels-plan-notice" class="plan-alert">Architectural draft only. Features are not georeferenced or verified as built.</p>
+          <p class="plan-source" id="rheinfels-plan-source"></p>
+          <div id="rheinfels-plan-gradients" class="plan-source"></div>
+          <ul id="rheinfels-plan-entries" class="plan-entries"></ul>
+          <p id="rheinfels-plan-footnote" class="plan-source"></p>
+        </details>
         <div class="filters">
           <div class="search-wrap">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m16.5 16.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -494,7 +525,12 @@
     import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs';
 
     const $ = id => document.getElementById(id);
-    const CENTER = [7.7705002, 50.057556];
+    const REGIONS={
+      bacharach:{label:'Bacharach',center:[7.7705002,50.057556],zoom:15.1},
+      'st-goar-rheinfels':{label:'St. Goar · Burg Rheinfels',center:[7.7046,50.1543],zoom:16.0}
+    };
+    let activeRegion='bacharach';
+    const CENTER = REGIONS.bacharach.center;
     const COLORS = {yes:'#16764d', limited:'#996315', no:'#b23c42', unknown:'#647788'};
     // Exact membership prevents unrelated substring matches from leaking into filters.
     const QUICK = {
@@ -509,6 +545,13 @@
     }
     const WORDS = {
       en:{
+        pilotRegion:"BUGA29 pilot location",
+        designTitle:"Burg Rheinfels · architecture plan",
+        designNotice:"Planning draft only. Locations, construction and accessibility have not been verified. Not a wheelchair route map.",
+        designUnavailable:"Design data unavailable",
+        designSlopes:"Slopes marked in drawing, not assigned to paths",
+        designStatus:"Architectural plan reference only",
+        designUnpinned:"These entries have no verified coordinates and are deliberately not placed on the map.",
         placeAddress:"Address",
         placeHours:"Opening hours (reported)",
         placeCuisine:"Cuisine",
@@ -581,6 +624,13 @@
         state:{ok:'Live',cached:'Cached',stale:'Older cache',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'}
       },
       de:{
+        pilotRegion:"BUGA29-Pilotstandort",
+        designTitle:"Burg Rheinfels · Entwurfsplan",
+        designNotice:"Nur Entwurfsplanung. Standorte, Bauzustand und Barrierefreiheit sind nicht geprüft. Keine Rollstuhl-Routenkarte.",
+        designUnavailable:"Entwurfsdaten nicht verfügbar",
+        designSlopes:"Im Plan markierte Steigungen, keinem Weg zugeordnet",
+        designStatus:"Nur Entwurfsplanung",
+        designUnpinned:"Keine verifizierten Koordinaten. Diese Einträge werden absichtlich nicht als Kartenmarker angezeigt.",
         placeAddress:"Adresse",
         placeHours:"Öffnungszeiten (laut Quelle)",
         placeCuisine:"Küche",
@@ -654,6 +704,13 @@
         state:{ok:'Live',cached:'Cache',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'}
       },
       el:{
+        pilotRegion:"Πιλοτική τοποθεσία BUGA29",
+        designTitle:"Κάστρο Rheinfels · σχέδιο",
+        designNotice:"Μόνο αρχιτεκτονικό σχέδιο. Θέσεις, κατασκευή και προσβασιμότητα δεν έχουν επαληθευτεί.",
+        designUnavailable:"Μη διαθέσιμα δεδομένα",
+        designSlopes:"Κλίσεις στο σχέδιο χωρίς αντιστοίχιση διαδρομών",
+        designStatus:"Μόνο σχέδιο",
+        designUnpinned:"Δεν υπάρχουν επαληθευμένες συντεταγμένες. Τα στοιχεία δεν τοποθετούνται στον χάρτη.",
         placeAddress:"Διεύθυνση",
         placeHours:"Ωράριο (σύμφωνα με την πηγή)",
         placeCuisine:"Κουζίνα",
@@ -769,6 +826,13 @@
         }
       },
       sq:{
+        pilotRegion:"Zona pilot BUGA29",
+        designTitle:"Kalaja Rheinfels · plani",
+        designNotice:"Vetëm plan projektimi. Vendndodhjet, ndërtimi dhe aksesueshmëria nuk janë verifikuar.",
+        designUnavailable:"Të dhënat nuk janë të disponueshme",
+        designSlopes:"Pjerrësi në plan, pa lidhje me shtigje të veçanta",
+        designStatus:"Vetëm referencë projekti",
+        designUnpinned:"Nuk ka koordinata të verifikuara, prandaj këto pika nuk vendosen në hartë.",
         placeAddress:"Adresa",
         placeHours:"Orari (sipas burimit)",
         placeCuisine:"Kuzhina",
@@ -884,6 +948,13 @@
         }
       },
       it:{
+        pilotRegion:"Area pilota BUGA29",
+        designTitle:"Castello Rheinfels · progetto",
+        designNotice:"Solo progetto. Posizioni, realizzazione e accessibilità non verificate. Non è una mappa di percorsi accessibili.",
+        designUnavailable:"Dati del progetto non disponibili",
+        designSlopes:"Pendenze nel progetto non assegnate ai percorsi",
+        designStatus:"Solo riferimento progettuale",
+        designUnpinned:"Senza coordinate verificate, questi elementi non sono mostrati come punti sulla mappa.",
         placeAddress:"Indirizzo",
         placeHours:"Orari (segnalati)",
         placeCuisine:"Cucina",
@@ -999,6 +1070,13 @@
         }
       },
       es:{
+        pilotRegion:"Zona piloto BUGA29",
+        designTitle:"Castillo Rheinfels · plano",
+        designNotice:"Solo proyecto. Ubicaciones, construcción y accesibilidad sin verificar. No es un mapa de rutas accesibles.",
+        designUnavailable:"Datos del plano no disponibles",
+        designSlopes:"Pendientes del plano sin asignar a rutas",
+        designStatus:"Solo referencia del proyecto",
+        designUnpinned:"Sin coordenadas verificadas, estos elementos no se sitúan en el mapa.",
         placeAddress:"Dirección",
         placeHours:"Horario (declarado)",
         placeCuisine:"Cocina",
@@ -1114,6 +1192,13 @@
         }
       },
       fr:{
+        pilotRegion:"Site pilote BUGA29",
+        designTitle:"Château de Rheinfels · plan",
+        designNotice:"Projet uniquement. Positions, travaux et accessibilité non vérifiés. Ce n'est pas une carte d'itinéraires accessibles.",
+        designUnavailable:"Données du plan indisponibles",
+        designSlopes:"Pentes du plan non associées à des parcours",
+        designStatus:"Référence au plan uniquement",
+        designUnpinned:"Sans coordonnées vérifiées, ces éléments ne sont pas placés sur la carte.",
         placeAddress:"Adresse",
         placeHours:"Horaires (déclarés)",
         placeCuisine:"Cuisine",
@@ -1242,6 +1327,7 @@
     let visitorLocation = null, nearbyEnabled = false, locationAccuracy = null;
     let locationMode = 'none', demoPickMode = false, gpsRequestVersion = 0;
     const PILOT_CENTER={lat:CENTER[1],lon:CENTER[0]};
+    const currentCenter=()=>REGIONS[activeRegion].center;
     const t = key => WORDS[lang][key] || key;
     const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const map = new maplibregl.Map({
@@ -1438,7 +1524,8 @@
     }
     $('mode-2d').onclick=()=>setMode(false);
     $('mode-3d').onclick=()=>setMode(true);
-    $('reset').onclick=()=>animate({center:CENTER,zoom:15.1,pitch:threeD?54:0,bearing:threeD?-17:0});
+    $('reset').onclick=()=>animate({center:currentCenter(),zoom:REGIONS[activeRegion].zoom,
+      pitch:threeD?54:0,bearing:threeD?-17:0});
 
     function updateCategories() {
       const previous=$('category').value;
@@ -1593,7 +1680,7 @@
             showLocationStatus('nearbyUnavailable');return;
           }
           const candidate={lat:position.coords.latitude,lon:position.coords.longitude};
-          if(distanceMeters(candidate,{lat:CENTER[1],lon:CENTER[0]})>4000){
+          if(distanceMeters(candidate,{lat:currentCenter()[1],lon:currentCenter()[0]})>4000){
             clearNearby();
             showLocationStatus('nearbyOutside');
             return;
@@ -1622,7 +1709,7 @@
     });
     function validPilotPosition(lat,lon){
       return Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180
-        && distanceMeters({lat,lon},PILOT_CENTER)<=4000;
+        && distanceMeters({lat,lon},{lat:currentCenter()[1],lon:currentCenter()[0]})<=4000;
     }
     function findDemoPlace(kind){
       const matches=places.filter(place=>Number.isFinite(place.lat)&&Number.isFinite(place.lon)
@@ -1638,7 +1725,8 @@
         ? matches.filter(place=>allowed.includes(String(place.category||'').toLowerCase())
             || /castle|burg|schloss/i.test(String(place.name||'')))
         : byCategory;
-      return candidates.sort((a,b)=>distanceMeters(PILOT_CENTER,a)-distanceMeters(PILOT_CENTER,b))[0]||null;
+      const pivot={lat:currentCenter()[1],lon:currentCenter()[0]};
+      return candidates.sort((a,b)=>distanceMeters(pivot,a)-distanceMeters(pivot,b))[0]||null;
     }
     function exitDemoPick(){
       demoPickMode=false;
@@ -1675,8 +1763,8 @@
     function updateDemoPreset(){
       const preset=$('demo-preset').value;
       if(preset==='center'){
-        $('demo-lat').value=PILOT_CENTER.lat;
-        $('demo-lon').value=PILOT_CENTER.lon;
+        $('demo-lat').value=currentCenter()[1];
+        $('demo-lon').value=currentCenter()[0];
       }else if(preset!=='custom'){
         const place=findDemoPlace(preset);
         if(place){
@@ -1898,6 +1986,9 @@
     function translate() {
       document.documentElement.lang=lang;
       updateLanguagePicker();
+      $('pilot-region-label').textContent=t('pilotRegion');
+      $('rheinfels-plan-heading').textContent=t('designTitle');
+      renderDesignPreview(currentDesignData);
       const labels={
         'subtitle':'subtitle','pilot-pill':'pilot','language-label':'language','search-heading':'explore',
         'explore-eyebrow':'eyebrow','count-label':'places','tab-explore':'tabExplore','tab-details':'tabDetails',
@@ -1971,14 +2062,19 @@
     // Fast mode lets the initial view render with cached data instead of
     // waiting for public Overpass servers or accessibility.cloud.
     let placeRefreshTimer=null;
+    let loadGeneration=0;
     async function load() {
+      const region=activeRegion;
+      const generation=++loadGeneration;
       $('summary').textContent=t('loading');
       let attempts=0;
       const getLatest=async()=>{
         try {
-          const response=await fetch('/api/places?fast=true',{cache:'no-store'});
+          const response=await fetch('/api/places?fast=true&region='+encodeURIComponent(region),
+            {cache:'no-store'});
           if(!response.ok)throw Error('Places unavailable');
           const data=await response.json();
+          if(generation!==loadGeneration||region!==activeRegion)return;
           const current=Array.isArray(data.places)?data.places:[];
           const statuses=data.source_status||{};
           const refreshing=Object.values(statuses).some(source=>
@@ -2002,6 +2098,7 @@
             placeRefreshTimer=null;
           }
         }catch{
+          if(generation!==loadGeneration||region!==activeRegion)return;
           $('summary').textContent=t('diagnosticsUnavailable');
           refreshHealth();
           placeRefreshTimer=null;
@@ -2010,10 +2107,89 @@
       if(placeRefreshTimer)clearTimeout(placeRefreshTimer);
       await getLatest();
     }
-    if(window.matchMedia('(max-width:820px)').matches) {
+    function renderDesignPreview(data){
+      const section=$('rheinfels-plan');
+      if(activeRegion!=='st-goar-rheinfels'){
+        section.hidden=true;
+        return;
+      }
+      section.hidden=false;
+      const source=data?.source;
+      $('rheinfels-plan-notice').textContent=t('designNotice');
+      $('rheinfels-plan-source').textContent=source
+        ?[source.title,source.stage,source.date,source.drawing_number].join(' · ')
+        :t('designUnavailable');
+      const slopes=data?.gradient_examples_pct||[];
+      $('rheinfels-plan-gradients').textContent=slopes.length
+        ?t('designSlopes')+': '+slopes.map(n=>n+'%').join(', '):'';
+      const list=$('rheinfels-plan-entries');
+      list.replaceChildren();
+      for(const feature of data?.entries||[]){
+        const li=elem('li',undefined,list);
+        elem('strong',feature.name,li);
+        elem('span',feature.kind.replaceAll('_',' ')+' · '+t('designStatus'),li);
+      }
+      $('rheinfels-plan-footnote').textContent=t('designUnpinned');
+    }
+    let currentDesignData=null;
+    async function refreshDesignPreview(region=activeRegion){
+      if(region!=='st-goar-rheinfels'){
+        currentDesignData=null;
+        renderDesignPreview(null);
+        return;
+      }
+      try{
+        const response=await fetch('/api/design-preview?region='+encodeURIComponent(region));
+        if(!response.ok)throw Error('Preview unavailable');
+        const data=await response.json();
+        if(activeRegion!==region)return;
+        currentDesignData=data;
+        renderDesignPreview(data);
+      }catch{
+        if(activeRegion!==region)return;
+        currentDesignData=null;
+        renderDesignPreview(null);
+      }
+    }
+    $('pilot-region').addEventListener('change',()=>{
+      const target=$('pilot-region').value;
+      if(!Object.hasOwn(REGIONS,target))return;
+      if(activeRegion===target)return;
+      activeRegion=target;
+      // Cancel stale async requests from the previous region.
+      loadGeneration++;
+      if(placeRefreshTimer)clearTimeout(placeRefreshTimer);
+      clearNearby();
+      selected=null;
+      imagesRequest++;
+      $('tab-details').disabled=true;
+      switchTab('explore');
+      $('search').value='';
+      $('rating').value='all';
+      $('category').value='all';
+      quickFilter='all';
+      for(const chip of document.querySelectorAll('[data-quick]')){
+        chip.classList.toggle('active',chip.dataset.quick==='all');
+        chip.setAttribute('aria-pressed',String(chip.dataset.quick==='all'));
+      }
+      places=[];
+      filtered=[];
+      updateCategories();
+      applyFilters();
+      $('map-meta').textContent=REGIONS[target].label;
+      $('map').setAttribute('aria-label',REGIONS[target].label+' map with sourced places');
+      $('demo-lat').value=currentCenter()[1];
+      $('demo-lon').value=currentCenter()[0];
+      $('demo-preset').value='center';
+      animate({center:currentCenter(),zoom:REGIONS[target].zoom,pitch:0,bearing:0});
+      refreshDesignPreview(target);
+      load();
+    });
+        if(window.matchMedia('(max-width:820px)').matches) {
       document.querySelector('.map-legend').removeAttribute('open');
     }
     translate();
+    refreshDesignPreview();
     load();
     window.addEventListener('resize',()=>map.resize());
     // Browsers can restore an old WebGL page from the back/forward cache.

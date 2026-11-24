@@ -279,6 +279,65 @@ class CacheTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(phase1.safe_error(error), "HTTP 401")
 
 
+class RegionAndDesignTests(unittest.TestCase):
+    def test_region_catalog_not_georeferenced(self):
+        import planning
+        self.assertEqual(set(planning.PILOTS), {"bacharach", "st-goar-rheinfels"})
+        response = planning.design_preview("st-goar-rheinfels")
+        self.assertFalse(response["source"]["georeferenced"])
+        self.assertFalse(response["source"]["construction_verified"])
+        self.assertFalse(response["source"]["public_reuse_permission_verified"])
+        self.assertGreater(len(response["entries"]), 10)
+        for item in response["entries"]:
+            self.assertIsNone(item["lat"])
+            self.assertIsNone(item["lon"])
+            self.assertEqual(item["accessibility"], "unknown")
+            self.assertFalse(item["geometry_verified"])
+
+    def test_region_api_and_invalid_region(self):
+        client = TestClient(app.app)
+        result = client.get("/api/regions")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["default"], "bacharach")
+        self.assertIn("st-goar-rheinfels", result.json()["regions"])
+        plan = client.get("/api/design-preview?region=st-goar-rheinfels")
+        self.assertEqual(plan.status_code, 200)
+        self.assertEqual(plan.json()["source"]["drawing_number"], "DLA_GOA_3_LP_01")
+        self.assertEqual(client.get("/api/design-preview?region=bacharach").json()["entries"], [])
+        self.assertEqual(client.get("/api/design-preview?region=nonexistent").status_code, 422)
+        self.assertEqual(client.get("/api/places?region=nonexistent").status_code, 422)
+
+    def test_regional_overpass_queries_use_correct_centers(self):
+        bacharach = app.overpass_query("bacharach")
+        st_goar = app.overpass_query("st-goar-rheinfels")
+        self.assertIn("50.057556,7.7705002", bacharach)
+        self.assertIn("50.1543,7.7046", st_goar)
+        self.assertNotEqual(bacharach, st_goar)
+
+    def test_region_cache_isolation_without_network(self):
+        from unittest.mock import AsyncMock, patch
+        import asyncio
+        from phase1 import SourceStore
+        cache = SourceStore()
+        async def quick(label):
+            return [{"id": label}]
+        async def run():
+            first = await cache.load("osm:bacharach", lambda: quick("bacharach"))
+            second = await cache.load("osm:st-goar-rheinfels", lambda: quick("rheinfels"))
+            return first, second
+        with tempfile.TemporaryDirectory() as folder:
+            previous_db=phase1.DB_PATH
+            phase1.DB_PATH=Path(folder)/"regions.sqlite3"
+            try:
+                first, second=asyncio.run(run())
+                self.assertEqual(first[0]["id"], "bacharach")
+                self.assertEqual(second[0]["id"], "rheinfels")
+                self.assertNotEqual(phase1.cache_read("osm:bacharach")["data"],
+                                    phase1.cache_read("osm:st-goar-rheinfels")["data"])
+            finally:
+                phase1.DB_PATH=previous_db
+
+
 class EndpointTests(unittest.TestCase):
     def test_home_and_health(self):
         client = TestClient(app.app)

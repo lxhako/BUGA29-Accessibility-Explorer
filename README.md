@@ -5,6 +5,8 @@ Interactive multilingual 2D/3D accessibility web application for Bacharach, the 
 ## Current features
 
 - MapLibre 2D and 3D map with OpenStreetMap / OpenFreeMap vector tiles.
+- Region selector for Bacharach and St. Goar / Burg Rheinfels with independent provider retrieval and caches.
+- Architecture plan preview for Burg Rheinfels with source-labelled draft entries and no invented coordinates or accessibility claims. See `docs/RHEINFELS_DESIGN_PREVIEW.md`.
 - OSM Overpass locations and accessibility.cloud (Wheelmap ecosystem) records.
 - Automatic switching to a backup public Overpass server after timeouts, rate limits or invalid responses.
 - Mapillary nearby street photographs.
