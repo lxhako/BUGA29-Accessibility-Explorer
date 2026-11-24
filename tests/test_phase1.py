@@ -397,6 +397,19 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(client.get("/api/streetview?lat=999&lon=0").status_code, 422)
         self.assertEqual(client.get("/api/streetview?lat=0&lon=0").status_code, 400)
 
+    def test_optional_mapillary_accepts_both_pilot_regions(self):
+        client = TestClient(app.app)
+        from unittest.mock import patch
+        with patch.object(app, "MAPILLARY_TOKEN", ""):
+            bacharach = client.get("/api/streetview?lat=50.057556&lon=7.7705002")
+            rheinfels = client.get("/api/streetview?lat=50.1543&lon=7.7046")
+            outside = client.get("/api/streetview?lat=49.0&lon=8.0")
+        self.assertEqual(bacharach.status_code, 200)
+        self.assertEqual(rheinfels.status_code, 200)
+        self.assertEqual(bacharach.json()["status"], "token_missing")
+        self.assertEqual(rheinfels.json()["status"], "token_missing")
+        self.assertEqual(outside.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()
