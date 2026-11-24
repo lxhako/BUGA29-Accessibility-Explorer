@@ -42,7 +42,7 @@ export function initPlanWorkbench({map,onStartMapPick=()=>{}}){
   const marks=byId('plan-workbench-marks');
   const ctx=image.getContext('2d');
   let enabled=false,anchors=[],pendingPixel=null;
-  let localImageUrl=null,assetName=null,mode='idle',pathPoints=[];
+  let localImageUrl=null,assetName=null,expectedAssetName=null,mode='idle',pathPoints=[];
   let draftFeatures=[],entries=[],calibration=null,assetLoadNumber=0;
   const note=(message,error=false)=>{
     setText(status,message);
@@ -57,7 +57,7 @@ export function initPlanWorkbench({map,onStartMapPick=()=>{}}){
   function persist(){
     try{
       localStorage.setItem(STORAGE_KEY,JSON.stringify({
-        schema:'buga-rheinfels-workbench-v1',anchors,
+        schema:'buga-rheinfels-workbench-v1',anchors,planFilename:assetName||expectedAssetName,
         drafts:collection(draftFeatures),
       }));
     }catch{note('Local saving unavailable. Export your project file to keep the work.',true);}
@@ -67,6 +67,7 @@ export function initPlanWorkbench({map,onStartMapPick=()=>{}}){
       const state=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
       if(!state||state.schema!=='buga-rheinfels-workbench-v1')return;
       anchors=normaliseAnchors(state.anchors);
+      expectedAssetName=state.planFilename||null;
       draftFeatures=validDraftGeoJSON(state.drafts||collection([]),{center:GEO_CENTER}).features;
     }catch{
       anchors=[];
@@ -232,6 +233,8 @@ export function initPlanWorkbench({map,onStartMapPick=()=>{}}){
     }
     return {name:named, surface,gradient_pct:gradient,width_m:width,
       plan_reference:'DLA_GOA_3_LP_01',
+      design_entry_id:byId('plan-entry-select').value,
+      notes:byId('plan-draft-notes').value.trim().slice(0,500),
       verification:'unverified_plan_digitization',
       accessibility:'unknown',
       provenance:'Local manual digitization of supplied design plan'};
@@ -305,8 +308,15 @@ export function initPlanWorkbench({map,onStartMapPick=()=>{}}){
       bitmap.close();
     }
     if(index!==assetLoadNumber)return;
+    if(expectedAssetName&&expectedAssetName!==file.name&&anchors.length){
+      anchors=[];
+      pendingPixel=null;
+      note('This file differs from the saved plan. Old calibration points were cleared.');
+    }
     assetName=file.name;
+    expectedAssetName=file.name;
     localImageUrl=image.toDataURL('image/png');
+    persist();
     byId('plan-image-preview').hidden=false;
     redrawMarks();renderAnchorList();applyOverlay();
     note('Plan opened locally: '+assetName+'. Set matching reference points on image and map.');
@@ -416,6 +426,7 @@ export function initPlanWorkbench({map,onStartMapPick=()=>{}}){
       if(!confirm('Replace the current local drafts and calibration with this file?'))return;
       draftFeatures=validated.features;
       anchors=nextAnchors;
+      expectedAssetName=project?String(data.planFilename||'')||null:expectedAssetName;
       stopModes();persist();renderAnchorList();redrawMarks();renderDrafts();
       applyOverlay();
       note('Project imported. Reload the original plan file to redisplay its overlay.');
