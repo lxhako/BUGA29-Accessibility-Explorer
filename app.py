@@ -254,6 +254,12 @@ async def get_streetview(
         return {"status": "error", "message": "Mapillary unavailable: " + safe_error(exc)}
 
 
+@app.get("/assets/google-links.mjs", include_in_schema=False)
+def google_links_module():
+    return FileResponse(ROOT / "static" / "google-links.mjs",
+                        media_type="text/javascript")
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     return FileResponse(ROOT / "static" / "favicon.svg", media_type="image/svg+xml")
