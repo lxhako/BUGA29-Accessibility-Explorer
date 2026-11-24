@@ -27,6 +27,7 @@ class PlanWorkbenchTests(unittest.TestCase):
             'id="rheinfels-workbench"',
             'id="plan-workbench-file"',
             'id="plan-workbench-canvas"',
+            'id="plan-preview-scale"',
             'id="plan-anchor-list"',
             'id="plan-add-anchor"',
             'id="plan-entry-select"',
