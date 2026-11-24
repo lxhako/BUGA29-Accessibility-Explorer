@@ -444,6 +444,24 @@
 details.technical-place{margin:12px 0}
 details.technical-place summary{cursor:pointer;font-weight:600}
 </style>
+<style>
+.map-location{display:none!important}
+.map-external[open]{z-index:20}
+.details-content .place-heading{margin:0;padding:4px 0}
+#visitor-place-category{margin:4px 0;color:var(--ink-2);font-size:14px}
+#google-usage-panel{margin:0;padding:8px 12px}
+.usage-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+#google-usage-progress{display:block;height:9px;margin:7px 0;accent-color:#08616a}
+#google-usage-progress.near-limit{accent-color:#b66b14}
+#google-usage-panel details{font-size:11px}
+#google-places-status:empty{display:none}
+#google-places-results[hidden]{display:none}
+#google-accessibility{margin:0}
+#street-section{margin:0}
+#visitor-directions{order:0}
+.quick-chip:focus-visible,#visitor-directions:focus-visible,#google-places-check:focus-visible{outline:3px solid #187c83;outline-offset:3px}
+@media(max-width:820px){#panel-details{scroll-margin-top:12px}.sidebar-footer{padding:8px 14px}}
+</style>
 </head>
 <body>
   <a class="skip-link" href="#explore-panel">Skip map and explore places</a>
@@ -641,7 +659,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
         <div class="details-content">
           <button class="back-link" id="back-results" type="button">← Back to results</button>
           <div class="place-heading"><span class="eyebrow" id="place-kicker">LOCATION DETAILS</span>
-            <h3 id="place-title" tabindex="-1">Select a place</h3>
+            <h3 id="place-title" tabindex="-1">Select a place</h3><p id="visitor-place-category"></p>
             <div id="place-rating"></div>
           </div>
           <p id="place-hint" class="place-note">Accessibility information is supplied by community data sources and may need independent verification.</p>
@@ -681,7 +699,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
           </section>
         </div>
       </section>
-      <div class="sidebar-footer"><details id="google-usage-panel"><summary>Google API usage</summary><p id="google-usage-text" role="status">Loading usage…</p><progress id="google-usage-progress" value="0" max="9000"></progress><p>Estimated queries, not Google billing. Maps Embed is free.</p></details>
+      <div class="sidebar-footer"><section id="google-usage-panel" aria-label="Google API usage"><div class="usage-heading"><strong>Google API usage</strong><span id="google-usage-text" role="status">Loading…</span></div><progress id="google-usage-progress" aria-label="Monthly Google query usage" value="0" max="9000"></progress><details><summary>Usage information</summary><p>Estimated monthly queries, not Google billing. Maps Embed is separate.</p></details></section>
         <details class="diagnostics">
           <summary id="health-heading">Data source status</summary>
           <div id="health" class="health" role="status" aria-live="polite"></div>
@@ -1962,11 +1980,19 @@ details.technical-place summary{cursor:pointer;font-weight:600}
         }
       }, label ? label.id : undefined);
     }
+    const CATEGORY_MARKERS={
+      food:['#9A591B','F'],toilets:['#245CA5','WC'],parking:['#6755A5','P'],
+      transport:['#176B83','T'],attractions:['#86583B','A'],outdoors:['#22704A','O'],other:['#506675','i']
+    };
+    function markerCategory(place){
+      const category=normalizedCategory(place.category);
+      return ['food','toilets','parking','transport','attractions','outdoors'].find(k=>QUICK[k].includes(category))||'other';
+    }
     function addPlaceLayers() {
       map.addSource('places', {
         type:'geojson',
         data:{type:'FeatureCollection',features:[]},
-        cluster:true, clusterMaxZoom:16, clusterRadius:48
+        cluster:true, clusterMaxZoom:17, clusterRadius:54
       });
       map.addLayer({
         id:'clusters',type:'circle',source:'places',filter:['has','point_count'],
@@ -1989,11 +2015,14 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       map.addLayer({
         id:'place-points',type:'circle',source:'places',filter:['!',['has','point_count']],
         paint:{
-          'circle-radius':['interpolate',['linear'],['zoom'],12,5.5,16,8.5,18,10],
-          'circle-color':['match',['get','wheelchair'],'yes',COLORS.yes,'limited',COLORS.limited,'no',COLORS.no,COLORS.unknown],
+          'circle-radius':['interpolate',['linear'],['zoom'],12,9,16,12,18,14],
+          'circle-color':['get','markerColor'],
           'circle-stroke-color':'#fff','circle-stroke-width':2.1
         }
       });
+      map.addLayer({id:'place-category-label',type:'symbol',source:'places',filter:['!',['has','point_count']],
+        layout:{'text-field':['get','markerLabel'],'text-size':11,'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-allow-overlap':true,'text-ignore-placement':true},
+        paint:{'text-color':'#fff'}});
       map.addSource('visitor-location',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
       map.addLayer({id:'visitor-accuracy',type:'circle',source:'visitor-location',paint:{
         'circle-radius':0,'circle-color':'#0072b8','circle-opacity':0.12,'circle-stroke-color':'#0072b8','circle-stroke-width':1
@@ -2033,7 +2062,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       const features = filtered.filter(p=>Number.isFinite(p.lon)&&Number.isFinite(p.lat)).map(p=>({
         type:'Feature',
         geometry:{type:'Point',coordinates:[p.lon,p.lat]},
-        properties:{uid:String(p.id),wheelchair:'unknown',name:p.name}
+        properties:{uid:String(p.id),wheelchair:'unknown',name:p.name,markerColor:CATEGORY_MARKERS[markerCategory(p)][0],markerLabel:CATEGORY_MARKERS[markerCategory(p)][1]}
       }));
       map.getSource('places').setData({type:'FeatureCollection',features});
       updateVisitorLocation();
@@ -2460,9 +2489,10 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       return element;
     }
     function displayGoogleUsage(data){
-      $('google-usage-text').textContent=data.month+': '+data.used.toLocaleString()+' / '+data.limit.toLocaleString()+' queries';
+      $('google-usage-text').textContent=String(data.used)+'/'+String(data.limit);
       $('google-usage-progress').max=Math.max(1,data.limit);
       $('google-usage-progress').value=data.used;
+      $('google-usage-progress').classList.toggle('near-limit',data.used>=data.limit*.8);
     }
     async function reserveGoogleQuery(){
       const response=await fetch('/api/google-usage/reserve',{method:'POST',cache:'no-store'});
@@ -2477,7 +2507,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
     async function showGooglePlaces(){
       const place=selected;
       const query=searchPhrase(place,activeRegion);
-      if(!place||!query)return;
+      if(!place||!query||$('google-places-check').disabled||!$('google-places-results').hidden)return;
       clearGooglePlaces();
       const id=++googlePlacesRequest;
       const region=activeRegion;
@@ -2502,6 +2532,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
         googlePlacesElement('gmp-place-address',searchContents);
         googlePlacesElement('gmp-place-accessible-entrance-icon',searchContents);
 
+        let pendingDetail=false, shownId=null;
         search.addEventListener('gmp-select',async event=>{
           if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
           const matchedId=validGoogleSelection(event.place);
@@ -2511,7 +2542,9 @@ details.technical-place summary{cursor:pointer;font-weight:600}
           }
           // The user picks the correct Google business. We never infer an
           // OSM-to-Google identity just from proximity or reuse Google data.
-          try{await reserveGoogleQuery();}catch(error){$('google-places-status').textContent=error.message;return;}
+          if(pendingDetail||shownId===matchedId)return;
+          pendingDetail=true;
+          try{await reserveGoogleQuery();}catch(error){if(id===googlePlacesRequest)$('google-places-status').textContent=error.message;return;}finally{pendingDetail=false;}
           if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
           const old=container.querySelector('gmp-place-details');
           if(old)old.remove();
@@ -2524,8 +2557,9 @@ details.technical-place summary{cursor:pointer;font-weight:600}
           googlePlacesElement('gmp-place-feature-list',contents);
           googlePlacesElement('gmp-place-attribution',contents);
           details.addEventListener('gmp-error',()=>{
-            if(id===googlePlacesRequest)$('google-places-status').textContent=t('placesError');
+            if(id===googlePlacesRequest){shownId=null;$('google-places-status').textContent=t('placesError');}
           });
+          shownId=matchedId;
           target.place=matchedId;
           $('google-places-status').textContent=t('placesReview');
         });
@@ -2558,6 +2592,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       imagesRequest++;
       $('tab-details').disabled=false;
       $('place-title').textContent=place.name;
+      $('visitor-place-category').textContent=categoryName(place.category);
       $('place-rating').replaceChildren();
       elem('span',t(rating(place.wheelchair)),$('place-rating'),'pill '+rating(place.wheelchair));
       $('place-hint').textContent=place.conflict?t('conflict'):t('caution');
@@ -2616,6 +2651,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       $('street-external').href=googlePanoramaUrl(place.lat,place.lon);
       $('street-external').textContent=t('streetExternalGoogle');
       switchTab('details');
+      $('panel-details').scrollTop=0;
       renderList();
       updateMapData();
       animate({center:[place.lon,place.lat],zoom:Math.max(map.getZoom(),16.1)});
@@ -2910,7 +2946,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
           // Poll briefly during the first load or stale refresh. A slow
           // provider must not block the map or cause an infinite polling loop.
           if(refreshing&&attempts++<20){
-            placeRefreshTimer=setTimeout(getLatest,1500);
+            placeRefreshTimer=setTimeout(getLatest,Math.min(10000,1500*2**Math.min(attempts,3)));
           }else{
             placeRefreshTimer=null;
           }
