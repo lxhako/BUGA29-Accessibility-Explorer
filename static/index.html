@@ -2243,6 +2243,12 @@
       $('google-details-notice').textContent=t('googleAvailability');
       $('street-section').hidden=false;
       $('street-result').replaceChildren();
+      $('street-close-button').hidden=true;
+      $('street-mapillary-button').setAttribute('aria-pressed','false');
+      $('street-button').setAttribute('aria-pressed','false');
+      $('street-satellite-button').setAttribute('aria-pressed','false');
+      $('street-external').href=googlePanoramaUrl(place.lat,place.lon);
+      $('street-external').textContent=t('streetExternalGoogle');
       switchTab('details');
       renderList();
       updateMapData();
@@ -2250,41 +2256,119 @@
       if(window.matchMedia('(max-width:820px)').matches) $('explore-panel').scrollIntoView({behavior:reducedMotion()?'instant':'smooth'});
       $('place-title').focus({preventScroll:true});
     }
-    async function photo() {
-      if (!selected) return;
-      const place=selected, id=++imagesRequest;
+    // Google Street View is the default. Mapillary remains optional and
+    // never fetches an image unless explicitly selected by the visitor.
+    function setStreetProvider(mode){
+      $('street-button').setAttribute('aria-pressed',String(mode==='streetview'));
+      $('street-satellite-button').setAttribute('aria-pressed',String(mode==='satellite'));
+      $('street-mapillary-button').setAttribute('aria-pressed',String(mode==='mapillary'));
+    }
+    function resetStreetViewer(){
+      imagesRequest++;
+      $('street-result').replaceChildren();
+      $('street-close-button').hidden=true;
+      setStreetProvider('none');
+      if(selected){
+        $('street-external').href=googlePanoramaUrl(selected.lat,selected.lon);
+        $('street-external').textContent=t('streetExternalGoogle');
+      }
+    }
+    async function showGooglePlace(mode){
+      if(!selected)return;
+      const place=selected,id=++imagesRequest;
       const container=$('street-result');
       container.replaceChildren();
+      $('street-close-button').hidden=false;
+      setStreetProvider(mode);
+      const external=mode==='satellite'
+        ?googleMapsUrl(place.lat,place.lon,18)
+        :googlePanoramaUrl(place.lat,place.lon);
+      $('street-external').href=external;
+      $('street-external').textContent=t(mode==='satellite'
+        ?'streetExternalSatellite':'streetExternalGoogle');
+      if(!Number.isFinite(place.lat)||!Number.isFinite(place.lon)){
+        elem('p',t('streetInvalid'),container,'media-caption');
+        return;
+      }
+      elem('p',t('streetGoogleLoading'),container,'media-caption');
+      if(!googleEmbedConfig)await fetchGoogleEmbedConfig();
+      if(id!==imagesRequest||selected!==place)return;
+      container.replaceChildren();
+      if(!googleEmbedConfig){
+        elem('p',t('streetGoogleSetup'),container,'media-caption');
+        return;
+      }
+      const url=embedUrl({
+        key:googleEmbedConfig.browser_key,
+        mode,
+        lat:place.lat,
+        lon:place.lon,
+        language:lang
+      });
+      if(!url){
+        elem('p',t('streetGoogleError'),container,'media-caption');
+        return;
+      }
+      const frame=elem('iframe',undefined,container,'street-frame');
+      frame.src=url;
+      frame.title=place.name+' · Google '+(mode==='streetview'?'Street View':'satellite');
+      frame.loading='eager';
+      frame.referrerPolicy='strict-origin-when-cross-origin';
+      frame.allowFullscreen=true;
+      frame.setAttribute('allow','fullscreen');
+      elem('p',t('streetGoogleNotice'),container,'media-caption');
+      // A successful iframe load is not a guarantee that a panorama exists,
+      // or that Google did not display an authorization/coverage error.
+    }
+    async function mapillaryPhoto(){
+      if(!selected)return;
+      const place=selected,id=++imagesRequest;
+      const container=$('street-result');
+      container.replaceChildren();
+      $('street-close-button').hidden=false;
+      setStreetProvider('mapillary');
+      $('street-external').href=googlePanoramaUrl(place.lat,place.lon);
+      $('street-external').textContent=t('streetExternalGoogle');
       elem('p',t('imageLoading'),container,'media-caption');
-      try {
-        const response=await fetch('/api/streetview?lat='+encodeURIComponent(place.lat)+'&lon='+encodeURIComponent(place.lon));
-        if (!response.ok) throw new Error('HTTP '+response.status);
+      try{
+        const response=await fetch('/api/streetview?lat='+
+          encodeURIComponent(place.lat)+'&lon='+encodeURIComponent(place.lon));
+        if(!response.ok)throw Error('HTTP '+response.status);
         const data=await response.json();
-        if (id!==imagesRequest) return;
+        if(id!==imagesRequest||selected!==place)return;
         container.replaceChildren();
-        if (data.status==='ok') {
-          const summary=t('imageDistance')+': '+data.distance_m+' m'+(data.captured_at?' · '+t('captured')+': '+data.captured_at:'');
+        if(data.status==='ok'){
+          const summary=t('imageDistance')+': '+data.distance_m+' m'+
+            (data.captured_at?' · '+t('captured')+': '+data.captured_at:'');
           elem('p',summary+(data.stale?' (cached)':''),container,'media-caption');
           const url=safeLink(data.embed_url);
-          if (url && new URL(url).hostname==='www.mapillary.com') {
+          if(url&&new URL(url).hostname==='www.mapillary.com'){
             const frame=elem('iframe',undefined,container,'street-frame');
-            frame.src=url;frame.title=t('street');frame.loading='lazy';
+            frame.src=url;
+            frame.title=t('street')+' · Mapillary';
+            frame.loading='lazy';
             frame.referrerPolicy='strict-origin-when-cross-origin';
           }
-          const a=elem('a',t('imageLink')+' ↗',container,'external-link');
-          a.href=safeLink(data.view_url)||'https://www.mapillary.com/';
-          a.target='_blank';a.rel='noopener noreferrer';
-        } else {
-          elem('p',data.message||t('imageNone'),container,'media-caption');
+          const link=elem('a',t('imageLink')+' ↗',container,'external-link');
+          link.href=safeLink(data.view_url)||'https://www.mapillary.com/';
+          link.target='_blank';
+          link.rel='noopener noreferrer';
+        }else{
+          elem('p',t('imageNone'),container,'media-caption');
+          elem('p',t('streetGoogleAlternative'),container,'media-caption');
         }
-      } catch(error) {
-        if (id!==imagesRequest) return;
+      }catch{
+        if(id!==imagesRequest||selected!==place)return;
         container.replaceChildren();
         elem('p',t('imageNone'),container,'media-caption');
+        elem('p',t('streetGoogleAlternative'),container,'media-caption');
       }
       refreshHealth();
     }
-    $('street-button').onclick=photo;
+    $('street-button').addEventListener('click',()=>showGooglePlace('streetview'));
+    $('street-satellite-button').addEventListener('click',()=>showGooglePlace('satellite'));
+    $('street-mapillary-button').addEventListener('click',mapillaryPhoto);
+    $('street-close-button').addEventListener('click',resetStreetViewer);
 
     async function updateHealth(data) {
       $('health').replaceChildren();
