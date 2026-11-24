@@ -7,7 +7,7 @@ Interactive multilingual 2D/3D accessibility web application for Bacharach, the 
 - MapLibre 2D and 3D map with OpenStreetMap / OpenFreeMap vector tiles.
 - Region selector for Bacharach and St. Goar / Burg Rheinfels with independent provider retrieval and caches.
 - Architecture plan preview for Burg Rheinfels with source-labelled draft entries and no invented coordinates or accessibility claims. See `docs/RHEINFELS_DESIGN_PREVIEW.md`.
-- Google satellite view and Google Street View buttons for the current map centre and each selected mapped place. These use official Google Maps URLs, open in a separate tab and do not require an API key or billing account. Coverage is not guaranteed.
+- Google satellite and Google Street View external links require no key. Optional **Featured views** embed shows interactive Google satellite/360° Street View directly inside the app for up to six curated points per pilot after configuring an API-restricted, HTTP-referrer-restricted Maps Embed browser key. Embeds are loaded only on demand. See `docs/GOOGLE_MAPS_EMBED.md`.
 - Rheinfels architecture-plan catalog remains separate from verified location markers. The experimental PDF upload and GIS tracing workbench have been removed from the interface.
 - OSM Overpass locations and accessibility.cloud (Wheelmap ecosystem) records.
 - Automatic switching to a backup public Overpass server after timeouts, rate limits or invalid responses.
