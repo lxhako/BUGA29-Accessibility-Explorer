@@ -50,3 +50,12 @@ test('no key, invalid mode or invalid coordinates cannot create an iframe',()=>{
   assert.equal(validPoint(NaN,7),false);
   assert.equal(validPoint(50,7),true);
 });
+
+test('Street View search radius can cover nearby roads without being unbounded',()=>{
+  const url=new URL(embedUrl({key:'RESTRICTED_BROWSER_TEST_KEY',mode:'streetview',
+    lat:50.1543,lon:7.7046,radiusMeters:250}));
+  assert.equal(url.searchParams.get('radius'),'250');
+  const capped=new URL(embedUrl({key:'RESTRICTED_BROWSER_TEST_KEY',mode:'streetview',
+    lat:50.1543,lon:7.7046,radiusMeters:9000}));
+  assert.equal(capped.searchParams.get('radius'),'500');
+});

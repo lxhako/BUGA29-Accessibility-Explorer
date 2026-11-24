@@ -51,7 +51,7 @@ export function curatedLocations(region,places,max=MAX_ENTRIES){
   }
   return rows;
 }
-export function embedUrl({key,mode,lat,lon,language='en'}){
+export function embedUrl({key,mode,lat,lon,language='en',radiusMeters=80}){
   if(!key||typeof key!=='string'||!validPoint(lat,lon))return null;
   if(mode!=='streetview'&&mode!=='satellite')return null;
   const base=mode==='streetview'
@@ -62,7 +62,10 @@ export function embedUrl({key,mode,lat,lon,language='en'}){
   url.searchParams.set('key',key);
   if(mode==='streetview'){
     url.searchParams.set('location',coordinates);
-    url.searchParams.set('radius','80');
+    // A larger radius can find a panorama near a castle without road coverage.
+    // This does not imply the panorama shows the exact entrance or facility.
+    const radius=Number.isFinite(radiusMeters)?Math.min(500,Math.max(10,Math.round(radiusMeters))):80;
+    url.searchParams.set('radius',String(radius));
   }else{
     url.searchParams.set('center',coordinates);
     url.searchParams.set('zoom','18');
