@@ -21,3 +21,8 @@ class GoogleFirstTests(unittest.TestCase):
         target=Path(__file__).resolve().parents[1]/"static"/"google-first.mjs"
         result=subprocess.run(["node","--check",str(target)],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_clusters_and_single_place_view(self):
+        code=TestClient(app.app).get('/assets/google-first.mjs').text
+        for value in ("function refreshClusters()", "items.length", "map.on('moveend',refreshClusters)", "className='map-marker single-marker'", "$('results').hidden=true", "$('results').hidden=false", "zoom:Math.max(18,map.getZoom())"):
+            self.assertIn(value,code)
