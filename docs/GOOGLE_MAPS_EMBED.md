@@ -27,6 +27,14 @@ The explorer shows at most six points per region:
 
 The iframe is built with `https://www.google.com/maps/embed/v1/view` or `/streetview` using the browser key, an explicit geographic position and an on-click action. The API key necessarily appears in browser network requests. Treat this as a **public, referrer-restricted browser key**, not a confidential server secret. Never put a sensitive or unrestricted service-account credential in that setting.
 
+## Place details: Google first
+
+When you select a sourced place on the map, the **Street-level imagery** card provides three actions: **Google 360° Street View** (primary), **Google satellite** and **View Mapillary instead** (optional). Selecting Google loads the interactive Maps Embed API iframe inside Place details for the chosen coordinates. This is different from **Featured views**, which keeps its curated list of up to six priority viewpoints per region.
+
+The iframe is created only after a visitor clicks a Google view. Switching providers or places removes the previous iframe and prevents stale Mapillary responses from appearing in another place's details. Google may show its own coverage or billing error inside the iframe, so the application keeps a direct Google Maps link below the viewer. Never assume Street View exists at the precise entrance.
+
+The optional Mapillary endpoint supports both the Bacharach and St. Goar pilot areas. Mapillary is not fetched automatically by a Google button. Source status may still mention Mapillary if its data was previously requested.
+
 ## Without a Google API key
 
 The curated points remain listed but embedded imagery is disabled. The user can still open Google Maps in a separate tab using the existing no-key Maps URLs. No special dependency, Google libraries or credentials are required for that fallback.
