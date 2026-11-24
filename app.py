@@ -113,13 +113,10 @@ async def fetch_cloud(region="bacharach"):
 
 
 async def load_places(background=False, region="bacharach"):
-    osm, cloud = await asyncio.gather(
-        store.load(f"osm:{region}", lambda: fetch_osm(region), background=background),
-        store.load(f"cloud:{region}", lambda: fetch_cloud(region),
-                   configured=bool(ACCESSIBILITY_TOKEN), background=background),
-    )
+    osm = await store.load(f"osm:{region}", lambda: fetch_osm(region), background=background)
+    cloud = []
     statuses = {provider: dict(store.status.get(f"{provider}:{region}", {"status": "unknown"}))
-                for provider in ("osm", "cloud")}
+                for provider in ("osm",)}
     diagnostics = OVERPASS_DIAGNOSTICS.get(region, {})
     if statuses["osm"].get("status") == "ok" and diagnostics:
         statuses["osm"].update(diagnostics)

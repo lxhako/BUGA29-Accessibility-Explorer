@@ -125,3 +125,7 @@ Data comes from external providers. A wheelchair accessibility rating is not pro
 ## Attribution
 
 OpenStreetMap contributors (ODbL), OpenFreeMap, relevant accessibility.cloud data providers and Mapillary contributors. Respect each provider's data and image licence before redistributing.
+
+## Visitor mode and Google query protection
+
+The visitor UI uses OpenStreetMap for locations and Google Places UI Kit for separately displayed accessibility details. Legacy accessibility.cloud is disabled. Missing information is not a negative accessibility rating. The SQLite query counter in `data/google-usage.sqlite3` reserves one action before each search or detail selection, resets by UTC month and blocks further actions at 9000 (or a lower configured `BUGA_GOOGLE_QUERY_LIMIT`). It is an estimate, not Google billing enforcement. Set Google Cloud quotas separately. Maps Embed usage is separate. Keep the data directory across restarts. Configure `GOOGLE_MAPS_EMBED_API_KEY` and `GOOGLE_PLACES_UI_KIT_API_KEY` locally in `.env`.

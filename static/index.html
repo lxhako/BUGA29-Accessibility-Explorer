@@ -413,7 +413,30 @@
   </style>
 <style>
 .source-row,.map-info,.map-legend,.demo-location,#rating-label,#rating,#place-rating,#place-hint,#street-mapillary-button,.sidebar-footer .diagnostics {display:none!important}
-.filter-grid{grid-template-columns:1fr!important}
+.filter-grid{display:none!important}
+.chip-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.quick-chip{min-height:60px;border-radius:12px;font-size:13px;white-space:normal;padding:8px 4px}
+.quick-chip svg{width:22px;height:22px;display:block;margin:0 auto 5px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#quick-all{grid-column:1/-1;min-height:40px}
+.details-content{display:flex;flex-direction:column;gap:12px}
+.details-content .back-link,.details-content .place-heading{order:-2}
+#google-accessibility:not([hidden]){order:-1}
+.technical-place{order:3}
+#street-section{order:1}
+#visitor-directions{order:2;display:block;text-align:center;padding:13px;border:1px solid #b4d0d0;border-radius:10px;font-weight:700;color:var(--teal-dark)}
+#visitor-directions[hidden]{display:none}
+#google-usage-panel{font-size:11px}
+.status-dot{display:none}
+.total-card{display:none}
+#curated-imagery{margin-top:8px}
+#google-places-check{min-height:44px;width:100%;font-size:14px}
+#google-accessibility .google-places-title{font-size:16px}
+#google-accessibility p{font-size:13px}
+#google-places-caution{font-size:12px}
+.search-wrap input{font-size:16px}
+.result-item button{min-height:52px}
+@media(max-width:420px){.quick-chip{font-size:12px}}
+
 #google-usage-panel{margin:12px 0;padding:12px;border:1px solid #c4d9da;border-radius:12px;font-size:.85rem}
 #google-usage-panel progress{width:100%;accent-color:#08616a}
 #google-accessibility:not([hidden]){order:-1}
@@ -520,7 +543,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
           <ul id="rheinfels-plan-entries" class="plan-entries"></ul>
           <p id="rheinfels-plan-footnote" class="plan-source"></p>
         </details>
-        <details id="curated-imagery" class="curated-imagery" open>
+        <details id="curated-imagery" class="curated-imagery">
           <summary id="curated-imagery-title">Featured views</summary>
           <p id="curated-imagery-description" class="curated-notice">Choose a few key places to explore in Google satellite imagery or 360° Street View. Availability is not guaranteed.</p>
           <label for="curated-place-select" id="curated-place-label">Visitor location</label>
@@ -553,6 +576,8 @@ details.technical-place summary{cursor:pointer;font-weight:600}
             <button class="quick-chip" type="button" data-quick="food" aria-pressed="false" id="quick-food">Food</button>
             <button class="quick-chip" type="button" data-quick="toilets" aria-pressed="false" id="quick-toilets">Toilets</button>
             <button class="quick-chip" type="button" data-quick="transport" aria-pressed="false" id="quick-transport">Transport</button>
+            <button class="quick-chip" type="button" data-quick="attractions" aria-pressed="false" id="quick-attractions">Attractions</button>
+            <button class="quick-chip" type="button" data-quick="parking" aria-pressed="false" id="quick-parking">Parking</button>
             <button class="quick-chip" type="button" data-quick="outdoors" aria-pressed="false" id="quick-outdoors">Outdoors</button>
           </div>
           <div class="source-row" role="group" aria-label="Data sources">
@@ -638,6 +663,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
             <div id="google-places-results" class="google-places-widgets" hidden></div>
             <p id="google-places-caution">Select the same business from Google's results before trusting its details. Unknown does not mean inaccessible. A suitable route must be checked separately.</p>
           </section>
+          <a id="visitor-directions" hidden target="_blank" rel="noopener noreferrer">Directions in Google Maps</a>
           <section class="detail-card" id="street-section" hidden>
             <span class="section-label" id="street-heading">STREET-LEVEL IMAGERY</span>
             <p id="street-warning" class="media-warning">Google imagery may be old or unavailable at the exact entrance. It cannot confirm accessibility.</p>
@@ -685,7 +711,9 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       food: ['restaurant','cafe','fast_food','food_court','bar','pub','biergarten','ice_cream','bakery','pastry','confectionery','deli','supermarket','greengrocer'],
       toilets: ['toilets','toilet','restroom','public_toilet'],
       transport: ['station','halt','train_station','bus_station','bus_stop','platform','ferry_terminal','tram_stop','railway_station'],
-      outdoors: ['park','playground','garden','viewpoint','picnic_site','attraction','castle']
+      attractions: ['attraction','castle','museum','information','viewpoint'],
+      parking: ['parking','parking_space'],
+      outdoors: ['park','playground','garden','viewpoint','picnic_site','bench','drinking_water']
     };
     function normalizedCategory(value) {
       return String(value||'other').trim().toLocaleLowerCase('en').replace(/[\\s-]+/g,'_');
@@ -2067,7 +2095,8 @@ details.technical-place summary{cursor:pointer;font-weight:600}
     }
     function matchesQuick(place) {
       const allowed=QUICK[quickFilter];
-      return !allowed || allowed.includes(normalizedCategory(place.category));
+      const category=normalizedCategory(place.category);
+      return allowed ? allowed.includes(category) : ($('search').value.trim()!=='' || !['bench','drinking_water'].includes(category));
     }
     // POI icons and labels drawn by the basemap are not part of the filtered
     // GeoJSON data. Hide only basemap POI symbol layers for active filters;
@@ -2075,8 +2104,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
     const hiddenBasePoi=new Map();
     function updateBasemapPoiVisibility() {
       if(!map.isStyleLoaded())return;
-      const active=quickFilter!=='all'||$('category').value!=='all'
-        ||$('rating').value!=='all'||$('search').value.trim()!=='';
+      const active=true; // Avoid duplicate, unfiltered basemap POIs.
       for(const layer of map.getStyle().layers||[]) {
         if(layer.type!=='symbol')continue;
         const sourceLayer=String(layer['source-layer']||'').toLowerCase();
@@ -2576,7 +2604,9 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       $('google-accessibility').hidden=false;
       $('google-places-check').hidden=!canCheckGoogle;
       $('google-places-check').disabled=false;
-      $('google-places-status').textContent=canCheckGoogle?'':'No Google match can be searched for this unnamed place. Accessibility is unverified.';
+      $('google-places-status').textContent=canCheckGoogle?'':(lang==='de'?'Keine Angaben verfügbar.':'No accessibility information available.');
+      $('visitor-directions').href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(place.lat+','+place.lon);
+      $('visitor-directions').hidden=false;
       $('street-section').hidden=false;
       $('street-result').replaceChildren();
       $('street-close-button').hidden=true;
@@ -2771,6 +2801,23 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       for (const [id,key] of Object.entries(labels)) $(id).textContent=t(key);
       $('subtitle').textContent=lang==='de'?'Orte entdecken und Barrierefreiheit mit Google prüfen':'Explore places and check accessibility with Google';
       $('footnote').textContent='© OpenStreetMap contributors (ODbL) · OpenFreeMap · Google';
+      const visitorWords={
+        en:['Attractions','Parking','Directions in Google Maps','Wheelchair accessibility','Check accessibility','Choose the matching place to see information from Google.','Information may be incomplete. Check the route and entrance before visiting.'],
+        de:['Sehenswürdigkeiten','Parken','Route in Google Maps','Rollstuhlzugänglichkeit','Barrierefreiheit prüfen','Wählen Sie den passenden Ort aus, um Informationen von Google zu sehen.','Angaben können unvollständig sein. Prüfen Sie Weg und Eingang vor dem Besuch.'],
+        el:['Αξιοθέατα','Στάθμευση','Οδηγίες στο Google Maps','Προσβασιμότητα με αμαξίδιο','Έλεγχος προσβασιμότητας','Επιλέξτε το σωστό μέρος για πληροφορίες Google.','Ελέγξτε τη διαδρομή και την είσοδο πριν την επίσκεψη.'],
+        sq:['Atraksione','Parkim','Udhëzime në Google Maps','Qasje me karrige me rrota','Kontrollo qasjen','Zgjidh vendin e duhur për informacion nga Google.','Kontrollo rrugën dhe hyrjen para vizitës.'],
+        it:['Attrazioni','Parcheggio','Indicazioni su Google Maps','Accessibilità in sedia a rotelle','Verifica accessibilità','Scegli il luogo corretto per le informazioni Google.','Verifica percorso e ingresso prima della visita.'],
+        es:['Atracciones','Aparcamiento','Indicaciones en Google Maps','Accesibilidad en silla de ruedas','Comprobar accesibilidad','Selecciona el lugar correcto para consultar Google.','Comprueba la ruta y la entrada antes de la visita.'],
+        fr:['Attractions','Parking','Itinéraire dans Google Maps','Accessibilité en fauteuil roulant','Vérifier l’accessibilité','Sélectionnez le lieu correspondant pour consulter Google.','Vérifiez le trajet et l’entrée avant la visite.']
+      };
+      const v=visitorWords[lang]||visitorWords.en;
+      ['quick-attractions','quick-parking','visitor-directions','google-places-title','google-places-check','google-places-description','google-places-caution'].forEach((id,i)=>$(id).textContent=v[i]);
+      const icons={food:'<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v19M17 3v19M17 3c-4 3-4 9 0 9h3V3"/>',toilets:'<circle cx="12" cy="4" r="2"/><path d="M12 7v7m-4-4h8m-4 4-4 7m4-7 4 7"/>',transport:'<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 18l-2 3m10-3 2 3M9 15h.1m6 0h.1"/>',attractions:'<path d="m3 9 9-6 9 6H3m2 11h14M7 9v8m5-8v8m5-8v8M3 21h18"/>',parking:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/>',outdoors:'<path d="m12 3-7 10h4l-5 6h16l-5-6h4L12 3zm0 16v3"/>'};
+      for(const [key,shape] of Object.entries(icons)){
+        const button=$('quick-'+key);
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=shape;button.prepend(svg);
+      }
       $('nearby-heading').textContent=t('nearbyTitle');
       $('nearby-radius-label').textContent=t('nearbyRadius');
       $('locate').textContent=t(locationMode==='gps'&&nearbyEnabled?'refreshLocation':'findNearby');
