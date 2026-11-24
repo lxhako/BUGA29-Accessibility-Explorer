@@ -107,6 +107,8 @@ Use the **Imagery** menu above the map to open Google satellite imagery or Stree
 
 Google might not have a panorama within Burg Rheinfels, and the nearest panorama can show an adjacent road rather than the castle interior. Google imagery cannot independently establish wheelchair accessibility. Mapillary remains an optional source of street-level images when its configured token and coverage are available.
 
+To show Google satellite and 360-degree Street View **inside** the app at selected locations, create a Maps Embed API browser key in Google Cloud, enable billing and add `GOOGLE_MAPS_EMBED_API_KEY` to `.env`. The Maps Embed API has unlimited no-charge requests. See `docs/GOOGLE_MAPS_EMBED.md` for safe website and API restrictions. Without a key, the existing external Google Maps links remain available.
+
 The previous local PDF Plan Studio has been removed. If you stored unsaved draft work in your browser using the old workbench, those values are not displayed by the new interface. Export any needed work using an earlier version before updating.
 
 ## Known limitations
