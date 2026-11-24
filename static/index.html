@@ -317,6 +317,8 @@
       color:var(--teal-dark); font-size:12px; font-weight:750; cursor:pointer; }
     .street-actions .secondary-button:hover { background:var(--teal-soft); }
     .street-actions button:disabled { opacity:.55; cursor:not-allowed; }
+    .street-actions button[aria-pressed=true], .street-provider-note button[aria-pressed=true]{
+      outline:2px solid var(--teal-dark); outline-offset:2px; }
     .street-provider-note { display:flex; gap:10px; align-items:center;
       justify-content:space-between; margin-top:11px; flex-wrap:wrap; }
     .street-provider-note button { background:transparent; border:0; color:var(--teal-dark);
@@ -646,6 +648,18 @@
     }
     const WORDS = {
       en:{
+        streetGoogleButton:"Google 360° Street View",
+        streetSatellite:"Google satellite",
+        streetMapillary:"View Mapillary instead",
+        streetClose:"Close imagery",
+        streetExternalGoogle:"Open Street View on Google Maps",
+        streetExternalSatellite:"Open satellite on Google Maps",
+        streetGoogleLoading:"Preparing interactive Google imagery…",
+        streetGoogleSetup:"Embedded Google images require a configured Maps Embed API key. You can still use the Google Maps link below.",
+        streetGoogleNotice:"Google may show a nearby road or no panorama. Imagery does not verify accessibility.",
+        streetGoogleError:"Could not open Google imagery. Try the external link below.",
+        streetGoogleAlternative:"Try Google Street View using the button above.",
+        streetInvalid:"This location has invalid coordinates.",
         curatedTitle:"Featured views",
         curatedDescription:"Explore a few selected locations using Google satellite imagery or 360° Street View. Imagery may be missing or outdated.",
         curatedPlace:"Visitor location",
@@ -742,6 +756,18 @@
         state:{ok:'Live',cached:'Cached',stale:'Older cache',error:'Unavailable',token_missing:'Token missing',not_requested:'Not requested'}
       },
       de:{
+        streetGoogleButton:"Google 360° Street View",
+        streetSatellite:"Google Satellit",
+        streetMapillary:"Stattdessen Mapillary ansehen",
+        streetClose:"Ansicht schließen",
+        streetExternalGoogle:"Street View in Google Maps öffnen",
+        streetExternalSatellite:"Satellit in Google Maps öffnen",
+        streetGoogleLoading:"Google-Bilder werden vorbereitet…",
+        streetGoogleSetup:"Für die eingebettete Google-Ansicht wird ein Maps Embed API-Schlüssel benötigt. Der Google-Maps-Link unten funktioniert weiterhin.",
+        streetGoogleNotice:"Google zeigt möglicherweise eine nahe Straße oder kein Panorama. Bilder belegen keine Barrierefreiheit.",
+        streetGoogleError:"Die Google-Ansicht konnte nicht geöffnet werden. Bitte den externen Link verwenden.",
+        streetGoogleAlternative:"Probiere Google Street View über die Schaltfläche oben.",
+        streetInvalid:"Der Standort hat keine gültigen Koordinaten.",
         curatedTitle:"Ausgewählte Ansichten",
         curatedDescription:"Erkunde einige ausgewählte Orte mit Google-Satellitenbildern oder 360° Street View. Bilder können fehlen oder veraltet sein.",
         curatedPlace:"Besuchsort",
@@ -839,6 +865,18 @@
         state:{ok:'Live',cached:'Cache',stale:'Veralteter Cache',error:'Nicht erreichbar',token_missing:'Token fehlt',not_requested:'Nicht abgefragt'}
       },
       el:{
+        streetGoogleButton:"Google Street View 360°",
+        streetSatellite:"Δορυφορικό Google",
+        streetMapillary:"Εναλλακτικά Mapillary",
+        streetClose:"Κλείσιμο προβολής",
+        streetExternalGoogle:"Άνοιγμα Street View στο Google Maps",
+        streetExternalSatellite:"Άνοιγμα δορυφορικού στο Google Maps",
+        streetGoogleLoading:"Προετοιμασία εικόνων Google…",
+        streetGoogleSetup:"Η ενσωμάτωση χρειάζεται κλειδί Maps Embed API. Χρησιμοποιήστε τον σύνδεσμο Google Maps παρακάτω.",
+        streetGoogleNotice:"Το Google μπορεί να εμφανίσει κοντινό δρόμο ή να μην έχει πανόραμα. Οι εικόνες δεν αποδεικνύουν προσβασιμότητα.",
+        streetGoogleError:"Δεν ήταν δυνατή η φόρτωση της εικόνας Google. Δοκιμάστε τον εξωτερικό σύνδεσμο.",
+        streetGoogleAlternative:"Δοκιμάστε το Google Street View από το κουμπί παραπάνω.",
+        streetInvalid:"Δεν υπάρχουν έγκυρες συντεταγμένες.",
         curatedTitle:"Επιλεγμένες προβολές",
         curatedDescription:"Δείτε επιλεγμένα σημεία με δορυφορική εικόνα Google ή 360° Street View. Η κάλυψη δεν είναι εγγυημένη.",
         curatedPlace:"Τοποθεσία επισκέπτη",
@@ -978,6 +1016,18 @@
         }
       },
       sq:{
+        streetGoogleButton:"Google Street View 360°",
+        streetSatellite:"Google satelit",
+        streetMapillary:"Shiko Mapillary në vend të tij",
+        streetClose:"Mbyll pamjen",
+        streetExternalGoogle:"Hap Street View në Google Maps",
+        streetExternalSatellite:"Hap satelitin në Google Maps",
+        streetGoogleLoading:"Po përgatiten pamjet Google…",
+        streetGoogleSetup:"Pamja e integruar kërkon çelës Maps Embed API. Përdor lidhjen Google Maps më poshtë.",
+        streetGoogleNotice:"Google mund të shfaqë një rrugë afër ose të mos ketë panoramë. Pamjet nuk vërtetojnë aksesueshmërinë.",
+        streetGoogleError:"Pamja Google nuk u hap. Provo lidhjen e jashtme.",
+        streetGoogleAlternative:"Provo Google Street View me butonin më sipër.",
+        streetInvalid:"Nuk ka koordinata të vlefshme.",
         curatedTitle:"Pamje të përzgjedhura",
         curatedDescription:"Shiko disa vende të zgjedhura me pamje satelitore Google ose 360° Street View. Pamjet mund të mungojnë.",
         curatedPlace:"Vendndodhja",
@@ -1117,6 +1167,18 @@
         }
       },
       it:{
+        streetGoogleButton:"Google Street View 360°",
+        streetSatellite:"Google satellite",
+        streetMapillary:"Usa invece Mapillary",
+        streetClose:"Chiudi immagini",
+        streetExternalGoogle:"Apri Street View su Google Maps",
+        streetExternalSatellite:"Apri satellite su Google Maps",
+        streetGoogleLoading:"Preparazione immagini Google…",
+        streetGoogleSetup:"La vista incorporata richiede una chiave Maps Embed API. Il link Google Maps sottostante funziona comunque.",
+        streetGoogleNotice:"Google potrebbe mostrare una strada vicina o non trovare panorami. Le immagini non verificano l'accessibilità.",
+        streetGoogleError:"Impossibile aprire la vista Google. Prova il link esterno.",
+        streetGoogleAlternative:"Prova Google Street View tramite il pulsante sopra.",
+        streetInvalid:"Questa posizione non ha coordinate valide.",
         curatedTitle:"Viste selezionate",
         curatedDescription:"Esplora alcune località con immagini satellitari Google o Street View a 360°. La copertura può mancare.",
         curatedPlace:"Luogo da visitare",
@@ -1256,6 +1318,18 @@
         }
       },
       es:{
+        streetGoogleButton:"Google Street View 360°",
+        streetSatellite:"Google satélite",
+        streetMapillary:"Ver Mapillary en su lugar",
+        streetClose:"Cerrar imágenes",
+        streetExternalGoogle:"Abrir Street View en Google Maps",
+        streetExternalSatellite:"Abrir satélite en Google Maps",
+        streetGoogleLoading:"Preparando imágenes de Google…",
+        streetGoogleSetup:"La vista integrada requiere una clave de Maps Embed API. Puedes usar el enlace externo de Google Maps.",
+        streetGoogleNotice:"Google puede mostrar una carretera cercana o ningún panorama. Las imágenes no verifican accesibilidad.",
+        streetGoogleError:"No se pudo abrir la vista de Google. Usa el enlace externo.",
+        streetGoogleAlternative:"Prueba Google Street View con el botón superior.",
+        streetInvalid:"Esta ubicación no tiene coordenadas válidas.",
         curatedTitle:"Vistas destacadas",
         curatedDescription:"Explora algunos puntos seleccionados con satélite Google o Street View 360°. Puede que no haya imágenes.",
         curatedPlace:"Lugar de visita",
@@ -1395,6 +1469,18 @@
         }
       },
       fr:{
+        streetGoogleButton:"Google Street View 360°",
+        streetSatellite:"Google satellite",
+        streetMapillary:"Voir plutôt Mapillary",
+        streetClose:"Fermer les images",
+        streetExternalGoogle:"Ouvrir Street View sur Google Maps",
+        streetExternalSatellite:"Ouvrir satellite sur Google Maps",
+        streetGoogleLoading:"Préparation des images Google…",
+        streetGoogleSetup:"La vue intégrée nécessite une clé Maps Embed API. Le lien externe Google Maps reste disponible.",
+        streetGoogleNotice:"Google peut afficher une route voisine ou aucun panorama. Les images ne prouvent pas l'accessibilité.",
+        streetGoogleError:"Impossible d'ouvrir la vue Google. Utilisez le lien externe.",
+        streetGoogleAlternative:"Essayez Google Street View avec le bouton ci-dessus.",
+        streetInvalid:"Ce lieu n'a pas de coordonnées valides.",
         curatedTitle:"Vues sélectionnées",
         curatedDescription:"Explorez quelques sites sélectionnés via Google satellite ou Street View 360°. Les images peuvent manquer.",
         curatedPlace:"Lieu de visite",
@@ -2419,7 +2505,9 @@
         'quick-toilets':'quickToilets','quick-transport':'quickTransport','quick-outdoors':'quickOutdoors',
         'reset':'reset','clear':'resetFilters','result-heading':'matches','more-results':'more',
         'back-results':'back','place-kicker':'placeKicker','info-title':'info','street-heading':'street',
-        'street-warning':'streetWarning','street-button':'streetButton','health-heading':'health',
+        'street-warning':'streetWarning','street-button':'streetGoogleButton',
+        'street-satellite-button':'streetSatellite','street-mapillary-button':'streetMapillary',
+        'street-close-button':'streetClose','health-heading':'health',
         'map-info-title':'mapTitle','map-info-sub':'mapHint','legend-title':'legend','legend-yes':'yes',
         'legend-limited':'limited','legend-no':'no','legend-unknown':'unknown','map-meta':'mapLocation',
         'footnote':'attribution'
