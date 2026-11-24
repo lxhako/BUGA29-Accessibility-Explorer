@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import math
 import os
+import sqlite3
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,7 +33,7 @@ from overpass import (  # noqa: E402
 )
 from planning import PILOTS, design_preview  # noqa: E402
 
-ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
+ACCESSIBILITY_TOKEN = ""  # Legacy cloud disabled in Google-first mode.
 MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
 # Browser-only, HTTP-referrer-restricted Maps Embed API key. Never use an
 # unrestricted Google Cloud server key for a client-side iframe.
@@ -274,6 +275,37 @@ def google_embed_config():
         headers={"Cache-Control": "no-store"},
     )
 
+
+# Local estimate of authorized UI Kit actions; not a billing meter.
+GOOGLE_QUERY_LIMIT = min(9000, max(0, int(os.getenv("BUGA_GOOGLE_QUERY_LIMIT", "9000"))))
+
+def google_usage(reserve=False):
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    path = Path(os.getenv("BUGA_GOOGLE_USAGE_DB", str(ROOT / "data" / "google-usage.sqlite3")))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(path, timeout=10) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS usage (month TEXT PRIMARY KEY, count INTEGER NOT NULL)")
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT count FROM usage WHERE month=?", (month,)).fetchone()
+        used = row[0] if row else 0
+        allowed = used < GOOGLE_QUERY_LIMIT
+        if reserve and allowed:
+            used += 1
+            db.execute("INSERT INTO usage VALUES (?, ?) ON CONFLICT(month) DO UPDATE SET count=excluded.count", (month, used))
+        return {"month": month, "used": used, "limit": GOOGLE_QUERY_LIMIT,
+                "remaining": max(0, GOOGLE_QUERY_LIMIT-used), "allowed": allowed}
+
+@app.get("/api/google-usage")
+def get_google_usage():
+    return JSONResponse(google_usage(), headers={"Cache-Control": "no-store"})
+
+@app.post("/api/google-usage/reserve")
+def reserve_google_usage():
+    if not GOOGLE_PLACES_UI_KIT_API_KEY:
+        raise HTTPException(503, "Google Places UI Kit is not configured")
+    usage = google_usage(reserve=True)
+    return JSONResponse(usage, status_code=200 if usage["allowed"] else 429,
+                        headers={"Cache-Control": "no-store"})
 
 @app.get("/api/google-places/config")
 def google_places_config():

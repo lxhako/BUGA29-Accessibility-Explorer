@@ -411,6 +411,16 @@
       *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     }
   </style>
+<style>
+.source-row,.map-info,.map-legend,.demo-location,#rating-label,#rating,#place-rating,#place-hint,#street-mapillary-button,.sidebar-footer .diagnostics {display:none!important}
+.filter-grid{grid-template-columns:1fr!important}
+#google-usage-panel{margin:12px 0;padding:12px;border:1px solid #c4d9da;border-radius:12px;font-size:.85rem}
+#google-usage-panel progress{width:100%;accent-color:#08616a}
+#google-accessibility:not([hidden]){order:-1}
+#google-places-results{min-width:0}
+details.technical-place{margin:12px 0}
+details.technical-place summary{cursor:pointer;font-weight:600}
+</style>
 </head>
 <body>
   <a class="skip-link" href="#explore-panel">Skip map and explore places</a>
@@ -610,12 +620,12 @@
             <div id="place-rating"></div>
           </div>
           <p id="place-hint" class="place-note">Accessibility information is supplied by community data sources and may need independent verification.</p>
-          <div class="detail-card">
+          <details class="detail-card technical-place"><summary>Place information and sources</summary>
             <span class="section-label" id="info-title">PLACE INFORMATION</span>
             <dl id="details" class="detail-grid"></dl>
             <div id="place-links"></div>
             <p class="external-imagery-note" id="google-details-notice">Google imagery may be unavailable near this point. It does not prove accessibility.</p>
-          </div>
+          </details>
           <section id="google-accessibility" class="google-accessibility" hidden
             aria-labelledby="google-places-title">
             <span id="google-places-title" class="google-places-title">Google accessibility information</span>
@@ -645,7 +655,7 @@
           </section>
         </div>
       </section>
-      <div class="sidebar-footer">
+      <div class="sidebar-footer"><details id="google-usage-panel"><summary>Google API usage</summary><p id="google-usage-text" role="status">Loading usage…</p><progress id="google-usage-progress" value="0" max="9000"></progress><p>Estimated queries, not Google billing. Maps Embed is free.</p></details>
         <details class="diagnostics">
           <summary id="health-heading">Data source status</summary>
           <div id="health" class="health" role="status" aria-live="polite"></div>
@@ -1995,7 +2005,7 @@
       const features = filtered.filter(p=>Number.isFinite(p.lon)&&Number.isFinite(p.lat)).map(p=>({
         type:'Feature',
         geometry:{type:'Point',coordinates:[p.lon,p.lat]},
-        properties:{uid:String(p.id),wheelchair:rating(p.wheelchair),name:p.name}
+        properties:{uid:String(p.id),wheelchair:'unknown',name:p.name}
       }));
       map.getSource('places').setData({type:'FeatureCollection',features});
       updateVisitorLocation();
@@ -2100,8 +2110,8 @@
         icon.innerHTML='<svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>';
         const info=elem('span',undefined,button);
         elem('span',place.name,info,'result-name');
-        elem('small',categoryName(place.category)+' · '+t(rating(place.wheelchair)),info,'result-meta');
-        const dot=elem('span',undefined,button,'status-dot '+rating(place.wheelchair));
+        elem('small',categoryName(place.category),info,'result-meta');
+        const dot=elem('span',undefined,button,'status-dot unknown');
         dot.setAttribute('aria-hidden','true');
         button.addEventListener('click',()=>choosePlace(place));
       }
@@ -2116,8 +2126,7 @@
       const access=$('rating').value;
       const sources={osm:$('show-osm').checked,cloud:$('show-cloud').checked};
       filtered=places.filter(p=>
-        (p.sources||[p.source]).some(source=>sources[source]) &&
-        (access==='all'||rating(p.wheelchair)===access) &&
+        (p.sources||[p.source]).includes('osm') &&
         (category==='all'||p.category===category) &&
         matchesQuick(p) &&
         (!nearbyEnabled || (visitorLocation && distanceMeters(visitorLocation,p)<=Number($('nearby-radius').value))) &&
@@ -2422,6 +2431,21 @@
       if(parent)parent.appendChild(element);
       return element;
     }
+    function displayGoogleUsage(data){
+      $('google-usage-text').textContent=data.month+': '+data.used.toLocaleString()+' / '+data.limit.toLocaleString()+' queries';
+      $('google-usage-progress').max=Math.max(1,data.limit);
+      $('google-usage-progress').value=data.used;
+    }
+    async function reserveGoogleQuery(){
+      const response=await fetch('/api/google-usage/reserve',{method:'POST',cache:'no-store'});
+      if(response.status===429){
+        displayGoogleUsage(await response.json());
+        throw Error('Monthly Google query limit reached');
+      }
+      if(!response.ok)throw Error('Google usage protection unavailable');
+      displayGoogleUsage(await response.json());
+    }
+    fetch('/api/google-usage',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(displayGoogleUsage).catch(()=>{$('google-usage-text').textContent='Usage unavailable';});
     async function showGooglePlaces(){
       const place=selected;
       const query=searchPhrase(place,activeRegion);
@@ -2450,7 +2474,7 @@
         googlePlacesElement('gmp-place-address',searchContents);
         googlePlacesElement('gmp-place-accessible-entrance-icon',searchContents);
 
-        search.addEventListener('gmp-select',event=>{
+        search.addEventListener('gmp-select',async event=>{
           if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
           const matchedId=validGoogleSelection(event.place);
           if(!matchedId){
@@ -2459,6 +2483,8 @@
           }
           // The user picks the correct Google business. We never infer an
           // OSM-to-Google identity just from proximity or reuse Google data.
+          try{await reserveGoogleQuery();}catch(error){$('google-places-status').textContent=error.message;return;}
+          if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
           const old=container.querySelector('gmp-place-details');
           if(old)old.remove();
           const details=googlePlacesElement('gmp-place-details',container);
@@ -2479,12 +2505,14 @@
           if(id===googlePlacesRequest)$('google-places-status').textContent=t('placesError');
         });
         // Setting textQuery initiates the Google UI Kit search.
+        await reserveGoogleQuery();
+        if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
         request.textQuery=query;
         container.hidden=false;
         $('google-places-close').hidden=false;
         $('google-places-status').textContent=t('placesChoose');
-      }catch{
-        if(id===googlePlacesRequest)$('google-places-status').textContent=t('placesError');
+      }catch(error){
+        if(id===googlePlacesRequest)$('google-places-status').textContent=error.message||t('placesError');
       }finally{
         if(id===googlePlacesRequest)$('google-places-check').disabled=false;
       }
@@ -2508,7 +2536,6 @@
       $('place-hint').classList.toggle('warning',Boolean(place.conflict));
       $('details').replaceChildren();
       detailRow(t('categoryWord'),categoryName(place.category),$('details'));
-      detailRow(t('status'),t(rating(place.wheelchair)),$('details'));
       detailRow(t('source'),displaySource(place),$('details'));
       detailRow(t('provider'),place.provider,$('details'));
       detailRow(t('licence'),place.license,$('details'));
@@ -2517,15 +2544,12 @@
       if(place.opening_hours)detailRow(t('placeHours'),place.opening_hours,$('details'));
       if(place.cuisine)detailRow(t('placeCuisine'),place.cuisine.replaceAll(';',', '),$('details'));
       if(place.phone)detailRow(t('placePhone'),place.phone,$('details'));
-      if(place.wheelchair_toilet&&place.wheelchair_toilet!=='unknown')
-        detailRow(t('placeAccessibleToilet'),t(rating(place.wheelchair_toilet)),$('details'));
-      if(place.wheelchair_description)detailRow(t('placeAccessNotes'),place.wheelchair_description,$('details'));
       if(Number.isFinite(place.lat)&&Number.isFinite(place.lon)) {
         detailRow(t('coordinates'),place.lat.toFixed(6)+', '+place.lon.toFixed(6),$('details'));
       }
       if (Array.isArray(place.source_records)) {
         for(const record of place.source_records) {
-          detailRow(record.provider,t(rating(record.wheelchair))+' · '+t('dataUpdated')+': '+displayDate(record.updated_at),$('details'));
+          detailRow(record.provider,displayDate(record.updated_at),$('details'));
         }
       }
       $('place-links').replaceChildren();
@@ -2549,9 +2573,10 @@
       }
       $('google-details-notice').textContent=t('googleAvailability');
       const canCheckGoogle=Boolean(searchPhrase(place,activeRegion));
-      $('google-accessibility').hidden=!canCheckGoogle;
+      $('google-accessibility').hidden=false;
+      $('google-places-check').hidden=!canCheckGoogle;
       $('google-places-check').disabled=false;
-      $('google-places-status').textContent='';
+      $('google-places-status').textContent=canCheckGoogle?'':'No Google match can be searched for this unnamed place. Accessibility is unverified.';
       $('street-section').hidden=false;
       $('street-result').replaceChildren();
       $('street-close-button').hidden=true;
@@ -2744,6 +2769,8 @@
         'footnote':'attribution'
       };
       for (const [id,key] of Object.entries(labels)) $(id).textContent=t(key);
+      $('subtitle').textContent=lang==='de'?'Orte entdecken und Barrierefreiheit mit Google prüfen':'Explore places and check accessibility with Google';
+      $('footnote').textContent='© OpenStreetMap contributors (ODbL) · OpenFreeMap · Google';
       $('nearby-heading').textContent=t('nearbyTitle');
       $('nearby-radius-label').textContent=t('nearbyRadius');
       $('locate').textContent=t(locationMode==='gps'&&nearbyEnabled?'refreshLocation':'findNearby');
