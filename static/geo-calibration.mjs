@@ -140,6 +140,8 @@ export function validDraftGeoJSON(input,{center,radiusMeters=5000,maxFeatures=25
       properties:{
         name, surface, gradient_pct:gradient,width_m:width,
         plan_reference:String(props.plan_reference||'DLA_GOA_3_LP_01').slice(0,100),
+        design_entry_id:String(props.design_entry_id||'custom').slice(0,90),
+        notes:String(props.notes||'').slice(0,500),
         verification:'unverified_plan_digitization',
         accessibility:'unknown',
         provenance:'Local manual digitization of supplied design plan',
