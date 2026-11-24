@@ -63,6 +63,41 @@ class CuratedGoogleEmbedTests(unittest.TestCase):
         ):
             self.assertGreaterEqual(HTML.count(key+":"),7)
 
+    def test_google_is_primary_in_place_details_with_explicit_mapillary_option(self):
+        for marker in (
+            'id="street-button"',
+            'id="street-satellite-button"',
+            'id="street-mapillary-button"',
+            'id="street-close-button"',
+            'id="street-external"',
+            "function showGooglePlace(mode)",
+            "function mapillaryPhoto()",
+            "openFeaturedView('streetview')",
+            "showGooglePlace('streetview')",
+            "showGooglePlace('satellite')",
+            "googlePanoramaUrl(place.lat,place.lon)",
+            "googleMapsUrl(place.lat,place.lon,18)",
+            "if(!googleEmbedConfig)await fetchGoogleEmbedConfig()",
+            "const url=embedUrl({",
+            "frame.referrerPolicy='strict-origin-when-cross-origin'",
+            "frame.loading='eager'",
+            "if(id!==imagesRequest||selected!==place)return",
+        ):
+            self.assertIn(marker,HTML)
+        self.assertIn("addEventListener('click',mapillaryPhoto)",HTML)
+        self.assertNotIn("async function photo()",HTML)
+        self.assertNotIn("$('street-button').onclick=photo",HTML)
+        self.assertNotIn("View Mapillary instead</button>\n            <div",HTML)
+
+    def test_google_imagery_details_translated_to_seven_languages(self):
+        for key in (
+            'streetGoogleButton','streetSatellite','streetMapillary',
+            'streetClose','streetExternalGoogle','streetExternalSatellite',
+            'streetGoogleLoading','streetGoogleSetup','streetGoogleNotice',
+            'streetGoogleError','streetGoogleAlternative','streetInvalid'
+        ):
+            self.assertGreaterEqual(HTML.count(key+":"),7)
+
     @unittest.skipUnless(shutil.which("node"),"Node.js not available")
     def test_curated_node_suite(self):
         result=subprocess.run(
