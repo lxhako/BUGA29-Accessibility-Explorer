@@ -66,3 +66,14 @@ Record test date, operating system, browser, device, pass/fail result and any fo
 50. With no Google key, confirm the Google button explains setup and provides an external link without silently fetching Mapillary.
 51. Select a place near Burg Rheinfels and try Mapillary. Confirm it no longer fails with the Bacharach-only boundary error. With no Mapillary token, show a configuration message instead of a server exception.
 52. Test the imagery controls on mobile, at 200% zoom and using a keyboard in all seven languages.
+
+### Google accessibility with Places UI Kit
+
+53. Without a Places UI Kit browser key, choose a named restaurant and click **Check Google accessibility**. Confirm a clear setup message appears without automatically loading Google.
+54. Enable Places UI Kit in Google Cloud, add a restricted `GOOGLE_PLACES_UI_KIT_API_KEY` in local `.env`, restart Uvicorn and hard-refresh the page.
+55. Choose a named business in Bacharach. Confirm Google displays its own selectable search results. Select the *matching* Google business and inspect the Google-controlled detail and accessibility feature widgets.
+56. Confirm Google information does not change the existing OSM wheelchair rating, filtering or any POI marker.
+57. Select another business while a Google request is underway. Confirm previous results disappear and never reappear for the new selection.
+58. Switch to Burg Rheinfels and repeat. Confirm the search phrase uses St. Goar and the old Google UI is cleared.
+59. Select a generic unnamed bench. Confirm Google matching is not offered as if the source had a real business name.
+60. Confirm missing Google accessibility facts do not display as negative or positive OSM ratings. Test keyboard and mobile use.
