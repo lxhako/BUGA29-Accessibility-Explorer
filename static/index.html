@@ -2397,7 +2397,8 @@
         mode,
         lat:place.lat,
         lon:place.lon,
-        language:lang
+        language:lang,
+        radiusMeters:mode==='streetview'?250:80
       });
       if(!url){
         elem('p',t('streetGoogleError'),container,'media-caption');
