@@ -143,11 +143,16 @@ export function initPlanWorkbench({map,onStartMapPick=()=>{}}){
     }
   }
   function removeOverlay(){
+    if(!map.isStyleLoaded())return;
     if(map.getLayer(LAYER_ID))map.removeLayer(LAYER_ID);
     if(map.getSource(SOURCE_ID))map.removeSource(SOURCE_ID);
   }
   function applyOverlay(){
     calibration=null;
+    if(!map.isStyleLoaded()){
+      updateButtons();
+      return;
+    }
     if(!localImageUrl||anchors.length<3||!enabled){
       removeOverlay();
       updateButtons();
@@ -443,6 +448,14 @@ export function initPlanWorkbench({map,onStartMapPick=()=>{}}){
       draftFeatures=validated.features;
       anchors=nextAnchors;
       expectedAssetName=project?String(data.planFilename||'')||null:expectedAssetName;
+      if(assetName&&expectedAssetName&&assetName!==expectedAssetName){
+        localImageUrl=null;
+        assetName=null;
+        byId('plan-image-preview').hidden=true;
+        image.width=1;image.height=1;
+        calibration=null;
+        removeOverlay();
+      }
       stopModes();persist();renderAnchorList();redrawMarks();renderDrafts();
       applyOverlay();
       note('Project imported. Reload the original plan file to redisplay its overlay.');
