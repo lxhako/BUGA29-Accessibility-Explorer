@@ -128,11 +128,12 @@
       border-radius:9px; background:#fff; color:var(--ink); min-height:38px;
       padding:8px; width:100%; font:inherit; }
     .plan-studio input[type=range] { width:100%; accent-color:#6d4294; }
-    .plan-preview-frame { position:relative; width:100%; border:1px dashed #b39cbc;
-      border-radius:10px; overflow:hidden; background:#efebf4; margin-top:8px; }
-    .plan-preview-frame canvas { display:block; width:100%; height:auto; }
-    .plan-preview-frame #plan-workbench-canvas { cursor:crosshair; }
-    .plan-preview-frame #plan-workbench-marks { position:absolute; inset:0;
+    .plan-preview-frame { width:100%; border:1px dashed #b39cbc;
+      border-radius:10px; overflow:auto; max-height:470px; background:#efebf4; margin-top:8px; }
+    .plan-preview-content { position:relative; width:150%; }
+    .plan-preview-content canvas { display:block; width:100%; height:auto; }
+    .plan-preview-content #plan-workbench-canvas { cursor:crosshair; }
+    .plan-preview-content #plan-workbench-marks { position:absolute; inset:0;
       pointer-events:none; }
     .plan-studio-buttons { display:flex; gap:7px; flex-wrap:wrap; margin-top:9px; }
     .plan-studio button { font-size:11px; font-weight:750; background:#fff;
@@ -462,9 +463,14 @@
           </label>
           <div id="plan-image-preview" hidden>
             <p data-plan-i18n="instructions">Click a landmark on the drawing, then click that same landmark on the map. Repeat with at least three well-spaced pairs.</p>
+            <label for="plan-preview-scale"><span data-plan-i18n="zoom">Preview zoom (scroll to inspect details)</span>
+              <input id="plan-preview-scale" type="range" min="100" max="450" step="25" value="150">
+            </label>
             <div class="plan-preview-frame">
-              <canvas id="plan-workbench-canvas" width="1" height="1" aria-label="Click recognizable reference points on your uploaded plan"></canvas>
-              <canvas id="plan-workbench-marks" width="1" height="1" aria-hidden="true"></canvas>
+              <div class="plan-preview-content" id="plan-preview-content">
+                <canvas id="plan-workbench-canvas" width="1" height="1" aria-label="Click recognizable reference points on your uploaded plan"></canvas>
+                <canvas id="plan-workbench-marks" width="1" height="1" aria-hidden="true"></canvas>
+              </div>
             </div>
           </div>
           <p id="plan-workbench-status" class="plan-workbench-status" role="status" aria-live="polite">Choose a local PDF or image. Nothing is uploaded to the server.</p>
