@@ -66,7 +66,7 @@ def overpass_query(region="bacharach"):
 
 async def fetch_osm(region="bacharach"):
     """Query an available public Overpass server and normalize the response."""
-    OVERPASS_DIAGNOSTICS.clear()
+    OVERPASS_DIAGNOSTICS[region] = {}
     async with httpx.AsyncClient(
         headers={"User-Agent": "BUGA29-Accessibility-Student-Project/0.3"}
     ) as client:
@@ -75,10 +75,10 @@ async def fetch_osm(region="bacharach"):
                 client, overpass_query(region), servers=configured_servers()
             )
         except OverpassUnavailable as error:
-            OVERPASS_DIAGNOSTICS["attempts"] = error.attempts
+            OVERPASS_DIAGNOSTICS[region]["attempts"] = error.attempts
             raise
 
-    OVERPASS_DIAGNOSTICS.update(details)
+    OVERPASS_DIAGNOSTICS[region].update(details)
     return [
         record for item in payload["elements"]
         if (record := normalize_osm(item)) is not None
@@ -113,10 +113,11 @@ async def load_places(background=False, region="bacharach"):
     )
     statuses = {provider: dict(store.status.get(f"{provider}:{region}", {"status": "unknown"}))
                 for provider in ("osm", "cloud")}
-    if statuses["osm"].get("status") == "ok" and OVERPASS_DIAGNOSTICS:
-        statuses["osm"].update(OVERPASS_DIAGNOSTICS)
-    elif statuses["osm"].get("status") in ("error", "stale") and OVERPASS_DIAGNOSTICS.get("attempts"):
-        statuses["osm"]["attempts"] = OVERPASS_DIAGNOSTICS["attempts"]
+    diagnostics = OVERPASS_DIAGNOSTICS.get(region, {})
+    if statuses["osm"].get("status") == "ok" and diagnostics:
+        statuses["osm"].update(diagnostics)
+    elif statuses["osm"].get("status") in ("error", "stale") and diagnostics.get("attempts"):
+        statuses["osm"]["attempts"] = diagnostics["attempts"]
     store.status[f"osm:{region}"] = statuses["osm"]
     places = merge_places(osm, cloud)
     warnings = []
