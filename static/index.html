@@ -120,6 +120,9 @@
       border:1px solid #d7b9a8; background:#fff4e9; color:#663d19; }
     .plan-studio label { display:grid; gap:5px; font-size:11px;
       font-weight:750; color:var(--ink-2); }
+    .plan-studio textarea { width:100%; border:1px solid var(--line-strong);
+      border-radius:9px; padding:9px; font:inherit; font-size:12px;
+      color:var(--ink); background:#fff; resize:vertical; }
     .plan-studio input[type=file], .plan-studio input[type=text],
     .plan-studio input[type=number], .plan-studio select { border:1px solid var(--line-strong);
       border-radius:9px; background:#fff; color:var(--ink); min-height:38px;
@@ -503,6 +506,9 @@
               <input id="plan-draft-width" type="number" min="0.1" max="100" step="0.1" placeholder="Unknown">
             </label>
           </div>
+          <label for="plan-draft-notes">Research notes (optional, not validated)
+            <textarea id="plan-draft-notes" rows="2" maxlength="500" placeholder="Observations, questions and source notes"></textarea>
+          </label>
           <div class="plan-studio-buttons">
             <button type="button" id="plan-add-point" aria-pressed="false">Place draft feature</button>
             <button type="button" id="plan-start-path" aria-pressed="false">Trace draft path</button>
