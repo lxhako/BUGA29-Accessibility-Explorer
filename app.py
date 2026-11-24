@@ -30,6 +30,7 @@ from phase1 import (  # noqa: E402
 from overpass import (  # noqa: E402
     OverpassUnavailable, configured_servers, overpass_query as query_overpass,
 )
+from planning import PILOTS, design_preview  # noqa: E402
 
 ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
 MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
@@ -43,25 +44,27 @@ MAPILLARY_URL = "https://graph.mapillary.com/images"
 app = FastAPI(title="BUGA29 Accessibility Explorer", version="0.3.0")
 
 
-def overpass_query():
+def overpass_query(region="bacharach"):
+    config = PILOTS[region]
+    radius, lat, lon = config["radius"], config["lat"], config["lon"]
     return f"""
     [out:json][timeout:25];
     (
-      nwr(around:{RADIUS},{LAT},{LON})["amenity"~"^(restaurant|cafe|fast_food|food_court|bar|pub|biergarten|ice_cream|toilets|parking|bench|drinking_water)$"];
-      nwr(around:{RADIUS},{LAT},{LON})["shop"~"^(bakery|pastry|confectionery|deli|supermarket|greengrocer)$"];
-      nwr(around:{RADIUS},{LAT},{LON})["leisure"~"^(park|playground|garden)$"];
-      nwr(around:{RADIUS},{LAT},{LON})["railway"~"^(station|halt|tram_stop)$"];
-      nwr(around:{RADIUS},{LAT},{LON})["highway"="bus_stop"];
-      nwr(around:{RADIUS},{LAT},{LON})["amenity"="bus_station"];
-      nwr(around:{RADIUS},{LAT},{LON})["amenity"="ferry_terminal"];
-      nwr(around:{RADIUS},{LAT},{LON})["tourism"~"^(information|museum|attraction|hotel|guest_house|hostel)$"];
-      nwr(around:{RADIUS},{LAT},{LON})["historic"="castle"];
+      nwr(around:{radius},{lat},{lon})["amenity"~"^(restaurant|cafe|fast_food|food_court|bar|pub|biergarten|ice_cream|toilets|parking|bench|drinking_water)$"];
+      nwr(around:{radius},{lat},{lon})["shop"~"^(bakery|pastry|confectionery|deli|supermarket|greengrocer)$"];
+      nwr(around:{radius},{lat},{lon})["leisure"~"^(park|playground|garden)$"];
+      nwr(around:{radius},{lat},{lon})["railway"~"^(station|halt|tram_stop)$"];
+      nwr(around:{radius},{lat},{lon})["highway"="bus_stop"];
+      nwr(around:{radius},{lat},{lon})["amenity"="bus_station"];
+      nwr(around:{radius},{lat},{lon})["amenity"="ferry_terminal"];
+      nwr(around:{radius},{lat},{lon})["tourism"~"^(information|museum|attraction|hotel|guest_house|hostel)$"];
+      nwr(around:{radius},{lat},{lon})["historic"="castle"];
     );
     out center;
     """
 
 
-async def fetch_osm():
+async def fetch_osm(region="bacharach"):
     """Query an available public Overpass server and normalize the response."""
     OVERPASS_DIAGNOSTICS.clear()
     async with httpx.AsyncClient(
@@ -69,7 +72,7 @@ async def fetch_osm():
     ) as client:
         try:
             payload, details = await query_overpass(
-                client, overpass_query(), servers=configured_servers()
+                client, overpass_query(region), servers=configured_servers()
             )
         except OverpassUnavailable as error:
             OVERPASS_DIAGNOSTICS["attempts"] = error.attempts
@@ -81,14 +84,15 @@ async def fetch_osm():
         if (record := normalize_osm(item)) is not None
     ]
 
-async def fetch_cloud():
+async def fetch_cloud(region="bacharach"):
+    config = PILOTS[region]
     async with httpx.AsyncClient(
         headers={"User-Agent": "BUGA29-Accessibility-Student-Project/0.3"}
     ) as client:
         response = await request_with_retry(
             client, "GET", CLOUD_URL,
-            params={"appToken": ACCESSIBILITY_TOKEN, "latitude": LAT,
-                    "longitude": LON, "accuracy": RADIUS, "limit": 1000,
+            params={"appToken": ACCESSIBILITY_TOKEN, "latitude": config["lat"],
+                    "longitude": config["lon"], "accuracy": config["radius"], "limit": 1000,
                     "includePlacesWithoutAccessibility": 1,
                     "includeRelated": "source,source.license"},
         )
@@ -101,19 +105,19 @@ async def fetch_cloud():
     ]
 
 
-async def load_places(background=False):
+async def load_places(background=False, region="bacharach"):
     osm, cloud = await asyncio.gather(
-        store.load("osm", fetch_osm, background=background),
-        store.load("cloud", fetch_cloud, configured=bool(ACCESSIBILITY_TOKEN),
-                   background=background),
+        store.load(f"osm:{region}", lambda: fetch_osm(region), background=background),
+        store.load(f"cloud:{region}", lambda: fetch_cloud(region),
+                   configured=bool(ACCESSIBILITY_TOKEN), background=background),
     )
-    statuses = {key: dict(store.status.get(key, {"status": "unknown"}))
-                for key in ("osm", "cloud")}
+    statuses = {provider: dict(store.status.get(f"{provider}:{region}", {"status": "unknown"}))
+                for provider in ("osm", "cloud")}
     if statuses["osm"].get("status") == "ok" and OVERPASS_DIAGNOSTICS:
         statuses["osm"].update(OVERPASS_DIAGNOSTICS)
     elif statuses["osm"].get("status") in ("error", "stale") and OVERPASS_DIAGNOSTICS.get("attempts"):
         statuses["osm"]["attempts"] = OVERPASS_DIAGNOSTICS["attempts"]
-    store.status["osm"] = statuses["osm"]
+    store.status[f"osm:{region}"] = statuses["osm"]
     places = merge_places(osm, cloud)
     warnings = []
     for source, state in statuses.items():
@@ -126,17 +130,34 @@ async def load_places(background=False):
         warnings.append("OpenStreetMap loaded through a backup Overpass server")
     if len(cloud) >= 1000:
         warnings.append("accessibility.cloud returned the first-page limit; results may be incomplete")
-    return {"places": places, "source_status": statuses,
+    return {"region": region, "places": places, "source_status": statuses,
             "warnings": warnings, "updated_at": now_iso(),
             "raw_counts": {"osm": len(osm), "cloud": len(cloud)},
             "duplicates_merged": len(osm) + len(cloud) - len(places)}
 
 
 @app.get("/api/places")
-async def get_places(fast: bool = False):
-    # fast=True returns cached data immediately and refreshes upstream data in
-    # background. The default preserves the blocking response for API consumers.
-    return await load_places(background=fast)
+async def get_places(
+    fast: bool = False,
+    region: str = Query(default="bacharach"),
+):
+    if region not in PILOTS:
+        raise HTTPException(status_code=422, detail="Unknown pilot region")
+    # Background mode gives cached results immediately without blocking the map.
+    return await load_places(background=fast, region=region)
+
+
+@app.get("/api/regions")
+async def get_regions():
+    return {"regions": {key: {**value} for key, value in PILOTS.items()},
+            "default": "bacharach"}
+
+
+@app.get("/api/design-preview")
+async def get_design_preview(region: str = Query(default="st-goar-rheinfels")):
+    if region not in PILOTS:
+        raise HTTPException(status_code=422, detail="Unknown pilot region")
+    return design_preview(region)
 
 
 @app.get("/api/health")
@@ -147,9 +168,9 @@ async def health():
         "pilot": "Bacharach",
         "generated_at": now_iso(),
         "sources": {
-            "osm": {"configured": True, **store.status.get("osm", {"status": "not_requested"})},
+            "osm": {"configured": True, **store.status.get("osm:bacharach", {"status": "not_requested"})},
             "cloud": {"configured": bool(ACCESSIBILITY_TOKEN),
-                      **store.status.get("cloud", {"status": "not_requested"})},
+                      **store.status.get("cloud:bacharach", {"status": "not_requested"})},
             "mapillary": {"configured": bool(MAPILLARY_TOKEN),
                           **store.status.get("mapillary", {"status": "not_requested"})},
         },
