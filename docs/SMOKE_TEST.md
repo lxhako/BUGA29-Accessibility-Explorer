@@ -58,3 +58,11 @@ Record test date, operating system, browser, device, pass/fail result and any fo
 42. Change the selected viewpoint, close the iframe and switch between Bacharach and St. Goar. Confirm the prior iframe disappears and is not retained across regions.
 43. Verify no Google embed loads until a person clicks the satellite or Street View button and that the browser key is restricted to the Maps Embed API and allowed referrers.
 44. Test the curated card on mobile, at 200% zoom and via keyboard navigation in all seven languages.
+45. Select a map place and open Place details. Confirm the main imagery button reads **Google 360° Street View**, with **Google satellite** alongside and **View Mapillary instead** as an alternative.
+46. With a Maps Embed API key configured, click Google Street View. Confirm the iframe opens in Place details and targets the selected place coordinates, not the approximate pilot centre.
+47. Click Google satellite, then switch back to Street View. Only one iframe should be present and the external Google Maps link should follow the selected view.
+48. Click **View Mapillary instead**. Confirm Mapillary is fetched only now, with capture date and distance where available. Switching back to Google removes Mapillary imagery.
+49. Switch rapidly between records or pilot regions during Mapillary retrieval. Confirm no old response can overwrite the new selection.
+50. With no Google key, confirm the Google button explains setup and provides an external link without silently fetching Mapillary.
+51. Select a place near Burg Rheinfels and try Mapillary. Confirm it no longer fails with the Bacharach-only boundary error. With no Mapillary token, show a configuration message instead of a server exception.
+52. Test the imagery controls on mobile, at 200% zoom and using a keyboard in all seven languages.
