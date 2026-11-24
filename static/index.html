@@ -1630,7 +1630,8 @@
     };
     let places = [], filtered = [], selected = null, ready = false, threeD = false, lastStats = null;
     let quickFilter = 'all', visibleLimit = 40, activeTab = 'explore', imagesRequest = 0;
-    let featuredPoints=[], googleEmbedConfig=null, featuredActiveMode=null, featuredRegion='bacharach';
+    let featuredPoints=[], googleEmbedConfig=null, googleEmbedConfigPromise=null,
+      featuredActiveMode=null, featuredRegion='bacharach';
     let visitorLocation = null, nearbyEnabled = false, locationAccuracy = null;
     let locationMode = 'none', demoPickMode = false, gpsRequestVersion = 0;
     const PILOT_CENTER={lat:CENTER[1],lon:CENTER[0]};
@@ -1700,16 +1701,23 @@
       refreshFeaturedLinks();
     }
     async function fetchGoogleEmbedConfig(){
-      try{
-        const response=await fetch('/api/google-embed/config',{cache:'no-store'});
-        if(!response.ok)throw Error('Config unavailable');
-        const config=await response.json();
-        googleEmbedConfig=config.enabled&&typeof config.browser_key==='string'
-          ?config:null;
-      }catch{googleEmbedConfig=null;}
-      if(!featuredActiveMode){
-        $('curated-status').textContent=t(googleEmbedConfig?'curatedReady':'curatedSetup');
-      }
+      // Single request shared by Featured views and Place details. A missing
+      // key is cached for this page; reloading after updating .env retries it.
+      if(googleEmbedConfigPromise)return googleEmbedConfigPromise;
+      googleEmbedConfigPromise=(async()=>{
+        try{
+          const response=await fetch('/api/google-embed/config',{cache:'no-store'});
+          if(!response.ok)throw Error('Config unavailable');
+          const config=await response.json();
+          googleEmbedConfig=config.enabled&&typeof config.browser_key==='string'
+            ?config:null;
+        }catch{googleEmbedConfig=null;}
+        if(!featuredActiveMode){
+          $('curated-status').textContent=t(googleEmbedConfig?'curatedReady':'curatedSetup');
+        }
+        return googleEmbedConfig;
+      })();
+      return googleEmbedConfigPromise;
     }
     function openFeaturedView(mode){
       const place=selectedFeaturedPoint();
