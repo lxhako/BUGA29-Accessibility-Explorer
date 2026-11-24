@@ -340,4 +340,15 @@ def favicon():
 
 @app.get("/", include_in_schema=False)
 def home():
+    return FileResponse(ROOT / "static" / "google-first.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/assets/google-first.mjs", include_in_schema=False)
+def google_first_module():
+    return FileResponse(ROOT / "static" / "google-first.mjs", media_type="text/javascript",
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/legacy", include_in_schema=False)
+def legacy_home():
     return FileResponse(ROOT / "static" / "index.html")
