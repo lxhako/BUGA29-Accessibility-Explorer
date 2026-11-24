@@ -470,6 +470,10 @@ details.technical-place summary{cursor:pointer;font-weight:600}
 .category-key b{display:inline-flex;justify-content:center;align-items:center;width:24px;height:24px;border-radius:50%;color:white;font-size:10px}
 @media(max-width:820px){.category-key{bottom:24px;left:10px}}
 </style>
+<style>
+.google-match-probe{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;pointer-events:none!important}
+#google-places-results{color-scheme:light}
+</style>
 </head>
 <body>
   <a class="skip-link" href="#explore-panel">Skip map and explore places</a>
@@ -722,7 +726,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
     import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs';
     import {googleMapsUrl,googlePanoramaUrl} from '/assets/google-links.mjs';
     import {curatedLocations,embedUrl} from '/assets/curated-google-embed.mjs';
-    import {searchPhrase,validGoogleSelection,loadPlacesUiKit} from '/assets/google-places-uikit.mjs';
+    import {searchPhrase,uniqueNearbyMatch,loadPlacesUiKit} from '/assets/google-places-uikit.mjs';
 
     const $ = id => document.getElementById(id);
     const REGIONS={
@@ -2513,79 +2517,75 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       displayGoogleUsage(await response.json());
     }
     fetch('/api/google-usage',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(displayGoogleUsage).catch(()=>{$('google-usage-text').textContent='Usage unavailable';});
+    let automaticGoogleTimer=null;
     async function showGooglePlaces(){
-      const place=selected;
-      const query=searchPhrase(place,activeRegion);
+      const place=selected,region=activeRegion;
+      const query=searchPhrase(place,region);
       if(!place||!query||$('google-places-check').disabled||!$('google-places-results').hidden)return;
       clearGooglePlaces();
       const id=++googlePlacesRequest;
-      const region=activeRegion;
-      $('google-places-check').disabled=true;
-      $('google-places-status').textContent=t('placesLoading');
+      const current=()=>id===googlePlacesRequest&&place===selected&&region===activeRegion;
+      const status=$('google-places-status');
+      const button=$('google-places-check');
+      const container=$('google-places-results');
+      const unavailable=lang==='de'?'Keine eindeutig zuordenbaren Angaben verfügbar.':'Accessibility information unavailable for this location.';
+      button.disabled=true;
+      status.textContent=lang==='de'?'Barrierefreiheit wird geprüft…':'Checking accessibility…';
+      let timer=null;
+      let search=null;
       try{
         const config=await getGooglePlacesConfig();
-        if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
-        if(!config){
-          $('google-places-status').textContent=t('placesSetup');
-          return;
-        }
+        if(!current())return;
+        if(!config){status.textContent=t('placesSetup');return;}
         await loadPlacesUiKit(config.browser_key,lang);
-        if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
-        const container=$('google-places-results');
-        const search=googlePlacesElement('gmp-place-search',container);
-        search.setAttribute('selectable','');
+        if(!current())return;
+        await reserveGoogleQuery();
+        if(!current())return;
+        search=googlePlacesElement('gmp-place-search',container);
         search.setAttribute('orientation','vertical');
+        search.classList.add('google-match-probe');
+        search.setAttribute('aria-hidden','true');
+        search.inert=true;
         const request=googlePlacesElement('gmp-place-text-search-request',search);
         const searchContents=googlePlacesElement('gmp-place-content-config',search);
         googlePlacesElement('gmp-place-name',searchContents);
-        googlePlacesElement('gmp-place-address',searchContents);
-        googlePlacesElement('gmp-place-accessible-entrance-icon',searchContents);
-
-        let pendingDetail=false, shownId=null;
-        search.addEventListener('gmp-select',async event=>{
-          if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
-          const matchedId=validGoogleSelection(event.place);
-          if(!matchedId){
-            $('google-places-status').textContent=t('placesMismatch');
-            return;
-          }
-          // The user picks the correct Google business. We never infer an
-          // OSM-to-Google identity just from proximity or reuse Google data.
-          if(pendingDetail||shownId===matchedId)return;
-          pendingDetail=true;
-          try{await reserveGoogleQuery();}catch(error){if(id===googlePlacesRequest)$('google-places-status').textContent=error.message;return;}finally{pendingDetail=false;}
-          if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
-          const old=container.querySelector('gmp-place-details');
-          if(old)old.remove();
-          const details=googlePlacesElement('gmp-place-details',container);
-          const target=googlePlacesElement('gmp-place-details-place-request',details);
-          const contents=googlePlacesElement('gmp-place-content-config',details);
-          googlePlacesElement('gmp-place-name',contents);
-          googlePlacesElement('gmp-place-address',contents);
-          googlePlacesElement('gmp-place-accessible-entrance-icon',contents);
-          googlePlacesElement('gmp-place-feature-list',contents);
-          googlePlacesElement('gmp-place-attribution',contents);
-          details.addEventListener('gmp-error',()=>{
-            if(id===googlePlacesRequest){shownId=null;$('google-places-status').textContent=t('placesError');}
-          });
-          shownId=matchedId;
-          target.place=matchedId;
-          $('google-places-status').textContent=t('placesReview');
+        const dlat=35/111320,dlon=35/(111320*Math.max(.1,Math.cos(place.lat*Math.PI/180)));
+        request.locationRestriction={south:place.lat-dlat,north:place.lat+dlat,west:place.lon-dlon,east:place.lon+dlon};
+        request.maxResultCount=5;
+        const matchedId=await new Promise((resolve,reject)=>{
+          search.addEventListener('gmp-load',()=>resolve(uniqueNearbyMatch(place,search.places)),{once:true});
+          search.addEventListener('gmp-error',()=>reject(Error(t('placesError'))),{once:true});
+          timer=setTimeout(()=>reject(Error(t('placesError'))),15000);
+          container.hidden=false;
+          request.textQuery=query;
         });
-        search.addEventListener('gmp-error',()=>{
-          if(id===googlePlacesRequest)$('google-places-status').textContent=t('placesError');
-        });
-        // Setting textQuery initiates the Google UI Kit search.
+        clearTimeout(timer);
+        search.remove();
+        if(!current())return;
+        if(!matchedId){status.textContent=unavailable;container.hidden=true;return;}
         await reserveGoogleQuery();
-        if(id!==googlePlacesRequest||place!==selected||region!==activeRegion)return;
-        request.textQuery=query;
-        container.hidden=false;
-        $('google-places-close').hidden=false;
-        $('google-places-status').textContent=t('placesChoose');
+        if(!current())return;
+        const details=googlePlacesElement('gmp-place-details',container);
+        const target=googlePlacesElement('gmp-place-details-place-request',details);
+        const contents=googlePlacesElement('gmp-place-content-config',details);
+        googlePlacesElement('gmp-place-name',contents);
+        googlePlacesElement('gmp-place-address',contents);
+        googlePlacesElement('gmp-place-accessible-entrance-icon',contents);
+        googlePlacesElement('gmp-place-feature-list',contents);
+        googlePlacesElement('gmp-place-attribution',contents);
+        details.addEventListener('gmp-error',()=>{
+          if(current()){container.replaceChildren();container.hidden=true;status.textContent=t('placesError');button.hidden=false;button.disabled=false;}
+        });
+        target.place=matchedId;
+        status.textContent=lang==='de'?'Möglicher Google-Treffer. Bitte Namen und Adresse beachten.':'Likely Google match. Check the displayed name and address.';
+        button.hidden=true;
+        $('google-places-close').hidden=true;
       }catch(error){
-        if(id===googlePlacesRequest)$('google-places-status').textContent=error.message||t('placesError');
+        if(current()){container.replaceChildren();container.hidden=true;status.textContent=error.message||t('placesError');}
       }finally{
-        if(id===googlePlacesRequest)$('google-places-check').disabled=false;
+        clearTimeout(timer);
+        if(search)search.remove();
+        if(current())button.disabled=false;
       }
     }
     $('google-places-check').addEventListener('click',showGooglePlaces);
@@ -2596,6 +2596,8 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       elem('dd',value??t('unknown'),definitionList);
     }
     function choosePlace(place) {
+      if(selected===place&&activeTab==='details'&&!$('google-places-results').hidden)return;
+      clearTimeout(automaticGoogleTimer);
       clearGooglePlaces();
       selected=place;
       imagesRequest++;
@@ -2666,6 +2668,7 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       animate({center:[place.lon,place.lat],zoom:Math.max(map.getZoom(),16.1)});
       if(window.matchMedia('(max-width:820px)').matches) $('explore-panel').scrollIntoView({behavior:reducedMotion()?'instant':'smooth'});
       $('place-title').focus({preventScroll:true});
+      if(canCheckGoogle)automaticGoogleTimer=setTimeout(()=>{if(selected===place&&activeTab==='details')showGooglePlaces();},400);
     }
     // Google Street View is the default. Mapillary remains optional and
     // never fetches an image unless explicitly selected by the visitor.
@@ -2847,8 +2850,8 @@ details.technical-place summary{cursor:pointer;font-weight:600}
       $('subtitle').textContent=lang==='de'?'Orte entdecken und Barrierefreiheit mit Google prüfen':'Explore places and check accessibility with Google';
       $('footnote').textContent='© OpenStreetMap contributors (ODbL) · OpenFreeMap · Google';
       const visitorWords={
-        en:['Attractions','Parking','Directions in Google Maps','Wheelchair accessibility','Check accessibility','Choose the matching place to see information from Google.','Information may be incomplete. Check the route and entrance before visiting.'],
-        de:['Sehenswürdigkeiten','Parken','Route in Google Maps','Rollstuhlzugänglichkeit','Barrierefreiheit prüfen','Wählen Sie den passenden Ort aus, um Informationen von Google zu sehen.','Angaben können unvollständig sein. Prüfen Sie Weg und Eingang vor dem Besuch.'],
+        en:['Attractions','Parking','Directions in Google Maps','Wheelchair accessibility','Check accessibility','Accessibility details are checked automatically for the selected place.','Information may be incomplete. Check the route and entrance before visiting.'],
+        de:['Sehenswürdigkeiten','Parken','Route in Google Maps','Rollstuhlzugänglichkeit','Barrierefreiheit prüfen','Die Barrierefreiheit des gewählten Ortes wird automatisch geprüft.','Angaben können unvollständig sein. Prüfen Sie Weg und Eingang vor dem Besuch.'],
         el:['Αξιοθέατα','Στάθμευση','Οδηγίες στο Google Maps','Προσβασιμότητα με αμαξίδιο','Έλεγχος προσβασιμότητας','Επιλέξτε το σωστό μέρος για πληροφορίες Google.','Ελέγξτε τη διαδρομή και την είσοδο πριν την επίσκεψη.'],
         sq:['Atraksione','Parkim','Udhëzime në Google Maps','Qasje me karrige me rrota','Kontrollo qasjen','Zgjidh vendin e duhur për informacion nga Google.','Kontrollo rrugën dhe hyrjen para vizitës.'],
         it:['Attrazioni','Parcheggio','Indicazioni su Google Maps','Accessibilità in sedia a rotelle','Verifica accessibilità','Scegli il luogo corretto per le informazioni Google.','Verifica percorso e ingresso prima della visita.'],

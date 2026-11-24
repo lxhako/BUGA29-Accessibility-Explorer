@@ -184,7 +184,7 @@ class FrontendTests(unittest.TestCase):
         for fragment in ("markerCategory(place)", "markerColor", "markerLabel",
                          "place-category-label", 'id="google-usage-progress"',
                          "String(data.used)+'/'+String(data.limit)",
-                         "pendingDetail||shownId===matchedId",
+                         "uniqueNearbyMatch(place,search.places)",
                          "scrollTop=0"):
             self.assertIn(fragment, HTML)
         self.assertNotIn("place.wheelchair_description", HTML)
