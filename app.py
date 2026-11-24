@@ -190,9 +190,13 @@ async def get_streetview(
     if not valid_coords(lat, lon):
         raise HTTPException(400, "Invalid coordinates")
     target = {"lat": lat, "lon": lon}
-    centre = {"lat": LAT, "lon": LON}
-    if distance_m(target, centre) > 3500:
-        raise HTTPException(400, "Location outside the Bacharach pilot area")
+    # Mapillary is an optional fallback for both official pilot areas.
+    # The previous fixed Bacharach-only boundary rejected St. Goar requests.
+    if not any(
+        distance_m(target, {"lat": value["lat"], "lon": value["lon"]}) <= 3500
+        for value in PILOTS.values()
+    ):
+        raise HTTPException(400, "Location outside the BUGA29 pilot areas")
 
     if not MAPILLARY_TOKEN:
         store.status["mapillary"] = {"status": "token_missing", "updated_at": None}
