@@ -20,6 +20,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", override=True)
@@ -396,9 +397,21 @@ def castle_plan():
     return FileResponse(ROOT / "static" / "castle-plan.html")
 
 
+@app.get("/legacy", include_in_schema=False)
+def legacy_map():
+    return FileResponse(ROOT / "static" / "index.html")
+
+
+REACT_DIST = ROOT / "frontend" / "dist"
+if REACT_DIST.is_dir():
+    app.mount("/react-ui", StaticFiles(directory=REACT_DIST, html=True), name="react-ui")
+
+
 @app.get("/map", include_in_schema=False)
 def geographical_map():
-    return FileResponse(ROOT / "static" / "index.html")
+    if (REACT_DIST / "index.html").is_file():
+        return FileResponse(REACT_DIST / "index.html")
+    return legacy_map()
 
 
 @app.get("/", include_in_schema=False)
