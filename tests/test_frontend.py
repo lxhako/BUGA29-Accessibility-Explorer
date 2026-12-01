@@ -198,6 +198,13 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("if(activeRegion!=='st-goar-rheinfels')", HTML)
         self.assertIn("source=data?.source", HTML)
 
+    def test_research_scope_labels(self):
+        self.assertIn('Bacharach (research pilot)', HTML)
+        self.assertIn('St. Goar · Burg Rheinfels (exploratory preview)', HTML)
+        self.assertIn("const regionLabels=researchRegions[lang]||researchRegions.en;", HTML)
+        for language in ("en", "de", "el", "sq", "it", "es", "fr"):
+            self.assertIn(language + ":[", HTML.split("const researchRegions = {", 1)[1].split("};", 1)[0])
+
     def test_rheinfels_warning_translated_in_seven_languages(self):
         for key in (
             'pilotRegion', 'designTitle', 'designNotice',
