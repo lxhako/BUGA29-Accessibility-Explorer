@@ -3014,7 +3014,7 @@
       $('draft-plan-notice').hidden=!visible;
       if(visible)$('draft-plan-notice').textContent='EXPERIMENTAL ALIGNMENT · independent check '+draftPlan.check_error_m.toFixed(2)+' m · not field verified · not for navigation';
       if(!map.getLayer('draft-plan-raster'))return;
-      for(const id of ['draft-plan-raster','draft-plan-markers','draft-plan-labels'])map.setLayoutProperty(id,'visibility',visible?'visible':'none');
+      for(const id of ['draft-plan-raster','draft-plan-markers','draft-plan-labels'])if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');
       for(const id of standardDraftHidden)if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'none':'visible');
     }
     function addDraftPlanLayers(){
