@@ -467,7 +467,7 @@
           <button id="mode-3d" type="button" aria-pressed="false">3D</button>
         </div>
         <button type="button" id="reset" class="map-action">Reset view</button>
-        <button type="button" id="draft-plan-toggle" class="map-action" aria-expanded="false" hidden>Map layers</button>
+        <button type="button" id="draft-plan-toggle" class="map-action" aria-expanded="true" aria-controls="unified-layers" hidden>Map layers</button>
         <button type="button" id="pick-map-coordinate" class="map-action" aria-pressed="false" hidden>Pick coordinates</button>
         <input id="picked-map-coordinate" aria-label="Picked latitude and longitude" readonly hidden style="width:185px;max-width:100%;font-size:12px;padding:8px;border:1px solid #9db8b9;border-radius:8px">
         <details class="map-external" id="google-imagery-menu-wrap">
@@ -524,12 +524,15 @@
             <label><input id="unified-enabled" type="checkbox" checked disabled><span data-draft-label="enabled">Architectural accessibility overlay</span></label>
             <label><input id="unified-routes" type="checkbox" checked disabled><span class="draft-swatch blue"></span><span data-draft-label="routes">Candidate accessible paths</span></label>
             <label><input id="unified-barriers" type="checkbox" checked disabled><span class="draft-swatch red"></span><span data-draft-label="barriers">Potential barriers</span></label>
+            <label><input id="unified-gradients" type="checkbox" disabled><span data-draft-label="gradients">Documented slope labels (with annotations)</span></label>
             <label><input id="unified-outlines" type="checkbox" checked disabled><span data-draft-label="outlines">Highlighted area outlines</span></label>
             <label><input id="unified-labels" type="checkbox" checked disabled><span data-draft-label="labels">Numbered source annotations</span></label>
             <label><input id="unified-image" type="checkbox" disabled><span data-draft-label="image">Original audit drawing (includes painted routes)</span></label>
             <label><input id="unified-poi" type="checkbox" checked><span data-draft-label="poi">Community POI markers</span></label>
             <label><input id="audit-boundary" type="checkbox" checked><span data-draft-label="boundary">Approximate 300 m research boundary</span></label>
           </div>
+          <label for="unified-area" data-draft-label="area">Audit detail area</label>
+          <select id="unified-area" disabled aria-label="Audit detail area" style="width:100%;margin:5px 0 8px;padding:8px;border:1px solid var(--line);border-radius:8px"><option value="overview">Overview</option></select>
           <button type="button" class="secondary-button" id="unified-focus" data-draft-label="focus" disabled>Focus on castle</button>
           <div id="unified-evidence" class="draft-evidence" role="status" aria-live="polite"></div>
           <details id="unified-feature-list">
@@ -540,11 +543,12 @@
             <summary data-draft-label="research">Research tools and source drawings</summary>
             <p class="plan-source" data-draft-label="researchNote">The other audit pages and calibration controls remain available for research. They are not required to use the map.</p>
             <a href="/castle-plan" data-draft-label="openSource">Open source drawings and alignment tools</a>
+            <p><a href="/map?research=1" lang="en">Developer map tools</a></p>
           </details>
         </details>
         <details id="audit-panel" class="rheinfels-plan" hidden lang="en">
           <summary>Burg Rheinfels · Accessibility audit</summary>
-          <p class="plan-alert">Plan evidence only. Detailed audit records remain unpositioned unless shown as overview annotations on the map. No field verification.</p>
+          <p class="plan-alert">Plan evidence only. Numbered overview and detail annotations have approximate map positions. Unnumbered route legends remain descriptive only. No field verification.</p>
           <p id="audit-stats" role="status" aria-live="polite"></p>
           <p id="audit-source" class="plan-source"></p>
           <label for="audit-area">Audit area</label>
@@ -2120,7 +2124,7 @@
     function updateBasemapPoiVisibility() {
       if(!map.isStyleLoaded())return;
       const active=quickFilter!=='all'||$('category').value!=='all'
-        ||$('rating').value!=='all'||$('search').value.trim()!=='';
+        ||$('rating').value!=='all'||$('search').value.trim()!==''||(draftEnabled()&&!$('unified-poi').checked);
       for(const layer of map.getStyle().layers||[]) {
         if(layer.type!=='symbol')continue;
         const sourceLayer=String(layer['source-layer']||'').toLowerCase();
@@ -3035,22 +3039,32 @@
       es:{layers:'Capas del mapa del castillo',enabled:'Accesibilidad arquitectónica',routes:'Rutas potencialmente accesibles',barriers:'Posibles barreras',outlines:'Contornos de áreas',labels:'Anotaciones numeradas',image:'Plano original (con rutas)',poi:'Lugares de la comunidad',boundary:'Área de investigación 300 m (aproximada)',focus:'Centrar el castillo',records:'Anotaciones y tramos',research:'Herramientas de investigación y planos',researchNote:'Los planos adicionales y la calibración son para investigación.',openSource:'Abrir planos y calibración',warning:'BORRADOR · Alineación visual aproximada · Sin verificar in situ · No apto para navegación',missing:'Los planos locales faltan o no coinciden. El mapa de la comunidad sigue disponible.',loading:'Cargando planos…',inspect:'Selecciona una línea, un punto numerado o una anotación.',source:'Fuente',page:'Página PDF',trace:'Tramo trazado',outline:'Contorno de área',manual:'Calibración manual',visual:'Desviación del control visual',mapLayers:'Capas',notAccuracy:'La desviación no es precisión topográfica.',sourceNote:'El texto de la fuente está en el idioma original.'},
       fr:{layers:'Couches du plan du château',enabled:'Accessibilité architecturale',routes:'Parcours potentiellement accessibles',barriers:'Obstacles potentiels',outlines:'Contours des zones',labels:'Annotations numérotées',image:'Plan original (avec parcours)',poi:'Lieux communautaires',boundary:'Zone de recherche 300 m (approximative)',focus:'Centrer le château',records:'Annotations et tronçons',research:'Outils de recherche et plans',researchNote:'Les autres plans et le calage sont destinés à la recherche.',openSource:'Ouvrir les plans et le calage',warning:'BROUILLON · Calage visuel approximatif · Non vérifié sur place · Pas pour la navigation',missing:'Les plans locaux sont absents ou ne correspondent pas. La carte communautaire reste disponible.',loading:'Chargement des plans…',inspect:'Sélectionnez une ligne, un point numéroté ou une annotation.',source:'Source',page:'Page PDF',trace:'Tronçon retracé',outline:'Contour de zone',manual:'Calage manuel',visual:'Écart du contrôle visuel',mapLayers:'Couches',notAccuracy:'Cet écart ne constitue pas une précision topographique.',sourceNote:'Le texte source est dans sa langue originale.'}
     };
-    const dw=key=>(DRAFT_WORDS[lang]||DRAFT_WORDS.en)[key]||DRAFT_WORDS.en[key];
+    const DRAFT_AREA_WORDS={
+      en:{area:'Audit detail area',overview:'Overview',allAreas:'All audit areas',gradients:'Documented slope labels (with annotations)',omitted:'Some detail sheets could not be registered',registered:'Registered audit sheets'},
+      de:{area:'Detailbereich der Analyse',overview:'Übersicht',allAreas:'Alle Prüfbereiche',gradients:'Dokumentierte Neigungen (mit Markierungen)',omitted:'Einige Detailpläne konnten nicht ausgerichtet werden',registered:'Ausgerichtete Prüfpläne'},
+      el:{area:'Περιοχή λεπτομέρειας',overview:'Επισκόπηση',allAreas:'Όλες οι περιοχές',gradients:'Καταγεγραμμένες κλίσεις (με σημειώσεις)',omitted:'Ορισμένα σχέδια δεν ευθυγραμμίστηκαν',registered:'Ευθυγραμμισμένα σχέδια'},
+      sq:{area:'Zona e detajuar',overview:'Përmbledhje',allAreas:'Të gjitha zonat',gradients:'Pjerrësi të dokumentuara (me shënime)',omitted:'Disa plane nuk u përshtatën',registered:'Planet e përshtatura'},
+      it:{area:'Area di dettaglio',overview:'Panoramica',allAreas:'Tutte le aree',gradients:'Pendenze documentate (con annotazioni)',omitted:'Alcuni disegni non sono stati allineati',registered:'Disegni allineati'},
+      es:{area:'Área de detalle',overview:'Vista general',allAreas:'Todas las áreas',gradients:'Pendientes documentadas (con anotaciones)',omitted:'Algunos planos no se alinearon',registered:'Planos alineados'},
+      fr:{area:'Zone détaillée',overview:'Vue générale',allAreas:'Toutes les zones',gradients:'Pentes documentées (avec annotations)',omitted:'Certains plans n’ont pas été alignés',registered:'Plans calés'}
+    };
+    const dw=key=>(DRAFT_WORDS[lang]||DRAFT_WORDS.en)[key]||(DRAFT_AREA_WORDS[lang]||DRAFT_AREA_WORDS.en)[key]||DRAFT_WORDS.en[key]||DRAFT_AREA_WORDS.en[key];
     let draftPlan=null,draftLoading=true,draftSelected=null,draftPopup=null;
     const standardDraftHidden=['clusters','cluster-count','place-halo','place-points','selected-ring'];
     const planKinds=['route','barrier'];
     const validMethods=['manual_overview_raster_trace','extracted_pdf_label','extracted_pdf_highlight_outline'];
     const draftFeatureLayers=planKinds.flatMap(k=>['draft-'+k+'-markers','draft-'+k+'-line','draft-'+k+'-outline']);
-    const draftControls=['unified-enabled','unified-routes','unified-barriers','unified-outlines','unified-labels','unified-image','unified-focus'];
+    const draftControls=['unified-enabled','unified-routes','unified-barriers','unified-outlines','unified-labels','unified-gradients','unified-image','unified-area','unified-focus'];
     function validUnifiedPlan(value){
       if(value?.version!==1||value.verification!=='unverified_draft_alignment'||value.preview_allowed!==true||
         !Number.isFinite(value.check_error_m)||value.check_error_m<0||value.check_error_m>10||
         !Array.isArray(value.corners)||value.corners.length!==4||!value.corners.every(validDraftCoord)||
         value.features?.type!=='FeatureCollection'||!Array.isArray(value.features.features)||value.features.features.length>200)return false;
+      if(!value.manual&&(!Array.isArray(value.areas)||value.areas.length<1||value.areas.length>8||!value.areas.every(a=>typeof a.id==='string'&&typeof a.title==='string'&&Array.isArray(a.corners)&&a.corners.length===4&&a.corners.every(validDraftCoord))))return false;
       return value.features.features.every(f=>{
         const p=f.properties,g=f.geometry;
         if(f.type!=='Feature'||!p||!g||!planKinds.includes(p.kind)||!validMethods.includes(p.method)||
-          typeof p.id!=='string'||typeof p.note!=='string'||typeof p.source!=='string'||p.verification!=='unverified_draft_alignment')return false;
+          typeof p.id!=='string'||typeof p.note!=='string'||typeof p.source!=='string'||p.verification!=='unverified_draft_alignment'||typeof p.area!=='string')return false;
         return g.type==='Point'?p.method==='extracted_pdf_label'&&validDraftCoord(g.coordinates):
           g.type==='LineString'&&p.method!=='extracted_pdf_label'&&Array.isArray(g.coordinates)&&g.coordinates.length>=2&&g.coordinates.length<=2000&&g.coordinates.every(validDraftCoord);
       });
@@ -3060,7 +3074,7 @@
       try{
         const v=JSON.parse(sessionStorage.getItem('rheinfels-draft-alignment-v1'));
         if(!Array.isArray(v?.markers)||v.markers.length>100)return null;
-        const value={...v,manual:true,source:'Rheinfels audit overview',features:{type:'FeatureCollection',features:v.markers.map(m=>({type:'Feature',geometry:{type:'Point',coordinates:m.coordinates},properties:{id:m.id,kind:m.kind,note:m.note,source:'Rheinfels audit overview',page:1,method:'extracted_pdf_label',verification:'unverified_draft_alignment'}}))}};
+        const value={...v,manual:true,source:'Rheinfels audit overview',features:{type:'FeatureCollection',features:v.markers.map(m=>({type:'Feature',geometry:{type:'Point',coordinates:m.coordinates},properties:{id:m.id,kind:m.kind,note:m.note,source:'Rheinfels audit overview',page:1,method:'extracted_pdf_label',area:'overview',area_title:'Overview',label:m.id,gradient_label:'',verification:'unverified_draft_alignment'}}))}};
         return validUnifiedPlan(value)?value:null;
       }catch{return null;}
     }
@@ -3068,11 +3082,20 @@
     function layerVisible(id,visible){if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');}
     function draftKindEnabled(k){return $(k==='route'?'unified-routes':'unified-barriers').checked;}
     function evidenceTitle(p){return p.id+' · '+dw(p.kind==='route'?'routes':'barriers');}
+    const draftScope=()=>$('unified-area').value||'overview';
+    const inDraftScope=p=>draftScope()==='all'||p.area===draftScope();
+    function draftFilter(kind,method,scoped=true,gradient=false){
+      const filter=['all',['==',['geometry-type'],method==='extracted_pdf_label'?'Point':'LineString'],['==',['get','kind'],kind],['==',['get','method'],method]];
+      if(scoped&&draftScope()!=='all')filter.push(['==',['get','area'],draftScope()]);
+      if(gradient)filter.push(['!=',['coalesce',['get','gradient_label'],''],'']);
+      return filter;
+    }
     function renderDraftEvidence(){
       const box=$('unified-evidence');box.replaceChildren();
       if(!draftSelected){elem('p',dw('inspect'),box);return;}
       const p=draftSelected;
       elem('strong',evidenceTitle(p),box);
+      if(p.area_title)elem('p',p.area_title,box,'plan-source');
       if(p.method!=='extracted_pdf_label')elem('p',dw(p.method==='manual_overview_raster_trace'?'trace':'outline'),box,'plan-source');
       const note=elem('p',p.note,box);note.lang='en';
       elem('p',dw('source')+': '+p.source+' · '+dw('page')+' '+p.page,box,'plan-source');
@@ -3081,7 +3104,7 @@
     function renderDraftRecords(){
       const list=$('unified-records');list.replaceChildren();
       if(!draftPlan||!$('unified-enabled').checked)return;
-      const records=draftPlan.features.features.filter(f=>f.properties.method!=='extracted_pdf_highlight_outline'&&draftKindEnabled(f.properties.kind)&&
+      const records=draftPlan.features.features.filter(f=>f.properties.method!=='extracted_pdf_highlight_outline'&&draftKindEnabled(f.properties.kind)&&inDraftScope(f.properties)&&
         (f.geometry.type!=='Point'||$('unified-labels').checked));
       records.sort((a,b)=>Number(b.geometry.type==='Point')-Number(a.geometry.type==='Point')||a.properties.id.localeCompare(b.properties.id));
       for(const f of records){
@@ -3101,9 +3124,17 @@
       $('draft-plan-toggle').textContent=dw('mapLayers');
       for(const el of $('unified-layers').querySelectorAll('[data-draft-label]'))el.textContent=dw(el.dataset.draftLabel);
       for(const id of draftControls)$(id).disabled=!draftPlan;
-      if(draftPlan?.manual){$('unified-outlines').disabled=true;}
+      if(draftPlan?.manual){$('unified-outlines').disabled=true;$('unified-area').disabled=true;$('unified-gradients').disabled=true;}
+      const areaSelect=$('unified-area'),prior=areaSelect.value;
+      areaSelect.replaceChildren(new Option(dw('overview'),'overview'));
+      if(draftPlan?.areas?.length>1){
+        areaSelect.add(new Option(dw('allAreas'),'all'));
+        for(const area of draftPlan.areas.filter(a=>a.id!=='overview'))areaSelect.add(new Option(area.title,area.id));
+      }
+      areaSelect.value=Array.from(areaSelect.options).some(o=>o.value===prior)?prior:'overview';
+      areaSelect.setAttribute('aria-label',dw('area'));
       $('unified-status').textContent=draftPlan?
-        dw('warning')+' · '+(draftPlan.manual?dw('manual'):dw('visual'))+' '+draftPlan.check_error_m.toFixed(2)+' m. '+dw('notAccuracy')+' '+dw('sourceNote'):
+        dw('warning')+' · '+(draftPlan.manual?dw('manual'):dw('visual'))+' '+draftPlan.check_error_m.toFixed(2)+' m. '+dw('notAccuracy')+' '+dw('sourceNote')+(draftPlan.areas?' '+dw('registered')+': '+draftPlan.areas.length+'/8.':'')+(draftPlan.omitted_areas?.length?' '+dw('omitted')+': '+draftPlan.omitted_areas.join(', ')+'.':''):
         dw(draftLoading?'loading':'missing');
       renderDraftEvidence();
       renderDraftRecords();
@@ -3122,17 +3153,24 @@
         layerVisible('draft-'+k+'-outline',visible&&$('unified-outlines').checked);
         layerVisible('draft-'+k+'-markers',visible&&$('unified-labels').checked);
         layerVisible('draft-'+k+'-labels',visible&&$('unified-labels').checked);
+        layerVisible('draft-'+k+'-gradients',visible&&$('unified-labels').checked&&$('unified-gradients').checked);
+        for(const [suffix,method,gradient] of [['outline','extracted_pdf_highlight_outline',false],['markers','extracted_pdf_label',false],['labels','extracted_pdf_label',false],['gradients','extracted_pdf_label',true]]){
+          const id='draft-'+k+'-'+suffix;
+          if(map.getLayer(id))map.setFilter(id,draftFilter(k,method,true,gradient));
+        }
       }
-      if(region&&on)$('map-info-sub').textContent=dw('enabled');
-      if(draftSelected&&(!on||!draftKindEnabled(draftSelected.kind)||(draftSelected.method==='extracted_pdf_label'&&!$('unified-labels').checked)||(draftSelected.method==='extracted_pdf_highlight_outline'&&!$('unified-outlines').checked))){
+      if(region)$('map-info-sub').textContent=dw(on?'enabled':'boundary');
+      if(draftSelected&&(!on||!draftKindEnabled(draftSelected.kind)||(draftSelected.method!=='manual_overview_raster_trace'&&!inDraftScope(draftSelected))||(draftSelected.method==='extracted_pdf_label'&&!$('unified-labels').checked)||(draftSelected.method==='extracted_pdf_highlight_outline'&&!$('unified-outlines').checked))){
         draftSelected=null;draftPopup?.remove();draftPopup=null;
       }
       renderDraftPanel();
+      updateBasemapPoiVisibility();
     }
     function focusDraft(){
       if(!draftPlan||activeRegion!=='st-goar-rheinfels')return;
       const bounds=new maplibregl.LngLatBounds();
-      for(const c of draftPlan.corners)bounds.extend(c);
+      const area=draftPlan.areas?.find(a=>a.id===draftScope());
+      for(const c of area?.corners||draftPlan.corners)bounds.extend(c);
       map.fitBounds(bounds,{padding:48,maxZoom:19,duration:reducedMotion()?0:450,bearing:threeD?-17:0,pitch:threeD?54:0});
     }
     function showDraftEvidence(p,coordinates){
@@ -3167,16 +3205,17 @@
         map.addSource('draft-plan-features',{type:'geojson',data:value.features});
         for(const k of planKinds){
           const color=k==='route'?'#1262d8':'#c63136';
-          const trace=['all',['==',['geometry-type'],'LineString'],['==',['get','kind'],k],['==',['get','method'],'manual_overview_raster_trace']];
-          const outline=['all',['==',['geometry-type'],'LineString'],['==',['get','kind'],k],['==',['get','method'],'extracted_pdf_highlight_outline']];
-          const point=['all',['==',['geometry-type'],'Point'],['==',['get','kind'],k]];
+          const trace=draftFilter(k,'manual_overview_raster_trace',false);
+          const outline=draftFilter(k,'extracted_pdf_highlight_outline');
+          const point=draftFilter(k,'extracted_pdf_label');
           map.addLayer({id:'draft-'+k+'-outline',type:'line',source:'draft-plan-features',filter:outline,layout:{visibility:'none','line-join':'round'},paint:{'line-color':color,'line-width':1.7,'line-opacity':.65}});
           map.addLayer({id:'draft-'+k+'-casing',type:'line',source:'draft-plan-features',filter:trace,layout:{visibility:'none','line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':7,'line-opacity':.9}});
           const paint={'line-color':color,'line-width':4.5,'line-opacity':.95};
           if(k==='barrier')paint['line-dasharray']=[2.5,1.3];
           map.addLayer({id:'draft-'+k+'-line',type:'line',source:'draft-plan-features',filter:trace,layout:{visibility:'none','line-cap':'round','line-join':'round'},paint});
           map.addLayer({id:'draft-'+k+'-markers',type:'circle',source:'draft-plan-features',filter:point,layout:{visibility:'none'},paint:{'circle-radius':11,'circle-color':color,'circle-stroke-width':2,'circle-stroke-color':'white'}});
-          map.addLayer({id:'draft-'+k+'-labels',type:'symbol',source:'draft-plan-features',filter:point,layout:{visibility:'none','text-field':['get','id'],'text-size':10,'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'white'}});
+          map.addLayer({id:'draft-'+k+'-labels',type:'symbol',source:'draft-plan-features',filter:point,layout:{visibility:'none','text-field':['get','label'],'text-size':10,'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'white'}});
+          map.addLayer({id:'draft-'+k+'-gradients',type:'symbol',source:'draft-plan-features',filter:draftFilter(k,'extracted_pdf_label',true,true),layout:{visibility:'none','text-field':['get','gradient_label'],'text-size':11,'text-offset':[0,1.7],'text-allow-overlap':false},paint:{'text-color':'#263743','text-halo-color':'white','text-halo-width':2}});
         }
         draftPlan=value;
         $('unified-enabled').checked=true;
@@ -3194,9 +3233,13 @@
     $('unified-layers').addEventListener('toggle',()=>{$('draft-plan-toggle').setAttribute('aria-expanded',String($('unified-layers').open));});
     for(const id of draftControls.filter(id=>id!=='unified-focus').concat('unified-poi'))$(id).addEventListener('change',updateDraftVisibility);
     $('unified-focus').addEventListener('click',focusDraft);
+    $('unified-area').addEventListener('change',()=>{if(draftEnabled())focusDraft();});
     map.on('click',e=>{const f=draftHit(e.point);if(f)showDraftEvidence(f.properties,f.geometry.type==='Point'?f.geometry.coordinates:[e.lngLat.lng,e.lngLat.lat]);});
-    map.on('mousemove',e=>{if(!coordinatePicking&&!demoPickMode)map.getCanvas().style.cursor=draftHit(e.point)?'pointer':'';});
-    $('pick-map-coordinate').hidden=!localPlanHost||!new URLSearchParams(location.search).has('research');
+    let draftHover=false;
+    map.on('mousemove',e=>{if(coordinatePicking||demoPickMode)return;const hit=Boolean(draftHit(e.point));if(hit)map.getCanvas().style.cursor='pointer';else if(draftHover)map.getCanvas().style.cursor='';draftHover=hit;});
+    const researchMode=new URLSearchParams(location.search).has('research');
+    $('pick-map-coordinate').hidden=!localPlanHost||!researchMode;
+    $('demo-location').hidden=!researchMode;
     $('pick-map-coordinate').addEventListener('click',()=>{
       if(demoPickMode)exitDemoPick();
       coordinatePicking=!coordinatePicking;
