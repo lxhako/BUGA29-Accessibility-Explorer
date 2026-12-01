@@ -4,7 +4,7 @@ Interactive multilingual 2D/3D accessibility web application for Burg Rheinfels 
 
 ## Research focus (proposed)
 
-Burg Rheinfels in St. Goar is the proposed primary research and evaluation pilot and default frontend location. Bacharach remains a secondary demonstration outside current evaluation. Existing API defaults remain backward compatible. See [research direction and methodology](docs/RESEARCH_DIRECTION.md) for the proposed research question, stakeholder interviews, requirement traceability and backlog priorities. User research and field validation are pending.
+Burg Rheinfels in St. Goar is the proposed primary research and evaluation pilot and default frontend location. Bacharach remains a secondary demonstration outside current evaluation. Existing API defaults remain backward compatible. Rheinfels provider searches and returned POIs are restricted to an approximate 300 m circle around 50.1543, 7.7046. Radius-specific cache keys prevent reuse of the former 1,700 m results. This is not a surveyed site boundary; surrounding-area mode remains future work. See [research direction and methodology](docs/RESEARCH_DIRECTION.md) for the proposed research question, stakeholder interviews, requirement traceability and backlog priorities. User research and field validation are pending.
 
 ## Current features
 
