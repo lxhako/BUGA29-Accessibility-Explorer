@@ -14,6 +14,10 @@ Recruit volunteers with diverse accessibility needs only after obtaining informe
 3. Inspect a selected place and locate its data source.
 4. Switch to German and back to English.
 5. Use keyboard-only navigation to access place details and image controls.
+6. In the unified Rheinfels map, distinguish a red potential barrier from a blue candidate route and identify the unverified status.
+7. Select a detail area and find a documented slope or stair annotation with its PDF source page.
+8. Enable community POIs and compare their reported accessibility with the separate architectural evidence.
+9. Identify what information is missing before deciding whether a visit or route is suitable. Do not ask participants to navigate an unverified physical route.
 
 ## Evaluation
 
