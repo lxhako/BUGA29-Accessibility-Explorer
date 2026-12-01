@@ -205,6 +205,15 @@ class FrontendTests(unittest.TestCase):
                        "research-boundary-line", "Not field verified"):
             self.assertIn(marker, HTML)
 
+    def test_unified_map_layers_and_detail_scope(self):
+        for marker in ('id="unified-layers"', 'id="unified-area"', 'id="unified-gradients"',
+                       'id="unified-poi"', 'id="unified-image"', 'id="unified-evidence"',
+                       "/api/local-plan/unified", "manual_overview_raster_trace",
+                       "extracted_pdf_highlight_outline", "function draftHit(point)",
+                       "function focusDraft()", "function draftFilter(",
+                       "unverified_draft_alignment", "DRAFT_AREA_WORDS"):
+            self.assertIn(marker, HTML)
+
     def test_research_scope_labels(self):
         self.assertIn('Bacharach (exploratory preview)', HTML)
         self.assertIn('St. Goar · Burg Rheinfels (research pilot)', HTML)
