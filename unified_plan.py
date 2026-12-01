@@ -38,6 +38,48 @@ TRACES = (
 )
 
 
+
+# SIFT mutual feature matching + RANSAC affine fit on the actual local audit
+# images. 25% of mutual matches were held out before fitting. The matrices
+# map normalized detail-image coordinates to the 817 x 900 overview preview.
+# The sub-pixel residuals measure ONLY relative image registration, not
+# geographical accuracy. Do not treat these as surveyed positions.
+DETAIL_REGISTRATIONS = (
+    ("audit-01", 888.0597, 855.5130, 3, 4,
+     ((211.597983, -0.013642, 258.453960), (-0.004720, 203.849704, 292.191049)),
+     (489, 528, 161, 175, .238)),
+    ("audit-02", 888.0597, 888.0597, 5, 10,
+     ((192.374023, .009632, 277.660921), (-.007665, 192.399693, 215.391296)),
+     (505, 544, 170, 181, .276)),
+    ("audit-03", 888.0597, 729.0517, 4, 4,
+     ((257.784348, .021354, 431.572890), (-.028920, 211.688504, 346.126836)),
+     (478, 519, 150, 173, .310)),
+    ("audit-04", 888.0597, 852.5373, 4, 5,
+     ((230.826982, -.030963, 420.034378), (-.048595, 221.548422, 191.523479)),
+     (392, 425, 127, 141, .284)),
+    ("audit-05", 759.5745, 1190.0, 4, 7,
+     ((216.022779, -.004922, 92.225161), (.001715, 338.404441, 180.550573)),
+     (467, 471, 153, 157, .006)),
+    ("audit-06", 888.0597, 715.7774, 4, 5,
+     ((496.097129, .020963, 335.455960), (-.023306, 399.828874, 515.460492)),
+     (1421, 1491, 472, 496, .327)),
+    ("audit-07", 888.0597, 718.9055, 4, 8,
+     ((465.266376, -.017431, 189.404209), (-.063216, 376.648054, 19.414919)),
+     (788, 833, 260, 277, .252)),
+)
+
+
+def gradient_label(note):
+    """Only copy explicitly documented percentages; do not infer slope grades."""
+    values = re.findall(r"(\d+(?:[.,]\d+)?(?:[–-]\d+(?:[.,]\d+)?)?)\s*%", str(note))
+    return " / ".join(value + "%" for value in values)
+
+
+def relative_geo(x, y, width, height, matrix):
+    u, v = x / width, y / height
+    return geo(*(row[0] * u + row[1] * v + row[2] for row in matrix))
+
+
 def crop_geo(x, y):
     """Approximate north-up screenshot pixels to longitude and latitude."""
     px, py = x / 2, y / 2 + 160
@@ -89,48 +131,91 @@ def build_unified_draft(manifest):
     if len(sheet.get("shapes", [])) != 28:
         raise ValueError("Audit overview highlights do not match the registration")
 
-    def pdf_geo(x, y):
-        x, y = float(x), float(y)
-        if not math.isfinite(x) or not math.isfinite(y) or not (-.1 <= x <= width+.1 and -.1 <= y <= height+.1):
-            raise ValueError("Invalid source drawing position")
-        return geo(x * PREVIEW_SIZE[0] / width, y * PREVIEW_SIZE[1] / height)
-
-    def feature(ident, kind, geometry_type, coordinates, note, method):
+    def feature(ident, kind, geometry_type, coordinates, note, method, area="overview",
+                page=1, title="Overview", label=None):
         if kind not in {"barrier", "route"}:
             raise ValueError("Unknown source annotation kind")
         return {
             "type": "Feature", "id": ident,
-            "properties": {"id": ident, "kind": kind, "note": str(note),
-                           "source": source, "page": 1, "method": method,
+            "properties": {"id": ident, "label": label or ident, "kind": kind, "note": str(note),
+                           "source": source, "page": page, "method": method,
+                           "area": area, "area_title": title,
+                           "gradient_label": gradient_label(note) if geometry_type == "Point" else "",
+                           "registration": "visual_screenshot" if area == "overview" else "relative_image_affine",
                            "verification": "unverified_draft_alignment"},
             "geometry": {"type": geometry_type, "coordinates": coordinates},
         }
 
     features = []
+    areas = [{"id": "overview", "title": "Overview", "page": 1,
+              "corners": [geo(*p) for p in [(0,0),(817,0),(817,900),(0,900)]]}]
+    omitted_areas = []
+
     for i, (kind, label, points) in enumerate(TRACES, 1):
         features.append(feature(f"T{i:02}", kind, "LineString", [geo(*p) for p in points],
                                 f"Visually traced {label}; consult numbered source annotations for individual conditions.",
                                 "manual_overview_raster_trace"))
-    for m in markers:
-        features.append(feature(m["id"], m["kind"], "Point", pdf_geo(m["x"], m["y"]),
-                                m["note"], "extracted_pdf_label"))
-    # Outlines rather than guessed polygon topology: no area rating inferred.
-    for i, shape in enumerate(sheet["shapes"], 1):
-        for j, part in enumerate(re.split(r"(?=M\s)", shape["d"])):
-            if not part.strip():
-                continue
-            if re.search(r"[CQ]", part):
-                raise ValueError("Unexpected curved source highlight")
-            points = [(float(x), float(y)) for x, y in re.findall(
-                r"[ML]\s+(-?[\d.]+)\s+(-?[\d.]+)", part)]
-            if len(points) < 2:
-                continue
-            if points[0] != points[-1]:
-                points.append(points[0])
-            features.append(feature(f"H{i:02}-{j}", shape["kind"], "LineString",
-                                    [pdf_geo(*p) for p in points],
-                                    "Source highlighted area outline; no individual accessibility rating assigned.",
-                                    "extracted_pdf_highlight_outline"))
+
+    def extract_sheet(current, area, matrix, prefix):
+        w, h = float(current["width"]), float(current["height"])
+        page, title = current["page"], current["title"]
+        result = []
+
+        def pdf_geo(x, y, clip=False):
+            x, y = float(x), float(y)
+            tolerance = 10 if clip else .1
+            if (not math.isfinite(x) or not math.isfinite(y) or
+                    not (-tolerance <= x <= w+tolerance and -tolerance <= y <= h+tolerance)):
+                raise ValueError("Invalid source drawing position")
+            # A few PDF highlights extend slightly beyond the visible crop.
+            # Clip those boundary vertices to the actual page; never extend a path.
+            if clip:
+                x, y = max(0, min(w, x)), max(0, min(h, y))
+            return relative_geo(x, y, w, h, matrix)
+
+        for m in current["markers"]:
+            result.append(feature(prefix + m["id"], m["kind"], "Point", pdf_geo(m["x"], m["y"]),
+                                  m["note"], "extracted_pdf_label", area, page, title, m["id"]))
+        # Preserve source outlines rather than infer polygon topology or access ratings.
+        for i, shape in enumerate(current["shapes"], 1):
+            for j, part in enumerate(re.split(r"(?=M\s)", shape["d"])):
+                if not part.strip():
+                    continue
+                if re.search(r"[CQ]", part):
+                    raise ValueError("Unexpected curved source highlight")
+                points = [(float(x), float(y)) for x, y in re.findall(
+                    r"[ML]\s+(-?[\d.]+)\s+(-?[\d.]+)", part)]
+                if len(points) < 2:
+                    continue
+                if points[0] != points[-1]:
+                    points.append(points[0])
+                result.append(feature(f"{prefix}H{i:02}-{j}", shape["kind"], "LineString",
+                                      [pdf_geo(*p, clip=True) for p in points],
+                                      "Source highlighted area outline; no individual accessibility rating assigned.",
+                                      "extracted_pdf_highlight_outline", area, page, title))
+        return result
+
+    features.extend(extract_sheet(sheet, "overview", ((817,0,0),(0,900,0)), ""))
+    for index, (area, w, h, n_markers, n_shapes, matrix, metrics) in enumerate(DETAIL_REGISTRATIONS, 1):
+        current = next((s for s in manifest["sheets"] if s.get("id") == area), None)
+        try:
+            if (not current or current.get("page") != index+1 or
+                    abs(float(current["width"])-w)>.2 or abs(float(current["height"])-h)>.2 or
+                    len(current.get("markers", []))!=n_markers or len(current.get("shapes", []))!=n_shapes):
+                raise ValueError("Detail sheet does not match the original registration")
+            extracted = extract_sheet(current, area, matrix, f"A{index:02}-")
+        except (ValueError, KeyError, TypeError):
+            omitted_areas.append(area)
+            continue
+        features.extend(extracted)
+        areas.append({"id": area, "title": current["title"], "page": index+1,
+                      "corners": [relative_geo(x,y,w,h,matrix) for x,y in [(0,0),(w,0),(w,h),(0,h)]],
+                      "match_quality": {
+                          "method": "SIFT mutual matches, RANSAC affine, 25% holdout",
+                          "training_inliers": metrics[0], "training_matches": metrics[1],
+                          "holdout_inliers": metrics[2], "holdout_matches": metrics[3],
+                          "holdout_median_overview_pixels": metrics[4],
+                      }})
 
     error = visual_check_error()
     if error > 10:
@@ -150,5 +235,6 @@ def build_unified_draft(manifest):
         "screenshot_scale_m_per_px": METRES_PER_PIXEL,
         "limitations": "Visual correspondences and scale bar, not surveyed or field verified. The visual holdout residual is not absolute accuracy. Lines are manual digitizations of painted overview routes; no automatic routing or wheelchair access guarantee.",
         "corners": [geo(*p) for p in [(0,0),(817,0),(817,900),(0,900)]],
+        "areas": areas, "omitted_areas": omitted_areas,
         "features": {"type": "FeatureCollection", "features": features},
     }
