@@ -527,6 +527,7 @@
             <label><input id="unified-gradients" type="checkbox" disabled><span data-draft-label="gradients">Documented slope labels (with annotations)</span></label>
             <label><input id="unified-outlines" type="checkbox" checked disabled><span data-draft-label="outlines">Highlighted area outlines</span></label>
             <label><input id="unified-labels" type="checkbox" checked disabled><span data-draft-label="labels">Numbered source annotations</span></label>
+            <label><input id="unified-reference" type="checkbox" disabled><span data-draft-label="reference">Architectural reference (original student markings)</span></label>
             <label><input id="unified-image" type="checkbox" disabled><span data-draft-label="image">Original audit drawing (includes painted routes)</span></label>
             <label><input id="unified-poi" type="checkbox" checked><span data-draft-label="poi">Community POI markers</span></label>
             <label><input id="audit-boundary" type="checkbox" checked><span data-draft-label="boundary">Approximate 300 m research boundary</span></label>
@@ -3040,21 +3041,21 @@
       fr:{layers:'Couches du plan du château',enabled:'Accessibilité architecturale',routes:'Parcours potentiellement accessibles',barriers:'Obstacles potentiels',outlines:'Contours des zones',labels:'Annotations numérotées',image:'Plan original (avec parcours)',poi:'Lieux communautaires',boundary:'Zone de recherche 300 m (approximative)',focus:'Centrer le château',records:'Annotations et tronçons',research:'Outils de recherche et plans',researchNote:'Les autres plans et le calage sont destinés à la recherche.',openSource:'Ouvrir les plans et le calage',warning:'BROUILLON · Calage visuel approximatif · Non vérifié sur place · Pas pour la navigation',missing:'Les plans locaux sont absents ou ne correspondent pas. La carte communautaire reste disponible.',loading:'Chargement des plans…',inspect:'Sélectionnez une ligne, un point numéroté ou une annotation.',source:'Source',page:'Page PDF',trace:'Tronçon retracé',outline:'Contour de zone',manual:'Calage manuel',visual:'Écart du contrôle visuel',mapLayers:'Couches',notAccuracy:'Cet écart ne constitue pas une précision topographique.',sourceNote:'Le texte source est dans sa langue originale.'}
     };
     const DRAFT_AREA_WORDS={
-      en:{area:'Audit detail area',overview:'Overview',allAreas:'All audit areas',gradients:'Documented slope labels (with annotations)',omitted:'Some detail sheets could not be registered',registered:'Registered audit sheets'},
-      de:{area:'Detailbereich der Analyse',overview:'Übersicht',allAreas:'Alle Prüfbereiche',gradients:'Dokumentierte Neigungen (mit Markierungen)',omitted:'Einige Detailpläne konnten nicht ausgerichtet werden',registered:'Ausgerichtete Prüfpläne'},
-      el:{area:'Περιοχή λεπτομέρειας',overview:'Επισκόπηση',allAreas:'Όλες οι περιοχές',gradients:'Καταγεγραμμένες κλίσεις (με σημειώσεις)',omitted:'Ορισμένα σχέδια δεν ευθυγραμμίστηκαν',registered:'Ευθυγραμμισμένα σχέδια'},
-      sq:{area:'Zona e detajuar',overview:'Përmbledhje',allAreas:'Të gjitha zonat',gradients:'Pjerrësi të dokumentuara (me shënime)',omitted:'Disa plane nuk u përshtatën',registered:'Planet e përshtatura'},
-      it:{area:'Area di dettaglio',overview:'Panoramica',allAreas:'Tutte le aree',gradients:'Pendenze documentate (con annotazioni)',omitted:'Alcuni disegni non sono stati allineati',registered:'Disegni allineati'},
-      es:{area:'Área de detalle',overview:'Vista general',allAreas:'Todas las áreas',gradients:'Pendientes documentadas (con anotaciones)',omitted:'Algunos planos no se alinearon',registered:'Planos alineados'},
-      fr:{area:'Zone détaillée',overview:'Vue générale',allAreas:'Toutes les zones',gradients:'Pentes documentées (avec annotations)',omitted:'Certains plans n’ont pas été alignés',registered:'Plans calés'}
+      en:{reference:'Architectural reference (original student markings)',area:'Audit detail area',overview:'Overview',allAreas:'All audit areas',gradients:'Documented slope labels (with annotations)',omitted:'Some detail sheets could not be registered',registered:'Registered audit sheets'},
+      de:{reference:'Architektonischer Referenzplan (Originalmarkierungen)',area:'Detailbereich der Analyse',overview:'Übersicht',allAreas:'Alle Prüfbereiche',gradients:'Dokumentierte Neigungen (mit Markierungen)',omitted:'Einige Detailpläne konnten nicht ausgerichtet werden',registered:'Ausgerichtete Prüfpläne'},
+      el:{reference:'Αρχιτεκτονικό σχέδιο αναφοράς (αρχικές σημάνσεις)',area:'Περιοχή λεπτομέρειας',overview:'Επισκόπηση',allAreas:'Όλες οι περιοχές',gradients:'Καταγεγραμμένες κλίσεις (με σημειώσεις)',omitted:'Ορισμένα σχέδια δεν ευθυγραμμίστηκαν',registered:'Ευθυγραμμισμένα σχέδια'},
+      sq:{reference:'Plani arkitekturor (shënimet origjinale)',area:'Zona e detajuar',overview:'Përmbledhje',allAreas:'Të gjitha zonat',gradients:'Pjerrësi të dokumentuara (me shënime)',omitted:'Disa plane nuk u përshtatën',registered:'Planet e përshtatura'},
+      it:{reference:'Disegno architettonico (segnalazioni originali)',area:'Area di dettaglio',overview:'Panoramica',allAreas:'Tutte le aree',gradients:'Pendenze documentate (con annotazioni)',omitted:'Alcuni disegni non sono stati allineati',registered:'Disegni allineati'},
+      es:{reference:'Plano arquitectónico (marcas originales)',area:'Área de detalle',overview:'Vista general',allAreas:'Todas las áreas',gradients:'Pendientes documentadas (con anotaciones)',omitted:'Algunos planos no se alinearon',registered:'Planos alineados'},
+      fr:{reference:'Plan architectural (marquages originaux)',area:'Zone détaillée',overview:'Vue générale',allAreas:'Toutes les zones',gradients:'Pentes documentées (avec annotations)',omitted:'Certains plans n’ont pas été alignés',registered:'Plans calés'}
     };
     const dw=key=>(DRAFT_WORDS[lang]||DRAFT_WORDS.en)[key]||(DRAFT_AREA_WORDS[lang]||DRAFT_AREA_WORDS.en)[key]||DRAFT_WORDS.en[key]||DRAFT_AREA_WORDS.en[key];
-    let draftPlan=null,draftLoading=true,draftSelected=null,draftPopup=null;
+    let draftPlan=null,draftLoading=true,draftSelected=null,draftPopup=null,referenceLoading=false,referenceFailed=false;
     const standardDraftHidden=['clusters','cluster-count','place-halo','place-points','selected-ring'];
     const planKinds=['route','barrier'];
     const validMethods=['manual_overview_raster_trace','extracted_pdf_label','extracted_pdf_highlight_outline'];
     const draftFeatureLayers=planKinds.flatMap(k=>['draft-'+k+'-markers','draft-'+k+'-line','draft-'+k+'-outline']);
-    const draftControls=['unified-enabled','unified-routes','unified-barriers','unified-outlines','unified-labels','unified-gradients','unified-image','unified-area','unified-focus'];
+    const draftControls=['unified-enabled','unified-routes','unified-barriers','unified-outlines','unified-labels','unified-gradients','unified-reference','unified-image','unified-area','unified-focus'];
     function validUnifiedPlan(value){
       if(value?.version!==1||value.verification!=='unverified_draft_alignment'||value.preview_allowed!==true||
         !Number.isFinite(value.check_error_m)||value.check_error_m<0||value.check_error_m>10||
@@ -3102,19 +3103,20 @@
       elem('p',dw('warning'),box,'plan-source');
     }
     function renderDraftRecords(){
-      const list=$('unified-records');list.replaceChildren();
+      const list=$('unified-records'),focused=document.activeElement?.dataset.draftRecord;list.replaceChildren();
       if(!draftPlan||!$('unified-enabled').checked)return;
       const records=draftPlan.features.features.filter(f=>f.properties.method!=='extracted_pdf_highlight_outline'&&draftKindEnabled(f.properties.kind)&&inDraftScope(f.properties)&&
         (f.geometry.type!=='Point'||$('unified-labels').checked));
       records.sort((a,b)=>Number(b.geometry.type==='Point')-Number(a.geometry.type==='Point')||a.properties.id.localeCompare(b.properties.id));
       for(const f of records){
         const p=f.properties,b=elem('button',evidenceTitle(p),list,'draft-record');
-        b.type='button';b.setAttribute('aria-pressed',String(draftSelected?.id===p.id));
+        b.type='button';b.dataset.draftRecord=p.id;b.setAttribute('aria-pressed',String(draftSelected?.id===p.id));
         const note=elem('small',p.note,b);note.lang='en';note.style.display='block';
         b.addEventListener('click',()=>{
           const c=f.geometry.type==='Point'?f.geometry.coordinates:f.geometry.coordinates[Math.floor(f.geometry.coordinates.length/2)];
           showDraftEvidence(p,c);animate({center:c,zoom:Math.max(map.getZoom(),18.3)});
         });
+        if(focused===p.id)b.focus({preventScroll:true});
       }
     }
     function renderDraftPanel(){
@@ -3124,6 +3126,7 @@
       $('draft-plan-toggle').textContent=dw('mapLayers');
       for(const el of $('unified-layers').querySelectorAll('[data-draft-label]'))el.textContent=dw(el.dataset.draftLabel);
       for(const id of draftControls)$(id).disabled=!draftPlan;
+      $('unified-reference').disabled=!draftPlan?.reference_overlay||referenceFailed;
       if(draftPlan?.manual){$('unified-outlines').disabled=true;$('unified-area').disabled=true;$('unified-gradients').disabled=true;}
       const areaSelect=$('unified-area'),prior=areaSelect.value;
       areaSelect.replaceChildren(new Option(dw('overview'),'overview'));
@@ -3146,6 +3149,8 @@
       const community=!region||$('unified-poi').checked;
       for(const id of standardDraftHidden)layerVisible(id,community);
       layerVisible('draft-plan-raster',on&&$('unified-image').checked);
+      layerVisible('draft-reference-raster',on&&$('unified-reference').checked);
+      if(on&&$('unified-reference').checked)ensureReferenceRaster();
       for(const k of planKinds){
         const visible=on&&draftKindEnabled(k);
         layerVisible('draft-'+k+'-line',visible);
@@ -3165,6 +3170,28 @@
       }
       renderDraftPanel();
       updateBasemapPoiVisibility();
+    }
+    async function ensureReferenceRaster(){
+      const ref=draftPlan?.reference_overlay;
+      if(!ref||referenceFailed||referenceLoading||map.getLayer('draft-reference-raster'))return;
+      referenceLoading=true;
+      try{
+        const image=new Image();
+        image.src='/api/local-plan/image/'+ref.image;
+        await image.decode();
+        if(image.width!==ref.raster_size[0]||image.height!==ref.raster_size[1])throw Error('Reference raster dimensions changed');
+        const [x,y,w,h]=ref.crop,canvas=document.createElement('canvas');
+        canvas.width=Math.round(w);canvas.height=Math.round(h);
+        canvas.getContext('2d').drawImage(image,x,y,w,h,0,0,canvas.width,canvas.height);
+        const url=canvas.toDataURL('image/png');
+        map.addSource('draft-reference-image',{type:'image',url,coordinates:draftPlan.corners});
+        map.addLayer({id:'draft-reference-raster',type:'raster',source:'draft-reference-image',layout:{visibility:'none'},paint:{'raster-opacity':.88}},'clusters');
+        layerVisible('draft-reference-raster',draftEnabled()&&$('unified-reference').checked);
+      }catch(error){
+        referenceFailed=true;$('unified-reference').checked=false;
+        $('unified-reference').disabled=true;
+        console.warn('Reference plan unavailable',error);
+      }finally{referenceLoading=false;}
     }
     function focusDraft(){
       if(!draftPlan||activeRegion!=='st-goar-rheinfels')return;
@@ -3231,6 +3258,8 @@
       $('draft-plan-toggle').setAttribute('aria-expanded','true');
     });
     $('unified-layers').addEventListener('toggle',()=>{$('draft-plan-toggle').setAttribute('aria-expanded',String($('unified-layers').open));});
+    $('unified-reference').addEventListener('change',()=>{if($('unified-reference').checked)$('unified-image').checked=false;});
+    $('unified-image').addEventListener('change',()=>{if($('unified-image').checked)$('unified-reference').checked=false;});
     for(const id of draftControls.filter(id=>id!=='unified-focus').concat('unified-poi'))$(id).addEventListener('change',updateDraftVisibility);
     $('unified-focus').addEventListener('click',focusDraft);
     $('unified-area').addEventListener('change',()=>{if(draftEnabled())focusDraft();});
