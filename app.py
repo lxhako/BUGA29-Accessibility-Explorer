@@ -26,7 +26,7 @@ load_dotenv(ROOT / ".env", override=True)
 
 from phase1 import (  # noqa: E402
     TTL_SECONDS, cache_read, cache_write, distance_m,
-    merge_places, normalize_cloud, normalize_osm, now_iso, request_with_retry,
+    merge_places, normalize_category, normalize_cloud, normalize_osm, now_iso, request_with_retry,
     safe_error, store, valid_coords,
 )
 from overpass import (  # noqa: E402
@@ -146,6 +146,9 @@ async def load_places(background=False, region="bacharach"):
     cloud_page_full = len(cloud) >= 1000
     osm = filter_pilot_records(osm, region)
     cloud = filter_pilot_records(cloud, region)
+    # Old cache records may still contain the literal provider category 'undefined'.
+    osm = [dict(p, category=normalize_category(p.get('category'))) for p in osm]
+    cloud = [dict(p, category=normalize_category(p.get('category'))) for p in cloud]
     places = merge_places(osm, cloud)
     warnings = []
     for source, state in statuses.items():
