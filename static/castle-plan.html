@@ -18,7 +18,7 @@ button[aria-pressed=true]{background:var(--teal);color:white}.layout{display:gri
 aside{background:white;border-left:1px solid var(--border);padding:18px;max-height:calc(100vh - 85px);overflow:auto}.notice{padding:10px 12px;background:#fff4d9;border:1px solid #d6bd7e;border-radius:8px;color:#523d17;font-size:13px;margin:12px 0}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin:12px 0}.swatch{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}.red{background:#df302a}.blue{background:#0a64ff}
 fieldset{border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin:12px 0}fieldset label{display:block;margin:6px 0}input[type=checkbox]{accent-color:var(--teal)}input[type=range]{width:100px;accent-color:var(--teal)}
-#detail{border:1px solid var(--border);padding:12px;border-radius:8px;margin:12px 0}#detail p{overflow-wrap:anywhere}#records{display:grid;gap:6px;margin:10px 0}#records button{text-align:left;display:block;width:100%;font-size:13px}#records small{display:block;color:inherit;margin-top:3px}.source{font-size:12px;overflow-wrap:anywhere}.empty{padding:24px;max-width:700px;margin:30px auto;background:#fff;border:1px solid var(--border);border-radius:10px}
+#detail{border:1px solid var(--border);padding:12px;border-radius:8px;margin:12px 0}#detail p{overflow-wrap:anywhere}#records{display:grid;gap:6px;margin:10px 0}#records button{text-align:left;display:block;width:100%;font-size:13px}#records small{display:block;color:inherit;margin-top:3px}.source{font-size:12px;overflow-wrap:anywhere}.alignment-row{border:1px solid var(--border);border-radius:8px;padding:8px;margin:8px 0}.alignment-row label{display:block;font-size:12px}.alignment-row input{width:100%;margin:3px 0 6px;padding:5px;border:1px solid #9db8b9;border-radius:5px}.alignment-row output{display:block;font-size:12px}#alignment-panel summary{cursor:pointer;font-weight:650}#alignment-preview{display:block;margin:10px 0}.empty{padding:24px;max-width:700px;margin:30px auto;background:#fff;border:1px solid var(--border);border-radius:10px}
 [hidden]{display:none!important}@media(max-width:850px){.layout{grid-template-columns:1fr}aside{max-height:none;border-left:0;border-top:1px solid var(--border)}.stage{height:58vh;min-height:260px}header{padding:12px}.workspace{padding:10px}}
 </style>
 </head>
@@ -56,15 +56,94 @@ fieldset{border:1px solid var(--border);border-radius:8px;padding:8px 12px;margi
 <div id="records"></div>
 <p class="source" id="extra"></p>
 <hr style="border:0;border-top:1px solid #d5e0e0;margin:20px 0">
+<details id="alignment-panel">
+<summary>Research tools: experimental map alignment</summary>
+<p class="muted">Overview sheet only. Choose three matching, well-spaced landmarks and a fourth independent check point. Use known geographical coordinates of the same physical landmarks. Do not use proposed structures or guesses.</p>
+<p><a href="/map" target="_blank" rel="noopener">Open map to obtain reference coordinates</a></p>
+<div id="alignment-rows"></div>
+<button id="alignment-run" type="button">Check draft alignment</button>
+<button id="alignment-clear" type="button">Clear points</button>
+<p id="alignment-status" role="status" aria-live="polite" class="muted"></p>
+<a id="alignment-preview" href="/map?draftPlan=1" hidden>Preview unverified alignment on geographical map</a>
+<p class="muted">The independent check must be within 10 m for a preview. This is only a provisional display threshold, not proof of surveying accuracy.</p>
+</details>
 <h3>Research focus</h3><p class="muted">Which information helps people with reduced mobility plan a visit to Burg Rheinfels? Use this prototype to test whether barriers, candidate routes and uncertainty can be understood.</p>
 <p class="source">Local academic use only. Confirm publication and redistribution rights before sharing these drawings.</p>
 </aside>
 </main>
 <script type="module">
+import {registerPlan} from '/assets/plan-alignment.mjs';
 const $=id=>document.getElementById(id);
 const NS='http://www.w3.org/2000/svg';
 const colors={barrier:'#df302a',route:'#0a64ff'};
 let manifest,current,selected=null;
+let alignmentPoints=Array.from({length:4},()=>null),captureIndex=-1;
+const alignmentKey='rheinfels-draft-alignment-v1';
+function invalidateAlignment(){
+  $('alignment-preview').hidden=true;
+  $('alignment-status').textContent='';
+  try{sessionStorage.removeItem(alignmentKey);}catch{}
+}
+function buildAlignmentRows(){
+  const rows=$('alignment-rows');rows.replaceChildren();
+  for(let i=0;i<4;i++){
+    const row=textNode('div','',rows);row.className='alignment-row';
+    textNode('strong',i===3?'4 · Independent check':'Control point '+(i+1),row);
+    const pick=textNode('button','Pick on drawing',row);pick.type='button';pick.id='alignment-pick-'+i;
+    const out=textNode('output','No drawing point selected',row);out.id='alignment-xy-'+i;
+    pick.addEventListener('click',()=>{
+      captureIndex=i;
+      $('alignment-status').textContent='Click the matching landmark on the drawing for point '+(i+1)+'.';
+      $('drawing').style.cursor='crosshair';
+    });
+    for(const field of ['lat','lon']){
+      const label=textNode('label',field==='lat'?'Latitude':'Longitude',row);
+      const input=document.createElement('input');input.type='number';input.step='any';input.required=true;
+      input.id='alignment-'+field+'-'+i;label.htmlFor=input.id;label.append(input);
+      input.addEventListener('input',invalidateAlignment);
+    }
+  }
+}
+function drawAlignmentPoints(){
+  if(current?.id!=='audit-00')return;
+  for(const [i,p] of alignmentPoints.entries()){
+    if(!p)continue;
+    const g=svg('g',{'pointer-events':'none'},$('drawing'));
+    svg('circle',{cx:p.x,cy:p.y,r:8,fill:'#fff',stroke:'#182f3a','stroke-width':3},g);
+    const label=svg('text',{x:p.x+10,y:p.y-10,fill:'#182f3a','font-size':14,'font-weight':750},g);
+    label.textContent='C'+(i+1);
+  }
+}
+$('drawing').addEventListener('click',e=>{
+  if(captureIndex<0||current?.id!=='audit-00')return;
+  const point=$('drawing').createSVGPoint();point.x=e.clientX;point.y=e.clientY;
+  const local=point.matrixTransform($('drawing').getScreenCTM().inverse());
+  if(local.x<0||local.y<0||local.x>current.width||local.y>current.height)return;
+  alignmentPoints[captureIndex]={x:local.x,y:local.y};
+  $('alignment-xy-'+captureIndex).textContent='Drawing point: '+local.x.toFixed(1)+', '+local.y.toFixed(1);
+  captureIndex=-1;$('drawing').style.cursor='';invalidateAlignment();draw();
+});
+$('alignment-run').addEventListener('click',()=>{
+  try{
+    if(current?.id!=='audit-00')throw Error('Choose the overview audit sheet.');
+    const pairs=alignmentPoints.map((p,i)=>{
+      const lat=$('alignment-lat-'+i).value,lon=$('alignment-lon-'+i).value;
+      if(!p||!lat||!lon)throw Error('Complete all four drawing and geographic reference pairs.');
+      return {...p,lat:Number(lat),lon:Number(lon)};
+    });
+    const result=registerPlan(current.width,current.height,pairs,current.markers);
+    invalidateAlignment();
+    $('alignment-status').textContent='Independent check error: '+result.check_error_m.toFixed(2)+' m. '+(result.preview_allowed?'Draft preview available, not field verified.':'Preview blocked: check error exceeds 10 m.');
+    if(result.preview_allowed){
+      sessionStorage.setItem(alignmentKey,JSON.stringify(result));$('alignment-preview').hidden=false;
+    }
+  }catch(e){invalidateAlignment();$('alignment-status').textContent=e.message;}
+});
+$('alignment-clear').addEventListener('click',()=>{
+  alignmentPoints=Array.from({length:4},()=>null);captureIndex=-1;$('drawing').style.cursor='';
+  buildAlignmentRows();invalidateAlignment();draw();
+});
+buildAlignmentRows();
 function svg(name,attrs,parent){
   const node=document.createElementNS(NS,name);
   for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));
@@ -133,12 +212,14 @@ function draw(){
   }
   $('extra').textContent=current.route_notes.length?'Additional route legend: '+current.route_notes.join(' · ')+' (unverified)':'';
   if(!list.children.length)textNode('p',current.type==='reference'?'No extracted annotations for this reference sheet.':'No numbered annotations match the enabled overlays.',list).className='muted';
+  drawAlignmentPoints();
   fit();
 }
 function choose(){
   current=manifest.sheets.find(s=>s.id===$('sheet').value);
   if(!current)return;
-  selected=null;
+  selected=null;captureIndex=-1;$('drawing').style.cursor='';
+  $('alignment-panel').hidden=current.id!=='audit-00';
   $('area-title').textContent=current.title;
   $('source').textContent=(current.type==='audit'?manifest.audit_source:current.title+'.pdf')+' · Page '+current.page;
   $('layers').hidden=current.type!=='audit';
