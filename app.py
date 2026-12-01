@@ -19,7 +19,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", override=True)
@@ -32,6 +32,7 @@ from phase1 import (  # noqa: E402
 from overpass import (  # noqa: E402
     OverpassUnavailable, configured_servers, overpass_query as query_overpass,
 )
+from unified_plan import build_unified_draft  # noqa: E402
 from planning import PILOTS, design_preview  # noqa: E402
 
 ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
@@ -361,6 +362,20 @@ def local_plan_manifest(request: Request):
     return private_plan_response(request, "manifest.json")
 
 
+@app.get("/api/local-plan/unified", include_in_schema=False)
+def local_unified_plan(request: Request):
+    if not local_plan_allowed(request):
+        raise HTTPException(403, "Local plan material is available only on localhost")
+    manifest = LOCAL_PLAN_DIR / "manifest.json"
+    if not manifest.is_file():
+        raise HTTPException(404, "Local plan material has not been imported")
+    try:
+        draft = build_unified_draft(json.loads(manifest.read_text(encoding="utf-8")))
+    except (ValueError, KeyError, TypeError, OSError):
+        raise HTTPException(422, "Local plan does not match the draft registration")
+    return JSONResponse(draft, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/local-plan/image/{filename}", include_in_schema=False)
 def local_plan_image(request: Request, filename: str):
     if not re.fullmatch(r"(?:audit-\d{2}|ref-\d{2}-\d{2})\.png", filename):
@@ -384,7 +399,5 @@ def geographical_map():
 
 
 @app.get("/", include_in_schema=False)
-def home(request: Request):
-    if local_plan_allowed(request) and (LOCAL_PLAN_DIR / "manifest.json").is_file():
-        return RedirectResponse("/castle-plan")
+def home():
     return geographical_map()
