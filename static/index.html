@@ -457,6 +457,9 @@
           <button id="mode-3d" type="button" aria-pressed="false">3D</button>
         </div>
         <button type="button" id="reset" class="map-action">Reset view</button>
+        <button type="button" id="draft-plan-toggle" class="map-action" aria-pressed="false" hidden>Draft plan</button>
+        <button type="button" id="pick-map-coordinate" class="map-action" aria-pressed="false" hidden>Pick coordinates</button>
+        <input id="picked-map-coordinate" aria-label="Picked latitude and longitude" readonly hidden style="width:185px;max-width:100%;font-size:12px;padding:8px;border:1px solid #9db8b9;border-radius:8px">
         <details class="map-external" id="google-imagery-menu-wrap">
           <summary id="google-imagery-menu">Imagery</summary>
           <div class="map-external-menu">
@@ -468,6 +471,7 @@
           </div>
         </details>
       </div>
+      <div id="draft-plan-notice" hidden role="status" style="position:absolute;z-index:3;bottom:40px;left:50%;transform:translateX(-50%);max-width:80%;background:#fff4d9;border:1px solid #d6bd7e;padding:9px 12px;border-radius:8px;font-size:12px;color:#523d17;pointer-events:none"></div>
       <div class="map-demo-label" id="map-demo-label" hidden>DEMO · Simulated location</div>
       <div class="map-location glass" id="map-meta" aria-hidden="true">St. Goar · Burg Rheinfels</div>
       <div class="map-info glass" aria-live="polite">
@@ -1984,7 +1988,7 @@
           'circle-stroke-color':'#087a82','circle-stroke-width':4}
       });
       map.on('click','clusters',async e=>{
-        if(demoPickMode)return;
+        if(demoPickMode||coordinatePicking)return;
         const feature=e.features && e.features[0];
         if (!feature) return;
         try {
@@ -1993,7 +1997,7 @@
         } catch { animate({center:feature.geometry.coordinates,zoom:map.getZoom()+1.5}); }
       });
       map.on('click','place-points',e=>{
-        if(demoPickMode)return;
+        if(demoPickMode||coordinatePicking)return;
         const feature=e.features && e.features[0];
         if (!feature) return;
         const place = places.find(p=>String(p.id)===String(feature.properties.uid));
@@ -2027,6 +2031,7 @@
         ready = true;
         updateMapData();
         addAuditBoundary();
+        addDraftPlanLayers();
       } catch (error) {
         console.warn('Could not initialize accessibility markers', error);
         return;
@@ -2983,6 +2988,79 @@
     $('audit-area').addEventListener('change',renderAudit);
     $('audit-kind').addEventListener('change',renderAudit);
     $('audit-boundary').addEventListener('change',updateAuditBoundary);
+    const localPlanHost=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+    let coordinatePicking=false;
+    const validDraftCoord=c=>Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[1]-50.1543)<=.012&&Math.abs(c[0]-7.7046)<=.018;
+    function readDraftPlan(){
+      if(!localPlanHost)return null;
+      try{
+        const value=JSON.parse(sessionStorage.getItem('rheinfels-draft-alignment-v1'));
+        if(value?.version!==1||value.verification!=='unverified_draft_alignment'||value.preview_allowed!==true||
+          !Number.isFinite(value.check_error_m)||value.check_error_m<0||value.check_error_m>10||
+          !Array.isArray(value.corners)||value.corners.length!==4||!value.corners.every(validDraftCoord)||
+          !Array.isArray(value.markers)||value.markers.length>100||
+          !value.markers.every(m=>validDraftCoord(m.coordinates)&&['barrier','route'].includes(m.kind)&&typeof m.id==='string'&&typeof m.note==='string'))return null;
+        return value;
+      }catch{return null;}
+    }
+    const draftPlan=readDraftPlan();
+    let draftVisible=Boolean(draftPlan&&new URLSearchParams(location.search).get('draftPlan')==='1');
+    const standardDraftHidden=['clusters','cluster-count','place-halo','place-points','selected-ring'];
+    function updateDraftVisibility(){
+      const available=Boolean(draftPlan&&activeRegion==='st-goar-rheinfels');
+      $('draft-plan-toggle').hidden=!available;
+      const visible=available&&draftVisible;
+      $('draft-plan-toggle').setAttribute('aria-pressed',String(visible));
+      $('draft-plan-notice').hidden=!visible;
+      if(visible)$('draft-plan-notice').textContent='EXPERIMENTAL ALIGNMENT · independent check '+draftPlan.check_error_m.toFixed(2)+' m · not field verified · not for navigation';
+      if(!map.getLayer('draft-plan-raster'))return;
+      for(const id of ['draft-plan-raster','draft-plan-markers','draft-plan-labels'])map.setLayoutProperty(id,'visibility',visible?'visible':'none');
+      for(const id of standardDraftHidden)if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'none':'visible');
+    }
+    function addDraftPlanLayers(){
+      if(!draftPlan){updateDraftVisibility();return;}
+      try{
+        map.addSource('draft-plan-image',{type:'image',url:'/api/local-plan/image/audit-00.png',coordinates:draftPlan.corners});
+        map.addLayer({id:'draft-plan-raster',type:'raster',source:'draft-plan-image',paint:{'raster-opacity':.78}},'clusters');
+        map.addSource('draft-plan-points',{type:'geojson',data:{type:'FeatureCollection',features:draftPlan.markers.map(m=>({type:'Feature',geometry:{type:'Point',coordinates:m.coordinates},properties:{id:m.id,kind:m.kind,note:m.note}}))}});
+        map.addLayer({id:'draft-plan-markers',type:'circle',source:'draft-plan-points',paint:{'circle-radius':11,'circle-color':['match',['get','kind'],'barrier','#df302a','#0a64ff'],'circle-stroke-width':2,'circle-stroke-color':'white'}});
+        map.addLayer({id:'draft-plan-labels',type:'symbol',source:'draft-plan-points',layout:{'text-field':['get','id'],'text-size':10,'text-allow-overlap':true},paint:{'text-color':'white'}});
+        map.on('click','draft-plan-markers',e=>{
+          if(coordinatePicking||demoPickMode||!draftVisible)return;
+          const feature=e.features?.[0];if(!feature)return;
+          const box=elem('div');
+          elem('strong','Draft annotation '+feature.properties.id,box);
+          elem('p',feature.properties.note,box);
+          elem('p','Unverified alignment and plan evidence. Not for navigation.',box);
+          new maplibregl.Popup().setLngLat(feature.geometry.coordinates).setDOMContent(box).addTo(map);
+        });
+        updateDraftVisibility();
+        if(draftVisible&&activeRegion==='st-goar-rheinfels'){
+          const bounds=new maplibregl.LngLatBounds();
+          for(const c of draftPlan.corners)bounds.extend(c);
+          map.fitBounds(bounds,{padding:45,maxZoom:19,duration:0});
+        }
+      }catch(error){draftVisible=false;updateDraftVisibility();console.warn('Draft plan unavailable',error);}
+    }
+    $('draft-plan-toggle').addEventListener('click',()=>{draftVisible=!draftVisible;updateDraftVisibility();});
+    $('pick-map-coordinate').hidden=!localPlanHost;
+    $('pick-map-coordinate').addEventListener('click',()=>{
+      if(demoPickMode)exitDemoPick();
+      coordinatePicking=!coordinatePicking;
+      $('pick-map-coordinate').setAttribute('aria-pressed',String(coordinatePicking));
+      $('pick-map-coordinate').textContent=coordinatePicking?'Click landmark':'Pick coordinates';
+      map.getCanvas().style.cursor=coordinatePicking?'crosshair':'';
+    });
+    map.on('click',event=>{
+      if(!coordinatePicking)return;
+      coordinatePicking=false;
+      $('pick-map-coordinate').setAttribute('aria-pressed','false');
+      $('pick-map-coordinate').textContent='Pick coordinates';
+      map.getCanvas().style.cursor='';
+      const out=$('picked-map-coordinate');out.hidden=false;
+      out.value=event.lngLat.lat.toFixed(7)+', '+event.lngLat.lng.toFixed(7);
+      out.focus();out.select();
+    });
     let currentDesignData=null;
     async function refreshDesignPreview(region=activeRegion){
       if(region!=='st-goar-rheinfels'){
@@ -3008,6 +3086,7 @@
       if(!Object.hasOwn(REGIONS,target))return;
       if(activeRegion===target)return;
       activeRegion=target;
+      updateDraftVisibility();
       clearGooglePlaces();
       $('google-accessibility').hidden=true;
       // Cancel stale async requests from the previous region.
