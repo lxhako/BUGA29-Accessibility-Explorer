@@ -39,6 +39,8 @@ def sample_manifest():
         sheets.append({"id": area, "page": index+1, "title": f"Area {index}",
                        "width": width, "height": height,
                        "markers": markers(ids), "shapes": shapes(shape_count)})
+    sheets.append({"id": "ref-05-00", "title": "Rheinfels_Wegemarierung", "image": "ref-05-00.png",
+                   "width": 3370, "height": 2384})
     return {"version": 1, "audit_source": "Rheinfels_Barrier-Free_Audit_Full-Map_00-07 (1).pdf",
             "sheets": sheets}
 
@@ -50,6 +52,8 @@ class UnifiedPlanTests(unittest.TestCase):
         self.assertAlmostEqual(visual_check_error(), 1.97, places=2)
         self.assertEqual(len(value["areas"]), 8)
         self.assertFalse(value["omitted_areas"])
+        self.assertEqual(value["reference_overlay"]["image"], "ref-05-00.png")
+        self.assertEqual(value["reference_overlay"]["holdout_inliers"], 458)
         features = value["features"]["features"]
         self.assertEqual(len(features), 120)
         self.assertEqual(len({f["id"] for f in features}), 120)
@@ -70,6 +74,12 @@ class UnifiedPlanTests(unittest.TestCase):
             q = area["match_quality"]
             self.assertGreater(q["holdout_inliers"]/q["holdout_matches"], .85)
             self.assertLess(q["holdout_median_overview_pixels"], .35)
+
+    def test_unknown_provider_category_is_not_guessed(self):
+        from phase1 import normalize_category
+        self.assertEqual(normalize_category("undefined"), "other")
+        self.assertEqual(normalize_category(None), "other")
+        self.assertEqual(normalize_category("bus-stop"), "bus_stop")
 
     def test_gradients_are_source_values_not_inferred(self):
         self.assertEqual(gradient_label("6–19 % and 8.6 % strip"), "6–19% / 8.6%")
