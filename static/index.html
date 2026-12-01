@@ -426,11 +426,11 @@
       <div>
         <span class="eyebrow">BUGA 2029 · ACCESSIBILITY ATLAS</span>
         <h1>BUGA29 Accessibility Explorer</h1>
-        <p class="subheading" id="subtitle">Explore Bacharach with accessibility information from OpenStreetMap and accessibility.cloud</p>
+        <p class="subheading" id="subtitle">Explore Burg Rheinfels with accessibility information from OpenStreetMap and accessibility.cloud</p>
       </div>
     </div>
     <div class="top-actions">
-      <span class="region-tag" id="pilot-pill">Bacharach · Pilot area</span>
+      <span class="region-tag" id="pilot-pill">St. Goar · Burg Rheinfels</span>
       <div class="language-label"><span id="language-label">Language</span>
         <details class="language-dropdown" id="language-dropdown">
           <summary id="language" aria-label="Choose language"><img id="selected-language-flag" class="language-flag" src="https://flagcdn.com/w40/gb.png" alt="" width="22" height="16"><span id="selected-language-name">English</span></summary>
@@ -449,7 +449,7 @@
   </header>
   <main class="layout">
     <section class="map-shell" aria-label="Interactive map">
-      <div id="map" role="region" aria-label="Map of Bacharach with clustered accessibility locations"></div>
+      <div id="map" role="region" aria-label="Map of Burg Rheinfels with clustered accessibility locations"></div>
       <div class="map-toolbar glass" role="group" aria-label="Map controls">
         <div class="mode-control">
           <button id="mode-2d" type="button" class="active" aria-pressed="true">2D</button>
@@ -468,7 +468,7 @@
         </details>
       </div>
       <div class="map-demo-label" id="map-demo-label" hidden>DEMO · Simulated location</div>
-      <div class="map-location glass" id="map-meta" aria-hidden="true">Bacharach · Rhine Valley</div>
+      <div class="map-location glass" id="map-meta" aria-hidden="true">St. Goar · Burg Rheinfels</div>
       <div class="map-info glass" aria-live="polite">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M12 2 3 7v12l9 4 9-4V7l-9-5Z" stroke="currentColor" stroke-width="1.6"/><path d="m3 7 9 4 9-4M12 11v12" stroke="currentColor" stroke-width="1.6"/></svg>
         <div><strong id="map-info-title">Explore the Rhine Valley</strong><span id="map-info-sub">Click numbered clusters to zoom in</span></div>
@@ -488,8 +488,8 @@
         <div class="region-picker">
           <label for="pilot-region" id="pilot-region-label">Pilot location</label>
           <select id="pilot-region" aria-label="Choose BUGA29 pilot location">
-            <option value="bacharach">Bacharach (research pilot)</option>
-            <option value="st-goar-rheinfels">St. Goar · Burg Rheinfels (exploratory preview)</option>
+            <option value="bacharach">Bacharach (exploratory preview)</option>
+            <option value="st-goar-rheinfels" selected>St. Goar · Burg Rheinfels (research pilot)</option>
           </select>
         </div>
         <div class="side-heading">
@@ -666,8 +666,8 @@
       bacharach:{label:'Bacharach',center:[7.7705002,50.057556],zoom:15.1},
       'st-goar-rheinfels':{label:'St. Goar · Burg Rheinfels',center:[7.7046,50.1543],zoom:16.0}
     };
-    let activeRegion='bacharach';
-    const CENTER = REGIONS.bacharach.center;
+    let activeRegion='st-goar-rheinfels';
+    const CENTER = REGIONS[activeRegion].center;
     const COLORS = {yes:'#16764d', limited:'#996315', no:'#b23c42', unknown:'#647788'};
     // Exact membership prevents unrelated substring matches from leaking into filters.
     const QUICK = {
@@ -1753,7 +1753,7 @@
     const map = new maplibregl.Map({
       container: 'map',
       style: 'https://tiles.openfreemap.org/styles/bright',
-      center: CENTER, zoom: 15.1, pitch: 0, bearing: 0,
+      center: CENTER, zoom: REGIONS[activeRegion].zoom, pitch: 0, bearing: 0,
       canvasContextAttributes: {antialias:true},
       attributionControl: true
     });
@@ -2708,13 +2708,13 @@
       updateLanguagePicker();
       $('pilot-region-label').textContent=t('pilotRegion');
       const researchRegions = {
-        en:['Bacharach (research pilot)','St. Goar · Burg Rheinfels (exploratory preview)'],
-        de:['Bacharach (Forschungsgebiet)','St. Goar · Burg Rheinfels (explorative Vorschau)'],
-        el:['Bacharach (περιοχή έρευνας)','St. Goar · Burg Rheinfels (διερευνητική προεπισκόπηση)'],
-        sq:['Bacharach (zona e studimit)','St. Goar · Burg Rheinfels (pamje eksploruese)'],
-        it:['Bacharach (area di ricerca)','St. Goar · Burg Rheinfels (anteprima esplorativa)'],
-        es:['Bacharach (zona de investigación)','St. Goar · Burg Rheinfels (vista exploratoria)'],
-        fr:['Bacharach (zone de recherche)','St. Goar · Burg Rheinfels (aperçu exploratoire)']
+        en:['Bacharach (exploratory preview)','St. Goar · Burg Rheinfels (research pilot)'],
+        de:['Bacharach (explorative Vorschau)','St. Goar · Burg Rheinfels (Forschungsgebiet)'],
+        el:['Bacharach (διερευνητική προεπισκόπηση)','St. Goar · Burg Rheinfels (περιοχή έρευνας)'],
+        sq:['Bacharach (pamje eksploruese)','St. Goar · Burg Rheinfels (zona e studimit)'],
+        it:['Bacharach (anteprima esplorativa)','St. Goar · Burg Rheinfels (area di ricerca)'],
+        es:['Bacharach (vista exploratoria)','St. Goar · Burg Rheinfels (zona de investigación)'],
+        fr:['Bacharach (aperçu exploratoire)','St. Goar · Burg Rheinfels (zone de recherche)']
       };
       const regionLabels=researchRegions[lang]||researchRegions.en;
       $('pilot-region').options[0].textContent=regionLabels[0];
@@ -2756,6 +2756,11 @@
         'footnote':'attribution'
       };
       for (const [id,key] of Object.entries(labels)) $(id).textContent=t(key);
+      const regionName=REGIONS[activeRegion].label;
+      $('subtitle').textContent=t('subtitle').replaceAll('Bacharach',regionName).replaceAll('Burg Rheinfels',activeRegion==='bacharach'?'Bacharach':'Burg Rheinfels');
+      $('pilot-pill').textContent=regionLabels[activeRegion==='bacharach'?0:1];
+      $('map-meta').textContent=regionName;
+      $('map').setAttribute('aria-label',regionName+' map with sourced places');
       $('nearby-heading').textContent=t('nearbyTitle');
       $('nearby-radius-label').textContent=t('nearbyRadius');
       $('locate').textContent=t(locationMode==='gps'&&nearbyEnabled?'refreshLocation':'findNearby');
@@ -2766,7 +2771,7 @@
       $('demo-preset-label').textContent=t('demoPreset');
       $('demo-lat-label').textContent=t('demoLat');
       $('demo-lon-label').textContent=t('demoLon');
-      $('demo-preset').options[0].textContent=t('demoCenter');
+      $('demo-preset').options[0].textContent=t('demoCenter').replaceAll('Bacharach',regionName);
       $('demo-preset').options[1].textContent=t('demoStation');
       $('demo-preset').options[2].textContent=t('demoBench');
       $('demo-preset').options[3].textContent=t('demoCastle');
@@ -2940,6 +2945,7 @@
       $('demo-lon').value=currentCenter()[0];
       $('demo-preset').value='center';
       animate({center:currentCenter(),zoom:REGIONS[target].zoom,pitch:0,bearing:0});
+      translate();
       refreshDesignPreview(target);
       load();
     });
