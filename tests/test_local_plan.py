@@ -17,7 +17,7 @@ class LocalPlanTests(unittest.TestCase):
     def test_local_viewer_and_map_routes(self):
         client = TestClient(app.app)
         self.assertIn("Architectural accessibility", client.get("/castle-plan").text)
-        self.assertIn("Castle plan", client.get("/map").text)
+        self.assertIn("unified-layers", client.get("/map").text)
         self.assertEqual(client.get("/assets/plan-alignment.mjs").status_code, 200)
 
     def test_local_assets_guard_and_default_route(self):
@@ -37,7 +37,7 @@ class LocalPlanTests(unittest.TestCase):
                 self.assertEqual(local.get("/api/local-plan/image/manifest.json").status_code, 404)
                 self.assertEqual(local.get("/", follow_redirects=False).status_code, 200)
                 self.assertIn("unified-layers", local.get("/").text)
-                self.assertIn("Castle plan", local.get("/map").text)
+                self.assertIn("unified-layers", local.get("/map").text)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_javascript_alignment_and_viewer_syntax(self):
