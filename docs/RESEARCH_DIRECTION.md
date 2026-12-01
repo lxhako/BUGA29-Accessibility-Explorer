@@ -52,6 +52,10 @@ Wir würden gerne erfahren, welche Informationen für Ihre Nutzer besonders wich
 Vielen Dank und freundliche Grüße
 Projektgruppe BUGA29 Accessibility Explorer
 
+## Implemented research artifact (1 December 2026)
+
+The local unified map now displays source-derived draft accessibility geometry for Burg Rheinfels. It uses a visual screenshot registration with a held-out landmark, relative image feature matching for seven detailed sheets and separately labelled manual trace geometry. See [method and validation limits](UNIFIED_RHEINFELS_MAP.md). This supports candidate requirements R2–R5 by making barriers, documented slopes, source provenance and uncertainty inspectable on one map. It does not establish that the target audience finds these features useful. The revised [usability protocol](USABILITY_STUDY.md) tests that question; interviews, permissions, surveyed registration and on-site validation remain pending.
+
 ## Completion criteria
 
 Agree on the research question and pilot; document recruitment and consent; derive requirements from real feedback; implement and evaluate the prioritized changes; explicitly answer the research question with limitations. Do not mark participant research, outreach or field validation complete until it actually happens.
