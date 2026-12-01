@@ -502,7 +502,7 @@
         </div>
       </div>
       <section id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore">
-        <details id="rheinfels-plan" class="rheinfels-plan" hidden>
+        <details id="rheinfels-plan" class="rheinfels-plan" open hidden>
           <summary id="rheinfels-plan-heading">Burg Rheinfels: design-plan preview</summary>
           <p id="rheinfels-plan-notice" class="plan-alert">Architectural draft only. Features are not georeferenced or verified as built.</p>
           <p class="plan-source" id="rheinfels-plan-source"></p>
@@ -664,7 +664,7 @@
     const $ = id => document.getElementById(id);
     const REGIONS={
       bacharach:{label:'Bacharach',center:[7.7705002,50.057556],zoom:15.1},
-      'st-goar-rheinfels':{label:'St. Goar · Burg Rheinfels',center:[7.7046,50.1543],zoom:16.0}
+      'st-goar-rheinfels':{label:'St. Goar · Burg Rheinfels',center:[7.7046,50.1543],zoom:17.2}
     };
     let activeRegion='st-goar-rheinfels';
     const CENTER = REGIONS[activeRegion].center;
@@ -2697,9 +2697,12 @@
     }
     async function refreshHealth() {
       try {
-        const response=await fetch('/api/health');
+        const region=activeRegion;
+        const response=await fetch('/api/health?region='+encodeURIComponent(region));
         if(!response.ok)throw Error('Status unavailable');
-        lastStats=await response.json();
+        const data=await response.json();
+        if(region!==activeRegion)return;
+        lastStats=data;
         updateHealth(lastStats);
       } catch {updateHealth(null);}
     }
@@ -2760,6 +2763,10 @@
       $('subtitle').textContent=t('subtitle').replaceAll('Bacharach',regionName).replaceAll('Burg Rheinfels',activeRegion==='bacharach'?'Bacharach':'Burg Rheinfels');
       $('pilot-pill').textContent=regionLabels[activeRegion==='bacharach'?0:1];
       $('map-meta').textContent=regionName;
+      if(activeRegion==='st-goar-rheinfels'){
+        $('map-info-title').textContent='Burg Rheinfels';
+        $('map-info-sub').textContent=({en:'300 m research area (approximate)',de:'300 m Forschungsgebiet (ungefähr)',el:'Περιοχή έρευνας 300 m (περίπου)',sq:'Zona e studimit 300 m (afërsisht)',it:'Area di ricerca 300 m (circa)',es:'Área de investigación 300 m (aproximada)',fr:'Zone de recherche 300 m (approximative)'})[lang];
+      }
       $('map').setAttribute('aria-label',regionName+' map with sourced places');
       $('nearby-heading').textContent=t('nearbyTitle');
       $('nearby-radius-label').textContent=t('nearbyRadius');
