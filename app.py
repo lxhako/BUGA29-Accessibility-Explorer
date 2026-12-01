@@ -368,6 +368,11 @@ def local_plan_image(request: Request, filename: str):
     return private_plan_response(request, filename)
 
 
+@app.get("/assets/plan-alignment.mjs", include_in_schema=False)
+def plan_alignment_module():
+    return FileResponse(ROOT / "static" / "plan-alignment.mjs", media_type="text/javascript")
+
+
 @app.get("/castle-plan", include_in_schema=False)
 def castle_plan():
     return FileResponse(ROOT / "static" / "castle-plan.html")
