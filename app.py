@@ -8,6 +8,7 @@ Tokens are loaded only from the local .env file and are never returned by an API
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 import os
 import time
@@ -176,6 +177,12 @@ async def get_places(
 async def get_regions():
     return {"regions": {key: {**value} for key, value in PILOTS.items()},
             "default": "bacharach"}
+
+
+@app.get("/api/rheinfels-audit")
+def rheinfels_audit():
+    # Textual plan annotations only; no source drawings or geographic geometry.
+    return json.loads((ROOT / "data" / "rheinfels_audit.json").read_text(encoding="utf-8"))
 
 
 @app.get("/api/design-preview")
