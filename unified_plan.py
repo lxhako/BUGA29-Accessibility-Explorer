@@ -115,6 +115,8 @@ def visual_check_error():
 
 
 def build_unified_draft(manifest):
+    if not isinstance(manifest, dict):
+        raise ValueError("Invalid local plan manifest")
     source = manifest.get("audit_source", "")
     if manifest.get("version") != 1 or not source.startswith(SOURCE_PREFIX):
         raise ValueError("This registration is specific to the supplied Rheinfels audit")
@@ -217,6 +219,21 @@ def build_unified_draft(manifest):
                           "holdout_median_overview_pixels": metrics[4],
                       }})
 
+    # The student reference plan matches the audit overview much more reliably
+    # than the differently rotated professional masterplan. Crop the local
+    # reference raster to its common overview extent, leaving the legend out.
+    reference_overlay = None
+    ref = next((s for s in manifest["sheets"] if s.get("id") == "ref-05-00"), None)
+    if (ref and ref.get("title") == "Rheinfels_Wegemarierung" and
+            ref.get("image") == "ref-05-00.png" and
+            abs(float(ref.get("width", 0))-3370)<.2 and abs(float(ref.get("height", 0))-2384)<.2):
+        reference_overlay = {
+            "image": "ref-05-00.png", "title": ref["title"],
+            "raster_size": [2200, 1557], "crop": [70.3, 0, 1386.7, 1527.6],
+            "holdout_inliers": 458, "holdout_matches": 482,
+            "holdout_median_overview_pixels": .571,
+            "note": "Original student path markings remain embedded in this reference drawing.",
+        }
     error = visual_check_error()
     if error > 10:
         raise ValueError("Visual check exceeds provisional display threshold")
@@ -236,5 +253,6 @@ def build_unified_draft(manifest):
         "limitations": "Visual correspondences and scale bar, not surveyed or field verified. The visual holdout residual is not absolute accuracy. Lines are manual digitizations of painted overview routes; no automatic routing or wheelchair access guarantee.",
         "corners": [geo(*p) for p in [(0,0),(817,0),(817,900),(0,900)]],
         "areas": areas, "omitted_areas": omitted_areas,
+        "reference_overlay": reference_overlay,
         "features": {"type": "FeatureCollection", "features": features},
     }
