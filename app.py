@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import math
 import os
 import time
@@ -17,8 +18,8 @@ from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", override=True)
@@ -336,6 +337,49 @@ def favicon():
     return FileResponse(ROOT / "static" / "favicon.svg", media_type="image/svg+xml")
 
 
-@app.get("/", include_in_schema=False)
-def home():
+LOCAL_PLAN_DIR = ROOT / "data" / "castle_plan"
+
+
+def local_plan_allowed(request: Request):
+    # The source plans are private academic material, not public map assets.
+    return (request.client is not None
+            and request.client.host in {"127.0.0.1", "::1"}
+            and request.url.hostname in {"localhost", "127.0.0.1", "::1", "[::1]"})
+
+
+def private_plan_response(request: Request, filename: str):
+    if not local_plan_allowed(request):
+        raise HTTPException(403, "Local plan material is available only on localhost")
+    path = LOCAL_PLAN_DIR / filename
+    if not path.is_file():
+        raise HTTPException(404, "Local plan material has not been imported")
+    return FileResponse(path, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/local-plan/manifest", include_in_schema=False)
+def local_plan_manifest(request: Request):
+    return private_plan_response(request, "manifest.json")
+
+
+@app.get("/api/local-plan/image/{filename}", include_in_schema=False)
+def local_plan_image(request: Request, filename: str):
+    if not re.fullmatch(r"(?:audit-\d{2}|ref-\d{2}-\d{2})\.png", filename):
+        raise HTTPException(404, "Unknown plan sheet")
+    return private_plan_response(request, filename)
+
+
+@app.get("/castle-plan", include_in_schema=False)
+def castle_plan():
+    return FileResponse(ROOT / "static" / "castle-plan.html")
+
+
+@app.get("/map", include_in_schema=False)
+def geographical_map():
     return FileResponse(ROOT / "static" / "index.html")
+
+
+@app.get("/", include_in_schema=False)
+def home(request: Request):
+    if local_plan_allowed(request) and (LOCAL_PLAN_DIR / "manifest.json").is_file():
+        return RedirectResponse("/castle-plan")
+    return geographical_map()
