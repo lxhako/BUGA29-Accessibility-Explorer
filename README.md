@@ -1,3 +1,7 @@
+## React redesign (experimental branch)
+
+Install Node.js 22 LTS, then run `npm install` and `npm run build` in `frontend/`. Start FastAPI from the root with `python -m uvicorn app:app --reload`. The built React UI opens at `/`; `/legacy` preserves the previous fully featured interface. The existing private `data/castle_plan` bundle is reused. For hot reload run `npm run dev` in frontend and open http://localhost:5173/react-ui/ while FastAPI runs on port 8000. This migration includes the map, architectural vector layers, audit areas, community search and source details. Embedded Google UI Kit, Mapillary imagery, reference raster, clustering and complete translations are not yet migrated; use `/legacy` for those. No public deployment of private plans is authorized.
+
 # BUGA29 Accessibility Explorer
 
 Interactive multilingual 2D/3D accessibility web application for Burg Rheinfels in St. Goar, the proposed BUGA 2029 research pilot. University project at Frankfurt University of Applied Sciences.
