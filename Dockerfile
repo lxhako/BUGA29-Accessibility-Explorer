@@ -1,3 +1,10 @@
+FROM node:22-bookworm-slim AS frontend-build
+WORKDIR /frontend
+COPY frontend/package.json ./
+RUN npm install --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -13,6 +20,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt
 COPY app.py phase1.py overpass.py planning.py unified_plan.py ./
 COPY rheinfels_audit.json ./
 COPY static/ ./static/
+COPY --from=frontend-build /frontend/dist/ ./frontend/dist/
 RUN mkdir -p /app/data && chown -R buga:buga /app/data
 
 USER buga
