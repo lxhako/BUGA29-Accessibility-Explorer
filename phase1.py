@@ -166,6 +166,12 @@ def osm_ref(value):
     return (match.group(1).lower() + "/" + match.group(2)) if match else None
 
 
+def normalize_category(value):
+    """Keep unknown provider categories unknown; never infer from a name."""
+    category = re.sub(r"[\s-]+", "_", text(value, "other").casefold())
+    return "other" if category in {"", "undefined", "null", "none", "unknown", "other"} else category
+
+
 def place_category(tags):
     """A stable category from source tags, independent of partial name matches."""
     for key in ("amenity", "shop", "leisure", "railway", "highway", "tourism", "historic"):
@@ -175,7 +181,7 @@ def place_category(tags):
                 continue
             if key == "highway" and value != "bus_stop":
                 continue
-            return value.strip().casefold()
+            return normalize_category(value)
     return "other"
 
 
@@ -256,7 +262,7 @@ def normalize_cloud(feature, related=None):
     access = access if isinstance(access, dict) else {}
     accessible = access.get("accessibleWith") or {}
     accessible = accessible if isinstance(accessible, dict) else {}
-    category = text(props.get("category"), "other").casefold().replace(" ", "_")
+    category = normalize_category(props.get("category"))
     original_id = props.get("originalId") or props.get("osmId")
     return {
         "id": "cloud:" + str(ident),
