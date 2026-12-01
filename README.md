@@ -6,6 +6,10 @@ Interactive multilingual 2D/3D accessibility web application for Burg Rheinfels 
 
 Burg Rheinfels in St. Goar is the proposed primary research and evaluation pilot and default frontend location. Bacharach remains a secondary demonstration outside current evaluation. Existing API defaults remain backward compatible. Rheinfels provider searches and returned POIs are restricted to an approximate 300 m circle around 50.1543, 7.7046. Radius-specific cache keys prevent reuse of the former 1,700 m results. This is not a surveyed site boundary; surrounding-area mode remains future work. See [research direction and methodology](docs/RESEARCH_DIRECTION.md) for the proposed research question, stakeholder interviews, requirement traceability and backlog priorities. User research and field validation are pending.
 
+## Rheinfels accessibility audit
+
+The supplied eight-page audit is represented by a source-labelled text catalog at `/api/rheinfels-audit`. The sidebar supports area and evidence-type filters, and shows counts of sourced POI ratings separately from plan findings. The optional dashed 300 m circle is an approximate research boundary, not castle geometry. Original drawings are not distributed. Audit content is in the source language (English); the existing map remains multilingual. No plan features are geographically positioned or field verified. The 6% threshold is the audit authors' stated criterion, not a compliance determination.
+
 ## Current features
 
 - MapLibre 2D and 3D map with OpenStreetMap / OpenFreeMap vector tiles.
