@@ -198,6 +198,13 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("if(activeRegion!=='st-goar-rheinfels')", HTML)
         self.assertIn("source=data?.source", HTML)
 
+    def test_audit_controls_and_boundary(self):
+        for marker in ('id="audit-panel"', 'id="audit-area"', 'id="audit-kind"',
+                       'id="audit-boundary"', 'id="audit-stats"',
+                       "/api/rheinfels-audit", "function updateAuditBoundary()",
+                       "research-boundary-line", "Not field verified"):
+            self.assertIn(marker, HTML)
+
     def test_research_scope_labels(self):
         self.assertIn('Bacharach (exploratory preview)', HTML)
         self.assertIn('St. Goar · Burg Rheinfels (research pilot)', HTML)
