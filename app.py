@@ -140,6 +140,7 @@ async def load_places(background=False, region="bacharach"):
     elif statuses["osm"].get("status") in ("error", "stale") and diagnostics.get("attempts"):
         statuses["osm"]["attempts"] = diagnostics["attempts"]
     store.status[source_key("osm", region)] = statuses["osm"]
+    cloud_page_full = len(cloud) >= 1000
     osm = filter_pilot_records(osm, region)
     cloud = filter_pilot_records(cloud, region)
     places = merge_places(osm, cloud)
@@ -152,7 +153,7 @@ async def load_places(background=False, region="bacharach"):
             )
     if statuses["osm"].get("fallback_used") and statuses["osm"].get("status") == "ok":
         warnings.append("OpenStreetMap loaded through a backup Overpass server")
-    if len(cloud) >= 1000:
+    if cloud_page_full:
         warnings.append("accessibility.cloud returned the first-page limit; results may be incomplete")
     return {"region": region, "places": places, "source_status": statuses,
             "warnings": warnings, "updated_at": now_iso(),
