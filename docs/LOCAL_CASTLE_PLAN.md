@@ -13,7 +13,7 @@ Run from the repository root with the virtual environment active.
 
 Alternatively, extract the prepared local bundle directly into `data/castle_plan`, with manifest.json and the PNG files at that directory level. The optional importer dependency is not needed for a prebuilt bundle.
 
-Open http://localhost:8000. If local drawings are installed, the overview viewer opens first. The original geographical map remains available at /map, and the standalone viewer at /castle-plan.
+Open http://localhost:8000. The unified geographical map opens first and automatically loads the local audit overlays when the matching bundle is installed. The standalone viewer at /castle-plan is an optional research and calibration tool. See [unified map](UNIFIED_RHEINFELS_MAP.md).
 
 ## What was extracted
 
@@ -23,11 +23,11 @@ Selecting a numbered marker or its keyboard-accessible record shows the actual l
 
 ## Experimental geographic alignment (optional, not precomputed)
 
-On the overview sheet open Research tools: experimental map alignment. In a separate map tab use Pick coordinates and click a known physical landmark. For each of three well-separated, non-collinear control points, select the same landmark on the drawing and enter its latitude and longitude. Repeat with a fourth independent check point. Do not use proposed features or guessed geographic positions.
+On the overview sheet open Research tools: experimental map alignment. In a separate /map?research=1 tab use Pick coordinates and click a known physical landmark. For each of three well-separated, non-collinear control points, select the same landmark on the drawing and enter its latitude and longitude. Repeat with a fourth independent check point. Do not use proposed features or guessed geographic positions.
 
 The affine registration computes the fourth-point error in metres. Only a result of 10 m or less can open the draft map preview. This is a conservative prototype display threshold, not proof of surveying accuracy; one check point does not establish accuracy across the whole site. The preview stores data in the current browser session only, marks the image and labels as unverified, and separates community POIs while enabled. Toggle Draft plan off to return to the normal map. No draft is used for navigation or routing.
 
-The inspected PDFs had no confirmed page-level geographic viewport or measurement metadata. No control coordinates have been fabricated. The next step is obtaining surveyed reference points or authorized CAD/GIS and independent field validation.
+The inspected PDFs had no confirmed page-level geographic viewport or measurement metadata. The default unified map now has a separately documented approximate screenshot-based registration. Its control positions are visual estimates, not surveyed coordinates. The next step is obtaining surveyed reference points or authorized CAD/GIS and independent field validation.
 
 ## Tests
 
