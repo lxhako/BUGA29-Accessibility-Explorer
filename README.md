@@ -1,10 +1,10 @@
 # BUGA29 Accessibility Explorer
 
-Interactive multilingual 2D/3D accessibility web application for Bacharach, the BUGA 2029 pilot area. University project at Frankfurt University of Applied Sciences.
+Interactive multilingual 2D/3D accessibility web application for Burg Rheinfels in St. Goar, the proposed BUGA 2029 research pilot. University project at Frankfurt University of Applied Sciences.
 
 ## Research focus (proposed)
 
-Bacharach is the primary research and evaluation pilot. St. Goar / Burg Rheinfels remains an exploratory preview, not part of the current evaluation. See [research direction and methodology](docs/RESEARCH_DIRECTION.md) for the proposed research question, stakeholder interviews, requirement traceability and backlog priorities. User research and field validation are pending.
+Burg Rheinfels in St. Goar is the proposed primary research and evaluation pilot and default frontend location. Bacharach remains a secondary demonstration outside current evaluation. Existing API defaults remain backward compatible. See [research direction and methodology](docs/RESEARCH_DIRECTION.md) for the proposed research question, stakeholder interviews, requirement traceability and backlog priorities. User research and field validation are pending.
 
 ## Current features
 
