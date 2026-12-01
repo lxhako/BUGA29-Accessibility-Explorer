@@ -182,7 +182,7 @@ async def get_regions():
 @app.get("/api/rheinfels-audit")
 def rheinfels_audit():
     # Textual plan annotations only; no source drawings or geographic geometry.
-    return json.loads((ROOT / "data" / "rheinfels_audit.json").read_text(encoding="utf-8"))
+    return json.loads((ROOT / "rheinfels_audit.json").read_text(encoding="utf-8"))
 
 
 @app.get("/api/design-preview")
