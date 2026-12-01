@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7faf9">
-  <meta name="description" content="Explore reported accessibility in Bacharach with an interactive 3D map, OpenStreetMap, accessibility.cloud and Mapillary.">
+  <meta name="description" content="Explore Burg Rheinfels with architectural audit evidence and community accessibility data.">
   <title>BUGA29 | Accessibility Explorer</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.css">
@@ -102,6 +102,16 @@
       border:1px solid var(--line-strong); border-radius:10px; color:var(--ink); background:var(--white); }
     .rheinfels-plan { margin:12px 14px; border:1px solid #b7cbd1; padding:11px 13px;
       border-radius:13px; background:#f6fafb; }
+    .unified-checks { display:grid; gap:7px; margin:11px 0; }
+    .unified-checks label { display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer; }
+    .unified-checks input { accent-color:#086b70; flex-shrink:0; }
+    .draft-swatch { display:inline-block; width:15px; height:4px; border-radius:3px; flex-shrink:0; }
+    .draft-swatch.blue { background:#1262d8; } .draft-swatch.red { background:#c63136; }
+    .draft-evidence { margin:12px 0; padding:10px; background:var(--white); border:1px solid var(--line); border-radius:9px; overflow-wrap:anywhere; }
+    .draft-evidence p { margin:5px 0; }
+    .draft-record { display:block; text-align:left; width:100%; margin-top:5px; background:var(--white); color:var(--ink); border:1px solid var(--line); padding:7px; border-radius:7px; font-size:12px; cursor:pointer; }
+    .draft-record[aria-pressed=true] { border-color:#086b70; outline:1px solid #086b70; }
+    .unified-research { margin-top:12px; } .unified-research a { font-size:12px; }
     .rheinfels-plan summary { cursor:pointer; font-size:13px; font-weight:800; color:var(--ink); }
     .rheinfels-plan p { font-size:12px; line-height:1.55; margin:10px 0 0; }
     .rheinfels-plan .plan-alert { padding:9px 11px; background:#fff2d4; color:#5d4214;
@@ -426,11 +436,12 @@
       <div>
         <span class="eyebrow">BUGA 2029 · ACCESSIBILITY ATLAS</span>
         <h1>BUGA29 Accessibility Explorer</h1>
-        <p class="subheading" id="subtitle">Explore Bacharach with accessibility information from OpenStreetMap and accessibility.cloud</p>
+        <p class="subheading" id="subtitle">Explore Burg Rheinfels with accessibility information from OpenStreetMap and accessibility.cloud</p>
       </div>
     </div>
     <div class="top-actions">
-      <span class="region-tag" id="pilot-pill">Bacharach · Pilot area</span>
+      
+      <span class="region-tag" id="pilot-pill">St. Goar · Burg Rheinfels</span>
       <div class="language-label"><span id="language-label">Language</span>
         <details class="language-dropdown" id="language-dropdown">
           <summary id="language" aria-label="Choose language"><img id="selected-language-flag" class="language-flag" src="https://flagcdn.com/w40/gb.png" alt="" width="22" height="16"><span id="selected-language-name">English</span></summary>
@@ -449,13 +460,16 @@
   </header>
   <main class="layout">
     <section class="map-shell" aria-label="Interactive map">
-      <div id="map" role="region" aria-label="Map of Bacharach with clustered accessibility locations"></div>
+      <div id="map" role="region" aria-label="Map of Burg Rheinfels with clustered accessibility locations"></div>
       <div class="map-toolbar glass" role="group" aria-label="Map controls">
         <div class="mode-control">
           <button id="mode-2d" type="button" class="active" aria-pressed="true">2D</button>
           <button id="mode-3d" type="button" aria-pressed="false">3D</button>
         </div>
         <button type="button" id="reset" class="map-action">Reset view</button>
+        <button type="button" id="draft-plan-toggle" class="map-action" aria-expanded="true" aria-controls="unified-layers" hidden>Map layers</button>
+        <button type="button" id="pick-map-coordinate" class="map-action" aria-pressed="false" hidden>Pick coordinates</button>
+        <input id="picked-map-coordinate" aria-label="Picked latitude and longitude" readonly hidden style="width:185px;max-width:100%;font-size:12px;padding:8px;border:1px solid #9db8b9;border-radius:8px">
         <details class="map-external" id="google-imagery-menu-wrap">
           <summary id="google-imagery-menu">Imagery</summary>
           <div class="map-external-menu">
@@ -467,8 +481,9 @@
           </div>
         </details>
       </div>
+      <div id="draft-plan-notice" hidden role="status" style="position:absolute;z-index:3;bottom:40px;left:50%;transform:translateX(-50%);max-width:80%;background:#fff4d9;border:1px solid #d6bd7e;padding:9px 12px;border-radius:8px;font-size:12px;color:#523d17;pointer-events:none"></div>
       <div class="map-demo-label" id="map-demo-label" hidden>DEMO · Simulated location</div>
-      <div class="map-location glass" id="map-meta" aria-hidden="true">Bacharach · Rhine Valley</div>
+      <div class="map-location glass" id="map-meta" aria-hidden="true">St. Goar · Burg Rheinfels</div>
       <div class="map-info glass" aria-live="polite">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M12 2 3 7v12l9 4 9-4V7l-9-5Z" stroke="currentColor" stroke-width="1.6"/><path d="m3 7 9 4 9-4M12 11v12" stroke="currentColor" stroke-width="1.6"/></svg>
         <div><strong id="map-info-title">Explore the Rhine Valley</strong><span id="map-info-sub">Click numbered clusters to zoom in</span></div>
@@ -488,8 +503,8 @@
         <div class="region-picker">
           <label for="pilot-region" id="pilot-region-label">Pilot location</label>
           <select id="pilot-region" aria-label="Choose BUGA29 pilot location">
-            <option value="bacharach">Bacharach</option>
-            <option value="st-goar-rheinfels">St. Goar · Burg Rheinfels</option>
+            <option value="bacharach">Bacharach (exploratory preview)</option>
+            <option value="st-goar-rheinfels" selected>St. Goar · Burg Rheinfels (research pilot)</option>
           </select>
         </div>
         <div class="side-heading">
@@ -502,6 +517,48 @@
         </div>
       </div>
       <section id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore">
+        <details id="unified-layers" class="rheinfels-plan" open hidden>
+          <summary data-draft-label="layers">Castle map layers</summary>
+          <p id="unified-status" class="plan-alert" role="status" aria-live="polite"></p>
+          <div class="unified-checks">
+            <label><input id="unified-enabled" type="checkbox" checked disabled><span data-draft-label="enabled">Architectural accessibility overlay</span></label>
+            <label><input id="unified-routes" type="checkbox" checked disabled><span class="draft-swatch blue"></span><span data-draft-label="routes">Candidate accessible paths</span></label>
+            <label><input id="unified-barriers" type="checkbox" checked disabled><span class="draft-swatch red"></span><span data-draft-label="barriers">Potential barriers</span></label>
+            <label><input id="unified-gradients" type="checkbox" disabled><span data-draft-label="gradients">Documented slope labels (with annotations)</span></label>
+            <label><input id="unified-outlines" type="checkbox" checked disabled><span data-draft-label="outlines">Highlighted area outlines</span></label>
+            <label><input id="unified-labels" type="checkbox" checked disabled><span data-draft-label="labels">Numbered source annotations</span></label>
+            <label><input id="unified-reference" type="checkbox" disabled><span data-draft-label="reference">Architectural reference (original student markings)</span></label>
+            <label><input id="unified-image" type="checkbox" disabled><span data-draft-label="image">Original audit drawing (includes painted routes)</span></label>
+            <label><input id="unified-poi" type="checkbox" checked><span data-draft-label="poi">Community POI markers</span></label>
+            <label><input id="audit-boundary" type="checkbox" checked><span data-draft-label="boundary">Approximate 300 m research boundary</span></label>
+          </div>
+          <label for="unified-area" data-draft-label="area">Audit detail area</label>
+          <select id="unified-area" disabled aria-label="Audit detail area" style="width:100%;margin:5px 0 8px;padding:8px;border:1px solid var(--line);border-radius:8px"><option value="overview">Overview</option></select>
+          <button type="button" class="secondary-button" id="unified-focus" data-draft-label="focus" disabled>Focus on castle</button>
+          <div id="unified-evidence" class="draft-evidence" role="status" aria-live="polite"></div>
+          <details id="unified-feature-list">
+            <summary data-draft-label="records">Source annotations and path sections</summary>
+            <div id="unified-records"></div>
+          </details>
+          <details class="unified-research">
+            <summary data-draft-label="research">Research tools and source drawings</summary>
+            <p class="plan-source" data-draft-label="researchNote">The other audit pages and calibration controls remain available for research. They are not required to use the map.</p>
+            <a href="/castle-plan" data-draft-label="openSource">Open source drawings and alignment tools</a>
+            <p><a href="/map?research=1" lang="en">Developer map tools</a></p>
+          </details>
+        </details>
+        <details id="audit-panel" class="rheinfels-plan" hidden lang="en">
+          <summary>Burg Rheinfels · Accessibility audit</summary>
+          <p class="plan-alert">Plan evidence only. Numbered overview and detail annotations have approximate map positions. Unnumbered route legends remain descriptive only. No field verification.</p>
+          <p id="audit-stats" role="status" aria-live="polite"></p>
+          <p id="audit-source" class="plan-source"></p>
+          <label for="audit-area">Audit area</label>
+          <select id="audit-area"><option value="all">All areas</option></select>
+          <label for="audit-kind">Evidence type</label>
+          <select id="audit-kind"><option value="all">All evidence</option><option value="barrier">Potential barriers</option><option value="route">Candidate accessible routes</option></select>
+          <ul id="audit-results" class="plan-entries"></ul>
+          <p class="plan-source">Source threshold: 6% slope (as stated by audit authors). Blue routes are candidates, not accessibility guarantees.</p>
+        </details>
         <details id="rheinfels-plan" class="rheinfels-plan" hidden>
           <summary id="rheinfels-plan-heading">Burg Rheinfels: design-plan preview</summary>
           <p id="rheinfels-plan-notice" class="plan-alert">Architectural draft only. Features are not georeferenced or verified as built.</p>
@@ -510,7 +567,7 @@
           <ul id="rheinfels-plan-entries" class="plan-entries"></ul>
           <p id="rheinfels-plan-footnote" class="plan-source"></p>
         </details>
-        <details id="curated-imagery" class="curated-imagery" open>
+        <details id="curated-imagery" class="curated-imagery">
           <summary id="curated-imagery-title">Featured views</summary>
           <p id="curated-imagery-description" class="curated-notice">Choose a few key places to explore in Google satellite imagery or 360° Street View. Availability is not guaranteed.</p>
           <label for="curated-place-select" id="curated-place-label">Visitor location</label>
@@ -664,10 +721,10 @@
     const $ = id => document.getElementById(id);
     const REGIONS={
       bacharach:{label:'Bacharach',center:[7.7705002,50.057556],zoom:15.1},
-      'st-goar-rheinfels':{label:'St. Goar · Burg Rheinfels',center:[7.7046,50.1543],zoom:16.0}
+      'st-goar-rheinfels':{label:'St. Goar · Burg Rheinfels',center:[7.7046,50.1543],zoom:17.2}
     };
-    let activeRegion='bacharach';
-    const CENTER = REGIONS.bacharach.center;
+    let activeRegion='st-goar-rheinfels';
+    const CENTER = REGIONS[activeRegion].center;
     const COLORS = {yes:'#16764d', limited:'#996315', no:'#b23c42', unknown:'#647788'};
     // Exact membership prevents unrelated substring matches from leaking into filters.
     const QUICK = {
@@ -1753,7 +1810,7 @@
     const map = new maplibregl.Map({
       container: 'map',
       style: 'https://tiles.openfreemap.org/styles/bright',
-      center: CENTER, zoom: 15.1, pitch: 0, bearing: 0,
+      center: CENTER, zoom: REGIONS[activeRegion].zoom, pitch: 0, bearing: 0,
       canvasContextAttributes: {antialias:true},
       attributionControl: true
     });
@@ -1877,8 +1934,9 @@
     }
     const CATEGORY_NAMES={"en":{"bench":"Bench","restaurant":"Restaurant","cafe":"Café","toilets":"Toilets","parking":"Parking","drinking_water":"Drinking water","park":"Park","playground":"Playground","station":"Train station","train_station":"Train station","bus_stop":"Bus stop","information":"Information","museum":"Museum","attraction":"Attraction","viewpoint":"Viewpoint","garden":"Garden","other":"Other","castle":"Castle","fast_food":"Fast food","food_court":"Food court","bar":"Bar","pub":"Pub","biergarten":"Beer garden","ice_cream":"Ice cream","bakery":"Bakery","pastry":"Pastry","confectionery":"Confectionery","deli":"Deli","supermarket":"Supermarket","greengrocer":"Greengrocer","halt":"Train halt","tram_stop":"Tram stop","ferry_terminal":"Ferry terminal","bus_station":"Bus station","hotel":"Hotel","guest_house":"Guest house","hostel":"Hostel"},"de":{"bench":"Sitzbank","restaurant":"Restaurant","cafe":"Café","toilets":"Toilette","parking":"Parkplatz","drinking_water":"Trinkwasser","park":"Park","playground":"Spielplatz","station":"Bahnhof","train_station":"Bahnhof","bus_stop":"Bushaltestelle","information":"Information","museum":"Museum","attraction":"Sehenswürdigkeit","viewpoint":"Aussichtspunkt","garden":"Garten","other":"Sonstiges","castle":"Burg","fast_food":"Imbiss","food_court":"Gastronomie","bar":"Bar","pub":"Kneipe","biergarten":"Biergarten","ice_cream":"Eisdiele","bakery":"Bäckerei","pastry":"Konditorei","confectionery":"Süßwaren","deli":"Feinkost","supermarket":"Supermarkt","greengrocer":"Obst und Gemüse","halt":"Haltepunkt","tram_stop":"Straßenbahnhaltestelle","ferry_terminal":"Fähranleger","bus_station":"Busbahnhof","hotel":"Hotel","guest_house":"Pension","hostel":"Hostel"},"el":{"bench":"Παγκάκι","restaurant":"Εστιατόριο","cafe":"Καφέ","toilets":"Τουαλέτες","parking":"Χώρος στάθμευσης","drinking_water":"Πόσιμο νερό","park":"Πάρκο","playground":"Παιδική χαρά","station":"Σιδηροδρομικός σταθμός","train_station":"Σιδηροδρομικός σταθμός","bus_stop":"Στάση λεωφορείου","information":"Πληροφορίες","museum":"Μουσείο","attraction":"Αξιοθέατο","viewpoint":"Σημείο θέας","garden":"Κήπος","other":"Άλλο","castle":"Κάστρο"},"sq":{"bench":"Stol","restaurant":"Restorant","cafe":"Kafe","toilets":"Tualete","parking":"Parkim","drinking_water":"Ujë i pijshëm","park":"Park","playground":"Kënd lojërash","station":"Stacion treni","train_station":"Stacion treni","bus_stop":"Stacion autobusi","information":"Informacion","museum":"Muze","attraction":"Atraksion","viewpoint":"Pikë panoramike","garden":"Kopsht","other":"Tjetër","castle":"Kështjellë"},"it":{"bench":"Panchina","restaurant":"Ristorante","cafe":"Caffè","toilets":"Servizi igienici","parking":"Parcheggio","drinking_water":"Acqua potabile","park":"Parco","playground":"Parco giochi","station":"Stazione ferroviaria","train_station":"Stazione ferroviaria","bus_stop":"Fermata autobus","information":"Informazioni","museum":"Museo","attraction":"Attrazione","viewpoint":"Punto panoramico","garden":"Giardino","other":"Altro","castle":"Castello"},"es":{"bench":"Banco","restaurant":"Restaurante","cafe":"Cafetería","toilets":"Aseos","parking":"Aparcamiento","drinking_water":"Agua potable","park":"Parque","playground":"Parque infantil","station":"Estación de tren","train_station":"Estación de tren","bus_stop":"Parada de autobús","information":"Información","museum":"Museo","attraction":"Atracción","viewpoint":"Mirador","garden":"Jardín","other":"Otros","castle":"Castillo"},"fr":{"bench":"Banc","restaurant":"Restaurant","cafe":"Café","toilets":"Toilettes","parking":"Parking","drinking_water":"Eau potable","park":"Parc","playground":"Aire de jeux","station":"Gare","train_station":"Gare","bus_stop":"Arrêt de bus","information":"Information","museum":"Musée","attraction":"Attraction","viewpoint":"Point de vue","garden":"Jardin","other":"Autre","castle":"Château"}};
     function categoryName(value) {
-      const key=String(value||'other').toLowerCase();
-      return CATEGORY_NAMES[lang][key] || String(value||'other').replaceAll('_',' ').replace(/\b\w/g,m=>m.toUpperCase());
+      let key=String(value||'other').toLowerCase();
+      if(['undefined','null','unknown',''].includes(key))key='other';
+      return CATEGORY_NAMES[lang][key] || key.replaceAll('_',' ').replace(/\b\w/g,m=>m.toUpperCase());
     }
     function displaySource(place) {
       return (place.sources || [place.source]).map(x => x === 'osm' ? 'OpenStreetMap' : 'accessibility.cloud').join(' + ');
@@ -1970,7 +2028,7 @@
           'circle-stroke-color':'#087a82','circle-stroke-width':4}
       });
       map.on('click','clusters',async e=>{
-        if(demoPickMode)return;
+        if(demoPickMode||coordinatePicking||draftHit(e.point))return;
         const feature=e.features && e.features[0];
         if (!feature) return;
         try {
@@ -1979,7 +2037,7 @@
         } catch { animate({center:feature.geometry.coordinates,zoom:map.getZoom()+1.5}); }
       });
       map.on('click','place-points',e=>{
-        if(demoPickMode)return;
+        if(demoPickMode||coordinatePicking||draftHit(e.point))return;
         const feature=e.features && e.features[0];
         if (!feature) return;
         const place = places.find(p=>String(p.id)===String(feature.properties.uid));
@@ -2012,6 +2070,8 @@
         addPlaceLayers();
         ready = true;
         updateMapData();
+        addAuditBoundary();
+        addDraftPlanLayers();
       } catch (error) {
         console.warn('Could not initialize accessibility markers', error);
         return;
@@ -2045,8 +2105,7 @@
     }
     $('mode-2d').onclick=()=>setMode(false);
     $('mode-3d').onclick=()=>setMode(true);
-    $('reset').onclick=()=>animate({center:currentCenter(),zoom:REGIONS[activeRegion].zoom,
-      pitch:threeD?54:0,bearing:threeD?-17:0});
+    $('reset').onclick=()=>{if(draftPlan&&activeRegion==='st-goar-rheinfels'&&$('unified-enabled').checked){focusDraft();return;}animate({center:currentCenter(),zoom:REGIONS[activeRegion].zoom,pitch:threeD?54:0,bearing:threeD?-17:0});};
 
     function updateCategories() {
       const previous=$('category').value;
@@ -2066,7 +2125,7 @@
     function updateBasemapPoiVisibility() {
       if(!map.isStyleLoaded())return;
       const active=quickFilter!=='all'||$('category').value!=='all'
-        ||$('rating').value!=='all'||$('search').value.trim()!=='';
+        ||$('rating').value!=='all'||$('search').value.trim()!==''||(draftEnabled()&&!$('unified-poi').checked);
       for(const layer of map.getStyle().layers||[]) {
         if(layer.type!=='symbol')continue;
         const sourceLayer=String(layer['source-layer']||'').toLowerCase();
@@ -2103,7 +2162,7 @@
         elem('small',categoryName(place.category)+' · '+t(rating(place.wheelchair)),info,'result-meta');
         const dot=elem('span',undefined,button,'status-dot '+rating(place.wheelchair));
         dot.setAttribute('aria-hidden','true');
-        button.addEventListener('click',()=>choosePlace(place));
+        button.addEventListener('click',()=>{if(activeRegion==='st-goar-rheinfels'){$('unified-poi').checked=true;updateDraftVisibility();}choosePlace(place);});
       }
       if (!filtered.length) elem('li',t('noResults'),list,'empty');
       $('summary').textContent=String(filtered.length)+' '+t('visible');
@@ -2697,9 +2756,12 @@
     }
     async function refreshHealth() {
       try {
-        const response=await fetch('/api/health');
+        const region=activeRegion;
+        const response=await fetch('/api/health?region='+encodeURIComponent(region));
         if(!response.ok)throw Error('Status unavailable');
-        lastStats=await response.json();
+        const data=await response.json();
+        if(region!==activeRegion)return;
+        lastStats=data;
         updateHealth(lastStats);
       } catch {updateHealth(null);}
     }
@@ -2707,6 +2769,18 @@
       document.documentElement.lang=lang;
       updateLanguagePicker();
       $('pilot-region-label').textContent=t('pilotRegion');
+      const researchRegions = {
+        en:['Bacharach (exploratory preview)','St. Goar · Burg Rheinfels (research pilot)'],
+        de:['Bacharach (explorative Vorschau)','St. Goar · Burg Rheinfels (Forschungsgebiet)'],
+        el:['Bacharach (διερευνητική προεπισκόπηση)','St. Goar · Burg Rheinfels (περιοχή έρευνας)'],
+        sq:['Bacharach (pamje eksploruese)','St. Goar · Burg Rheinfels (zona e studimit)'],
+        it:['Bacharach (anteprima esplorativa)','St. Goar · Burg Rheinfels (area di ricerca)'],
+        es:['Bacharach (vista exploratoria)','St. Goar · Burg Rheinfels (zona de investigación)'],
+        fr:['Bacharach (aperçu exploratoire)','St. Goar · Burg Rheinfels (zone de recherche)']
+      };
+      const regionLabels=researchRegions[lang]||researchRegions.en;
+      $('pilot-region').options[0].textContent=regionLabels[0];
+      $('pilot-region').options[1].textContent=regionLabels[1];
       $('google-places-title').textContent=t('placesTitle');
       $('google-places-description').textContent=t('placesDescription');
       $('google-places-check').textContent=t('placesCheck');
@@ -2744,6 +2818,15 @@
         'footnote':'attribution'
       };
       for (const [id,key] of Object.entries(labels)) $(id).textContent=t(key);
+      const regionName=REGIONS[activeRegion].label;
+      $('subtitle').textContent=t('subtitle').replaceAll('Bacharach',regionName).replaceAll('Burg Rheinfels',activeRegion==='bacharach'?'Bacharach':'Burg Rheinfels');
+      $('pilot-pill').textContent=regionLabels[activeRegion==='bacharach'?0:1];
+      $('map-meta').textContent=regionName;
+      if(activeRegion==='st-goar-rheinfels'){
+        $('map-info-title').textContent='Burg Rheinfels';
+        $('map-info-sub').textContent=({en:'300 m research area (approximate)',de:'300 m Forschungsgebiet (ungefähr)',el:'Περιοχή έρευνας 300 m (περίπου)',sq:'Zona e studimit 300 m (afërsisht)',it:'Area di ricerca 300 m (circa)',es:'Área de investigación 300 m (aproximada)',fr:'Zone de recherche 300 m (approximative)'})[lang];
+      }
+      $('map').setAttribute('aria-label',regionName+' map with sourced places');
       $('nearby-heading').textContent=t('nearbyTitle');
       $('nearby-radius-label').textContent=t('nearbyRadius');
       $('locate').textContent=t(locationMode==='gps'&&nearbyEnabled?'refreshLocation':'findNearby');
@@ -2754,7 +2837,7 @@
       $('demo-preset-label').textContent=t('demoPreset');
       $('demo-lat-label').textContent=t('demoLat');
       $('demo-lon-label').textContent=t('demoLon');
-      $('demo-preset').options[0].textContent=t('demoCenter');
+      $('demo-preset').options[0].textContent=t('demoCenter').replaceAll('Bacharach',regionName);
       $('demo-preset').options[1].textContent=t('demoStation');
       $('demo-preset').options[2].textContent=t('demoBench');
       $('demo-preset').options[3].textContent=t('demoCastle');
@@ -2775,6 +2858,7 @@
       if (selected) choosePlace(selected);
       applyFilters();
       updateHealth(lastStats);
+      updateDraftVisibility();
     }
     function updateLanguagePicker(){
       $('selected-language-name').textContent=LANG_INFO[lang].name;
@@ -2822,6 +2906,7 @@
           const refreshing=Object.values(statuses).some(source=>
             source.status==='loading'||source.status==='refreshing');
           places=current;
+          renderAuditStats();
           $('warnings').textContent=(data.warnings||[]).join(' · ');
           updateCategories();
           updateDemoPreset();
@@ -2874,6 +2959,333 @@
       }
       $('rheinfels-plan-footnote').textContent=t('designUnpinned');
     }
+    let auditData=null;
+    function updateAuditBoundary(){
+      if(!map.getSource('research-boundary'))return;
+      const features=[];
+      if(activeRegion==='st-goar-rheinfels' && $('audit-boundary').checked){
+        const [lon,lat]=REGIONS[activeRegion].center;
+        const ring=[];
+        for(let i=0;i<=96;i++){
+          const a=i/96*2*Math.PI;
+          ring.push([lon+300*Math.cos(a)/(111195*Math.cos(lat*Math.PI/180)),lat+300*Math.sin(a)/111195]);
+        }
+        features.push({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring]}});
+      }
+      map.getSource('research-boundary').setData({type:'FeatureCollection',features});
+    }
+    function addAuditBoundary(){
+      map.addSource('research-boundary',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+      map.addLayer({id:'research-boundary-fill',type:'fill',source:'research-boundary',paint:{'fill-color':'#167c80','fill-opacity':0.06}},'clusters');
+      map.addLayer({id:'research-boundary-line',type:'line',source:'research-boundary',paint:{'line-color':'#167c80','line-width':2,'line-dasharray':[3,2]}},'clusters');
+      updateAuditBoundary();
+    }
+    function renderAuditStats(){
+      const counts={yes:0,limited:0,no:0,unknown:0};
+      for(const p of places)counts[rating(p.wheelchair)]++;
+      $('audit-stats').textContent=places.length+' sourced POIs: '+counts.yes+' reported accessible, '+counts.limited+' partial, '+counts.no+' not accessible, '+counts.unknown+' unknown. Independent of audit findings.';
+    }
+    function renderAudit(){
+      const panel=$('audit-panel');
+      panel.hidden=activeRegion!=='st-goar-rheinfels';
+      updateAuditBoundary();
+      if(panel.hidden)return;
+      renderAuditStats();
+      const list=$('audit-results');
+      list.replaceChildren();
+      if(!auditData){$('audit-source').textContent='Audit unavailable or loading.';return;}
+      $('audit-source').textContent=auditData.source+' · '+auditData.areas.length+' detailed areas · '+auditData.areas.reduce((n,a)=>n+a.barriers.length,0)+' barrier annotations.';
+      const area=$('audit-area').value,kind=$('audit-kind').value;
+      function item(title,note,page,type){
+        const li=elem('li',undefined,list);
+        elem('strong',title+' · '+type,li);
+        elem('span',note+' · PDF page '+page+' · Not field verified',li);
+      }
+      if(area==='all'||area==='overview'){
+        for(const e of auditData.overview){
+          const type=e.kind==='barrier'?'barrier':'route';
+          if(kind==='all'||kind===type)item(e.id,e.note,e.page,type==='barrier'?'Potential barrier':'Candidate route');
+        }
+      }
+      if(area!=='overview')for(const a of auditData.areas){
+        if(area!=='all'&&area!==a.id)continue;
+        if(kind!=='route')for(const e of a.barriers)item(a.id+'/'+e.id+' '+a.name,e.note,a.page,'Potential barrier');
+        if(kind!=='barrier')for(const note of a.routes)item(a.id+' '+a.name,note,a.page,'Candidate route');
+      }
+    }
+    async function refreshAudit(){
+      renderAudit();
+      if(activeRegion!=='st-goar-rheinfels'||auditData)return;
+      try{
+        const response=await fetch('/api/rheinfels-audit',{cache:'no-store'});
+        if(!response.ok)throw Error('Audit unavailable');
+        auditData=await response.json();
+        $('audit-area').replaceChildren(new Option('All areas','all'),new Option('Overview','overview'));
+        for(const a of auditData.areas)$('audit-area').add(new Option(a.id+' '+a.name,a.id));
+      }catch{auditData=null;}
+      renderAudit();
+    }
+    $('audit-area').addEventListener('change',renderAudit);
+    $('audit-kind').addEventListener('change',renderAudit);
+    $('audit-boundary').addEventListener('change',updateAuditBoundary);
+    const localPlanHost=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+    let coordinatePicking=false;
+    const validDraftCoord=c=>Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[1]-50.1543)<=.012&&Math.abs(c[0]-7.7046)<=.018;
+    const DRAFT_WORDS={
+      en:{layers:'Castle map layers',enabled:'Architectural accessibility overlay',routes:'Candidate accessible paths',barriers:'Potential barriers',outlines:'Highlighted area outlines',labels:'Numbered source annotations',image:'Original audit drawing (includes painted routes)',poi:'Community POI markers',boundary:'Approximate 300 m research boundary',focus:'Focus on castle',records:'Source annotations and path sections',research:'Research tools and source drawings',researchNote:'Additional audit pages and calibration controls are available for research only.',openSource:'Open source drawings and alignment tools',warning:'DRAFT · Approximate visual alignment · Not field verified · Not for navigation',missing:'Local architectural data is not installed or does not match the supplied audit. Community map remains available.',loading:'Loading local architectural evidence…',inspect:'Select a red or blue line, numbered marker or source record.',source:'Source',page:'PDF page',trace:'Traced path section',outline:'Source area outline',manual:'Manual calibration preview',visual:'Visual check residual',mapLayers:'Layers',notAccuracy:'The residual is not surveyed accuracy.',sourceNote:'Source text is shown in its original language.'},
+      de:{layers:'Kartenebenen der Burg',enabled:'Architektonische Barrierefreiheitsdaten',routes:'Potenziell barrierearme Wege',barriers:'Mögliche Barrieren',outlines:'Umrisse markierter Flächen',labels:'Nummerierte Quellenhinweise',image:'Originalplan (mit eingezeichneten Wegen)',poi:'Community-Orte auf der Karte',boundary:'Ungefähres Forschungsgebiet (300 m)',focus:'Burg zentrieren',records:'Quellenhinweise und Wegabschnitte',research:'Forschungswerkzeuge und Quellpläne',researchNote:'Weitere Prüfpläne und Kalibrierung dienen der Forschung.',openSource:'Quellpläne und Kalibrierung öffnen',warning:'ENTWURF · Ungefähre visuelle Ausrichtung · Nicht vor Ort geprüft · Nicht zur Navigation',missing:'Lokale Plandaten fehlen oder passen nicht zur gelieferten Analyse. Die Community-Karte bleibt verfügbar.',loading:'Lokale Plandaten werden geladen…',inspect:'Eine rote oder blaue Linie, Markierung oder einen Quellenhinweis auswählen.',source:'Quelle',page:'PDF-Seite',trace:'Nachgezeichneter Wegabschnitt',outline:'Umriss einer Quellfläche',manual:'Manuelle Kalibrierung',visual:'Visuelle Prüfdifferenz',mapLayers:'Ebenen',notAccuracy:'Die Differenz ist keine Vermessungsgenauigkeit.',sourceNote:'Quellentext in der Originalsprache.'},
+      el:{layers:'Επίπεδα χάρτη κάστρου',enabled:'Αρχιτεκτονική προσβασιμότητα',routes:'Πιθανές προσβάσιμες διαδρομές',barriers:'Πιθανά εμπόδια',outlines:'Περιγράμματα περιοχών',labels:'Αριθμημένες σημειώσεις',image:'Αρχικό σχέδιο (με διαδρομές)',poi:'Σημεία κοινότητας',boundary:'Περιοχή έρευνας 300 m (περίπου)',focus:'Εστίαση στο κάστρο',records:'Σημειώσεις και τμήματα διαδρομών',research:'Ερευνητικά εργαλεία και σχέδια',researchNote:'Τα επιπλέον σχέδια και η βαθμονόμηση είναι για έρευνα.',openSource:'Άνοιγμα σχεδίων και βαθμονόμησης',warning:'ΠΡΟΣΧΕΔΙΟ · Προσεγγιστική οπτική ευθυγράμμιση · Χωρίς επιτόπιο έλεγχο · Όχι για πλοήγηση',missing:'Τα τοπικά σχέδια λείπουν ή δεν αντιστοιχούν. Ο χάρτης κοινότητας παραμένει διαθέσιμος.',loading:'Φόρτωση σχεδίων…',inspect:'Επιλέξτε γραμμή, αριθμημένο σημείο ή σημείωση.',source:'Πηγή',page:'Σελίδα PDF',trace:'Σχεδιασμένο τμήμα',outline:'Περίγραμμα περιοχής',manual:'Χειροκίνητη βαθμονόμηση',visual:'Οπτική απόκλιση ελέγχου',mapLayers:'Επίπεδα',notAccuracy:'Η απόκλιση δεν είναι ακρίβεια αποτύπωσης.',sourceNote:'Το κείμενο πηγής είναι στην αρχική γλώσσα.'},
+      sq:{layers:'Shtresat e hartës së kalasë',enabled:'Aksesueshmëria arkitekturore',routes:'Rrugë potencialisht të aksesueshme',barriers:'Pengesa të mundshme',outlines:'Konturet e zonave',labels:'Shënime me numra',image:'Plani origjinal (me rrugë)',poi:'Pikat e komunitetit',boundary:'Zona e studimit 300 m (afërsisht)',focus:'Fokus te kalaja',records:'Shënime dhe segmente rrugësh',research:'Mjete studimi dhe plane',researchNote:'Planet shtesë dhe kalibrimi janë për studim.',openSource:'Hap planet dhe kalibrimin',warning:'PROJEKT · Përputhje vizuale e përafërt · Pa verifikim në terren · Jo për navigim',missing:'Planet lokale mungojnë ose nuk përputhen. Harta e komunitetit është e disponueshme.',loading:'Duke ngarkuar planet…',inspect:'Zgjidh një vijë, pikë me numër ose shënim.',source:'Burimi',page:'Faqja PDF',trace:'Segment i vizatuar',outline:'Kontur i zonës',manual:'Kalibrim manual',visual:'Devijimi i kontrollit vizual',mapLayers:'Shtresat',notAccuracy:'Devijimi nuk është saktësi topografike.',sourceNote:'Teksti i burimit është në gjuhën origjinale.'},
+      it:{layers:'Livelli della mappa del castello',enabled:'Accessibilità architettonica',routes:'Percorsi potenzialmente accessibili',barriers:'Possibili barriere',outlines:'Contorni delle aree',labels:'Annotazioni numerate',image:'Disegno originale (con percorsi)',poi:'Punti della comunità',boundary:'Area di ricerca 300 m (circa)',focus:'Centra il castello',records:'Annotazioni e tratti di percorso',research:'Strumenti di ricerca e disegni',researchNote:'Ulteriori disegni e calibrazione sono per la ricerca.',openSource:'Apri disegni e calibrazione',warning:'BOZZA · Allineamento visivo approssimativo · Non verificato sul posto · Non per la navigazione',missing:'I disegni locali mancano o non corrispondono. La mappa della comunità resta disponibile.',loading:'Caricamento dei disegni…',inspect:'Seleziona una linea, un punto numerato o un’annotazione.',source:'Fonte',page:'Pagina PDF',trace:'Tratto ricalcato',outline:'Contorno dell’area',manual:'Calibrazione manuale',visual:'Scarto del controllo visivo',mapLayers:'Livelli',notAccuracy:'Lo scarto non è precisione topografica.',sourceNote:'Il testo della fonte è nella lingua originale.'},
+      es:{layers:'Capas del mapa del castillo',enabled:'Accesibilidad arquitectónica',routes:'Rutas potencialmente accesibles',barriers:'Posibles barreras',outlines:'Contornos de áreas',labels:'Anotaciones numeradas',image:'Plano original (con rutas)',poi:'Lugares de la comunidad',boundary:'Área de investigación 300 m (aproximada)',focus:'Centrar el castillo',records:'Anotaciones y tramos',research:'Herramientas de investigación y planos',researchNote:'Los planos adicionales y la calibración son para investigación.',openSource:'Abrir planos y calibración',warning:'BORRADOR · Alineación visual aproximada · Sin verificar in situ · No apto para navegación',missing:'Los planos locales faltan o no coinciden. El mapa de la comunidad sigue disponible.',loading:'Cargando planos…',inspect:'Selecciona una línea, un punto numerado o una anotación.',source:'Fuente',page:'Página PDF',trace:'Tramo trazado',outline:'Contorno de área',manual:'Calibración manual',visual:'Desviación del control visual',mapLayers:'Capas',notAccuracy:'La desviación no es precisión topográfica.',sourceNote:'El texto de la fuente está en el idioma original.'},
+      fr:{layers:'Couches du plan du château',enabled:'Accessibilité architecturale',routes:'Parcours potentiellement accessibles',barriers:'Obstacles potentiels',outlines:'Contours des zones',labels:'Annotations numérotées',image:'Plan original (avec parcours)',poi:'Lieux communautaires',boundary:'Zone de recherche 300 m (approximative)',focus:'Centrer le château',records:'Annotations et tronçons',research:'Outils de recherche et plans',researchNote:'Les autres plans et le calage sont destinés à la recherche.',openSource:'Ouvrir les plans et le calage',warning:'BROUILLON · Calage visuel approximatif · Non vérifié sur place · Pas pour la navigation',missing:'Les plans locaux sont absents ou ne correspondent pas. La carte communautaire reste disponible.',loading:'Chargement des plans…',inspect:'Sélectionnez une ligne, un point numéroté ou une annotation.',source:'Source',page:'Page PDF',trace:'Tronçon retracé',outline:'Contour de zone',manual:'Calage manuel',visual:'Écart du contrôle visuel',mapLayers:'Couches',notAccuracy:'Cet écart ne constitue pas une précision topographique.',sourceNote:'Le texte source est dans sa langue originale.'}
+    };
+    const DRAFT_AREA_WORDS={
+      en:{reference:'Architectural reference (original student markings)',area:'Audit detail area',overview:'Overview',allAreas:'All audit areas',gradients:'Documented slope labels (with annotations)',omitted:'Some detail sheets could not be registered',registered:'Registered audit sheets'},
+      de:{reference:'Architektonischer Referenzplan (Originalmarkierungen)',area:'Detailbereich der Analyse',overview:'Übersicht',allAreas:'Alle Prüfbereiche',gradients:'Dokumentierte Neigungen (mit Markierungen)',omitted:'Einige Detailpläne konnten nicht ausgerichtet werden',registered:'Ausgerichtete Prüfpläne'},
+      el:{reference:'Αρχιτεκτονικό σχέδιο αναφοράς (αρχικές σημάνσεις)',area:'Περιοχή λεπτομέρειας',overview:'Επισκόπηση',allAreas:'Όλες οι περιοχές',gradients:'Καταγεγραμμένες κλίσεις (με σημειώσεις)',omitted:'Ορισμένα σχέδια δεν ευθυγραμμίστηκαν',registered:'Ευθυγραμμισμένα σχέδια'},
+      sq:{reference:'Plani arkitekturor (shënimet origjinale)',area:'Zona e detajuar',overview:'Përmbledhje',allAreas:'Të gjitha zonat',gradients:'Pjerrësi të dokumentuara (me shënime)',omitted:'Disa plane nuk u përshtatën',registered:'Planet e përshtatura'},
+      it:{reference:'Disegno architettonico (segnalazioni originali)',area:'Area di dettaglio',overview:'Panoramica',allAreas:'Tutte le aree',gradients:'Pendenze documentate (con annotazioni)',omitted:'Alcuni disegni non sono stati allineati',registered:'Disegni allineati'},
+      es:{reference:'Plano arquitectónico (marcas originales)',area:'Área de detalle',overview:'Vista general',allAreas:'Todas las áreas',gradients:'Pendientes documentadas (con anotaciones)',omitted:'Algunos planos no se alinearon',registered:'Planos alineados'},
+      fr:{reference:'Plan architectural (marquages originaux)',area:'Zone détaillée',overview:'Vue générale',allAreas:'Toutes les zones',gradients:'Pentes documentées (avec annotations)',omitted:'Certains plans n’ont pas été alignés',registered:'Plans calés'}
+    };
+    const dw=key=>(DRAFT_WORDS[lang]||DRAFT_WORDS.en)[key]||(DRAFT_AREA_WORDS[lang]||DRAFT_AREA_WORDS.en)[key]||DRAFT_WORDS.en[key]||DRAFT_AREA_WORDS.en[key];
+    let draftPlan=null,draftLoading=true,draftSelected=null,draftPopup=null,referenceLoading=false,referenceFailed=false;
+    const standardDraftHidden=['clusters','cluster-count','place-halo','place-points','selected-ring'];
+    const planKinds=['route','barrier'];
+    const validMethods=['manual_overview_raster_trace','extracted_pdf_label','extracted_pdf_highlight_outline'];
+    const draftFeatureLayers=planKinds.flatMap(k=>['draft-'+k+'-markers','draft-'+k+'-line','draft-'+k+'-outline']);
+    const draftControls=['unified-enabled','unified-routes','unified-barriers','unified-outlines','unified-labels','unified-gradients','unified-reference','unified-image','unified-area','unified-focus'];
+    function validUnifiedPlan(value){
+      if(value?.version!==1||value.verification!=='unverified_draft_alignment'||value.preview_allowed!==true||
+        !Number.isFinite(value.check_error_m)||value.check_error_m<0||value.check_error_m>10||
+        !Array.isArray(value.corners)||value.corners.length!==4||!value.corners.every(validDraftCoord)||
+        value.features?.type!=='FeatureCollection'||!Array.isArray(value.features.features)||value.features.features.length>200)return false;
+      if(!value.manual&&(!Array.isArray(value.areas)||value.areas.length<1||value.areas.length>8||!value.areas.every(a=>typeof a.id==='string'&&typeof a.title==='string'&&Array.isArray(a.corners)&&a.corners.length===4&&a.corners.every(validDraftCoord))))return false;
+      return value.features.features.every(f=>{
+        const p=f.properties,g=f.geometry;
+        if(f.type!=='Feature'||!p||!g||!planKinds.includes(p.kind)||!validMethods.includes(p.method)||
+          typeof p.id!=='string'||typeof p.note!=='string'||typeof p.source!=='string'||p.verification!=='unverified_draft_alignment'||typeof p.area!=='string')return false;
+        return g.type==='Point'?p.method==='extracted_pdf_label'&&validDraftCoord(g.coordinates):
+          g.type==='LineString'&&p.method!=='extracted_pdf_label'&&Array.isArray(g.coordinates)&&g.coordinates.length>=2&&g.coordinates.length<=2000&&g.coordinates.every(validDraftCoord);
+      });
+    }
+    function readDraftPlan(){
+      if(!localPlanHost||new URLSearchParams(location.search).get('draftPlan')!=='1')return null;
+      try{
+        const v=JSON.parse(sessionStorage.getItem('rheinfels-draft-alignment-v1'));
+        if(!Array.isArray(v?.markers)||v.markers.length>100)return null;
+        const value={...v,manual:true,source:'Rheinfels audit overview',features:{type:'FeatureCollection',features:v.markers.map(m=>({type:'Feature',geometry:{type:'Point',coordinates:m.coordinates},properties:{id:m.id,kind:m.kind,note:m.note,source:'Rheinfels audit overview',page:1,method:'extracted_pdf_label',area:'overview',area_title:'Overview',label:m.id,gradient_label:'',verification:'unverified_draft_alignment'}}))}};
+        return validUnifiedPlan(value)?value:null;
+      }catch{return null;}
+    }
+    function draftEnabled(){return Boolean(draftPlan&&activeRegion==='st-goar-rheinfels'&&$('unified-enabled').checked);}
+    function layerVisible(id,visible){if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');}
+    function draftKindEnabled(k){return $(k==='route'?'unified-routes':'unified-barriers').checked;}
+    function evidenceTitle(p){return p.id+' · '+dw(p.kind==='route'?'routes':'barriers');}
+    const draftScope=()=>$('unified-area').value||'overview';
+    const inDraftScope=p=>draftScope()==='all'||p.area===draftScope();
+    function draftFilter(kind,method,scoped=true,gradient=false){
+      const filter=['all',['==',['geometry-type'],method==='extracted_pdf_label'?'Point':'LineString'],['==',['get','kind'],kind],['==',['get','method'],method]];
+      if(scoped&&draftScope()!=='all')filter.push(['==',['get','area'],draftScope()]);
+      if(gradient)filter.push(['!=',['coalesce',['get','gradient_label'],''],'']);
+      return filter;
+    }
+    function renderDraftEvidence(){
+      const box=$('unified-evidence');box.replaceChildren();
+      if(!draftSelected){elem('p',dw('inspect'),box);return;}
+      const p=draftSelected;
+      elem('strong',evidenceTitle(p),box);
+      if(p.area_title)elem('p',p.area_title,box,'plan-source');
+      if(p.method!=='extracted_pdf_label')elem('p',dw(p.method==='manual_overview_raster_trace'?'trace':'outline'),box,'plan-source');
+      const note=elem('p',p.note,box);note.lang='en';
+      elem('p',dw('source')+': '+p.source+' · '+dw('page')+' '+p.page,box,'plan-source');
+      elem('p',dw('warning'),box,'plan-source');
+    }
+    function renderDraftRecords(){
+      const list=$('unified-records'),focused=document.activeElement?.dataset?.draftRecord;list.replaceChildren();
+      if(!draftPlan||!$('unified-enabled').checked)return;
+      const records=draftPlan.features.features.filter(f=>f.properties.method!=='extracted_pdf_highlight_outline'&&draftKindEnabled(f.properties.kind)&&inDraftScope(f.properties)&&
+        (f.geometry.type!=='Point'||$('unified-labels').checked));
+      records.sort((a,b)=>Number(b.geometry.type==='Point')-Number(a.geometry.type==='Point')||a.properties.id.localeCompare(b.properties.id));
+      for(const f of records){
+        const p=f.properties,b=elem('button',evidenceTitle(p),list,'draft-record');
+        b.type='button';b.dataset.draftRecord=p.id;b.setAttribute('aria-pressed',String(draftSelected?.id===p.id));
+        const note=elem('small',p.note,b);note.lang='en';note.style.display='block';
+        b.addEventListener('click',()=>{
+          const c=f.geometry.type==='Point'?f.geometry.coordinates:f.geometry.coordinates[Math.floor(f.geometry.coordinates.length/2)];
+          showDraftEvidence(p,c);animate({center:c,zoom:Math.max(map.getZoom(),18.3)});
+        });
+        if(focused===p.id)b.focus({preventScroll:true});
+      }
+    }
+    function renderDraftPanel(){
+      const region=activeRegion==='st-goar-rheinfels';
+      $('unified-layers').hidden=!region;
+      $('draft-plan-toggle').hidden=!region;
+      $('draft-plan-toggle').textContent=dw('mapLayers');
+      for(const el of $('unified-layers').querySelectorAll('[data-draft-label]'))el.textContent=dw(el.dataset.draftLabel);
+      for(const id of draftControls)$(id).disabled=!draftPlan;
+      $('unified-reference').disabled=!draftPlan?.reference_overlay||referenceFailed;
+      if(draftPlan?.manual){$('unified-outlines').disabled=true;$('unified-area').disabled=true;$('unified-gradients').disabled=true;}
+      const areaSelect=$('unified-area'),prior=areaSelect.value;
+      areaSelect.replaceChildren(new Option(dw('overview'),'overview'));
+      if(draftPlan?.areas?.length>1){
+        areaSelect.add(new Option(dw('allAreas'),'all'));
+        for(const area of draftPlan.areas.filter(a=>a.id!=='overview'))areaSelect.add(new Option(area.title,area.id));
+      }
+      areaSelect.value=Array.from(areaSelect.options).some(o=>o.value===prior)?prior:'overview';
+      areaSelect.setAttribute('aria-label',dw('area'));
+      $('unified-status').textContent=draftPlan?
+        dw('warning')+' · '+(draftPlan.manual?dw('manual'):dw('visual'))+' '+draftPlan.check_error_m.toFixed(2)+' m. '+dw('notAccuracy')+' '+dw('sourceNote')+(draftPlan.areas?' '+dw('registered')+': '+draftPlan.areas.length+'/8.':'')+(draftPlan.omitted_areas?.length?' '+dw('omitted')+': '+draftPlan.omitted_areas.join(', ')+'.':''):
+        dw(draftLoading?'loading':'missing');
+      renderDraftEvidence();
+      renderDraftRecords();
+    }
+    function updateDraftVisibility(){
+      const region=activeRegion==='st-goar-rheinfels',on=draftEnabled();
+      $('draft-plan-notice').hidden=!on;
+      if(on)$('draft-plan-notice').textContent=dw('warning');
+      const community=!region||$('unified-poi').checked;
+      for(const id of standardDraftHidden)layerVisible(id,community);
+      layerVisible('draft-plan-raster',on&&$('unified-image').checked);
+      layerVisible('draft-reference-raster',on&&$('unified-reference').checked);
+      if(on&&$('unified-reference').checked)ensureReferenceRaster();
+      for(const k of planKinds){
+        const visible=on&&draftKindEnabled(k);
+        layerVisible('draft-'+k+'-line',visible);
+        layerVisible('draft-'+k+'-casing',visible);
+        layerVisible('draft-'+k+'-outline',visible&&$('unified-outlines').checked);
+        layerVisible('draft-'+k+'-markers',visible&&$('unified-labels').checked);
+        layerVisible('draft-'+k+'-labels',visible&&$('unified-labels').checked);
+        layerVisible('draft-'+k+'-gradients',visible&&$('unified-labels').checked&&$('unified-gradients').checked);
+        for(const [suffix,method,gradient] of [['outline','extracted_pdf_highlight_outline',false],['markers','extracted_pdf_label',false],['labels','extracted_pdf_label',false],['gradients','extracted_pdf_label',true]]){
+          const id='draft-'+k+'-'+suffix;
+          if(map.getLayer(id))map.setFilter(id,draftFilter(k,method,true,gradient));
+        }
+      }
+      if(region)$('map-info-sub').textContent=dw(on?'enabled':'boundary');
+      if(draftSelected&&(!on||!draftKindEnabled(draftSelected.kind)||(draftSelected.method!=='manual_overview_raster_trace'&&!inDraftScope(draftSelected))||(draftSelected.method==='extracted_pdf_label'&&!$('unified-labels').checked)||(draftSelected.method==='extracted_pdf_highlight_outline'&&!$('unified-outlines').checked))){
+        draftSelected=null;draftPopup?.remove();draftPopup=null;
+      }
+      renderDraftPanel();
+      updateBasemapPoiVisibility();
+    }
+    async function ensureReferenceRaster(){
+      const ref=draftPlan?.reference_overlay;
+      if(!ref||referenceFailed||referenceLoading||map.getLayer('draft-reference-raster'))return;
+      referenceLoading=true;
+      try{
+        const image=new Image();
+        image.src='/api/local-plan/image/'+ref.image;
+        await image.decode();
+        if(image.naturalWidth!==ref.raster_size[0]||image.naturalHeight!==ref.raster_size[1])throw Error('Reference raster dimensions changed');
+        const [x,y,w,h]=ref.crop,canvas=document.createElement('canvas');
+        canvas.width=Math.round(w);canvas.height=Math.round(h);
+        canvas.getContext('2d').drawImage(image,x,y,w,h,0,0,canvas.width,canvas.height);
+        const url=canvas.toDataURL('image/png');
+        map.addSource('draft-reference-image',{type:'image',url,coordinates:draftPlan.corners});
+        map.addLayer({id:'draft-reference-raster',type:'raster',source:'draft-reference-image',layout:{visibility:'none'},paint:{'raster-opacity':.88}},'clusters');
+        layerVisible('draft-reference-raster',draftEnabled()&&$('unified-reference').checked);
+      }catch(error){
+        referenceFailed=true;$('unified-reference').checked=false;
+        $('unified-reference').disabled=true;
+        console.warn('Reference plan unavailable',error);
+      }finally{referenceLoading=false;}
+    }
+    function focusDraft(){
+      if(!draftPlan||activeRegion!=='st-goar-rheinfels')return;
+      const bounds=new maplibregl.LngLatBounds();
+      const area=draftPlan.areas?.find(a=>a.id===draftScope());
+      for(const c of area?.corners||draftPlan.corners)bounds.extend(c);
+      map.fitBounds(bounds,{padding:48,maxZoom:19,duration:reducedMotion()?0:450,bearing:threeD?-17:0,pitch:threeD?54:0});
+    }
+    function showDraftEvidence(p,coordinates){
+      draftSelected=p;
+      switchTab('explore');$('unified-layers').open=true;
+      renderDraftEvidence();renderDraftRecords();
+      draftPopup?.remove();
+      const box=elem('div');
+      elem('strong',evidenceTitle(p),box);elem('p',p.note,box).lang='en';
+      elem('p',dw('warning'),box);
+      draftPopup=new maplibregl.Popup({maxWidth:'290px'}).setLngLat(coordinates).setDOMContent(box).addTo(map);
+    }
+    function draftHit(point){
+      if(!draftEnabled()||coordinatePicking||demoPickMode||!ready)return null;
+      const layers=draftFeatureLayers.filter(id=>map.getLayer(id)&&map.getLayoutProperty(id,'visibility')!=='none');
+      if(!layers.length)return null;
+      try{
+        const hits=map.queryRenderedFeatures([[point.x-5,point.y-5],[point.x+5,point.y+5]],{layers});
+        return hits.find(f=>f.geometry.type==='Point')||hits.find(f=>f.properties.method==='manual_overview_raster_trace')||hits[0]||null;
+      }catch{return null;}
+    }
+    async function addDraftPlanLayers(){
+      try{
+        let value=readDraftPlan();
+        if(!value&&localPlanHost){
+          const response=await fetch('/api/local-plan/unified',{cache:'no-store'});
+          if(response.ok){const v=await response.json();if(validUnifiedPlan(v))value=v;}
+        }
+        if(!value)return;
+        map.addSource('draft-plan-image',{type:'image',url:'/api/local-plan/image/audit-00.png',coordinates:value.corners});
+        map.addLayer({id:'draft-plan-raster',type:'raster',source:'draft-plan-image',layout:{visibility:'none'},paint:{'raster-opacity':.78}},'clusters');
+        map.addSource('draft-plan-features',{type:'geojson',data:value.features});
+        for(const k of planKinds){
+          const color=k==='route'?'#1262d8':'#c63136';
+          const trace=draftFilter(k,'manual_overview_raster_trace',false);
+          const outline=draftFilter(k,'extracted_pdf_highlight_outline');
+          const point=draftFilter(k,'extracted_pdf_label');
+          map.addLayer({id:'draft-'+k+'-outline',type:'line',source:'draft-plan-features',filter:outline,layout:{visibility:'none','line-join':'round'},paint:{'line-color':color,'line-width':1.7,'line-opacity':.65}});
+          map.addLayer({id:'draft-'+k+'-casing',type:'line',source:'draft-plan-features',filter:trace,layout:{visibility:'none','line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':7,'line-opacity':.9}});
+          const paint={'line-color':color,'line-width':4.5,'line-opacity':.95};
+          if(k==='barrier')paint['line-dasharray']=[2.5,1.3];
+          map.addLayer({id:'draft-'+k+'-line',type:'line',source:'draft-plan-features',filter:trace,layout:{visibility:'none','line-cap':'round','line-join':'round'},paint});
+          map.addLayer({id:'draft-'+k+'-markers',type:'circle',source:'draft-plan-features',filter:point,layout:{visibility:'none'},paint:{'circle-radius':11,'circle-color':color,'circle-stroke-width':2,'circle-stroke-color':'white'}});
+          map.addLayer({id:'draft-'+k+'-labels',type:'symbol',source:'draft-plan-features',filter:point,layout:{visibility:'none','text-field':['get','label'],'text-size':10,'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'white'}});
+          map.addLayer({id:'draft-'+k+'-gradients',type:'symbol',source:'draft-plan-features',filter:draftFilter(k,'extracted_pdf_label',true,true),layout:{visibility:'none','text-field':['get','gradient_label'],'text-size':11,'text-offset':[0,1.7],'text-allow-overlap':false},paint:{'text-color':'#263743','text-halo-color':'white','text-halo-width':2}});
+        }
+        draftPlan=value;
+        $('unified-enabled').checked=true;
+        $('unified-image').checked=Boolean(value.manual);
+        $('unified-poi').checked=false;
+        $('audit-boundary').checked=false;updateAuditBoundary();
+        if(activeRegion==='st-goar-rheinfels'&&!selected)focusDraft();
+      }catch(error){console.warn('Draft plan unavailable',error);}
+      finally{draftLoading=false;updateDraftVisibility();}
+    }
+    $('draft-plan-toggle').addEventListener('click',()=>{
+      switchTab('explore');const panel=$('unified-layers');panel.open=true;panel.scrollIntoView({block:'nearest'});
+      $('draft-plan-toggle').setAttribute('aria-expanded','true');
+    });
+    $('unified-layers').addEventListener('toggle',()=>{$('draft-plan-toggle').setAttribute('aria-expanded',String($('unified-layers').open));});
+    $('unified-reference').addEventListener('change',()=>{if($('unified-reference').checked)$('unified-image').checked=false;});
+    $('unified-image').addEventListener('change',()=>{if($('unified-image').checked)$('unified-reference').checked=false;});
+    for(const id of draftControls.filter(id=>id!=='unified-focus').concat('unified-poi'))$(id).addEventListener('change',updateDraftVisibility);
+    $('unified-focus').addEventListener('click',focusDraft);
+    $('unified-area').addEventListener('change',()=>{if(draftEnabled())focusDraft();});
+    map.on('click',e=>{const f=draftHit(e.point);if(f)showDraftEvidence(f.properties,f.geometry.type==='Point'?f.geometry.coordinates:[e.lngLat.lng,e.lngLat.lat]);});
+    let draftHover=false;
+    map.on('mousemove',e=>{if(coordinatePicking||demoPickMode)return;const hit=Boolean(draftHit(e.point));if(hit)map.getCanvas().style.cursor='pointer';else if(draftHover)map.getCanvas().style.cursor='';draftHover=hit;});
+    const researchMode=new URLSearchParams(location.search).has('research');
+    $('pick-map-coordinate').hidden=!localPlanHost||!researchMode;
+    $('demo-location').hidden=!researchMode;
+    $('pick-map-coordinate').addEventListener('click',()=>{
+      if(demoPickMode)exitDemoPick();
+      coordinatePicking=!coordinatePicking;
+      $('pick-map-coordinate').setAttribute('aria-pressed',String(coordinatePicking));
+      $('pick-map-coordinate').textContent=coordinatePicking?'Click landmark':'Pick coordinates';
+      map.getCanvas().style.cursor=coordinatePicking?'crosshair':'';
+    });
+    map.on('click',event=>{
+      if(!coordinatePicking)return;
+      coordinatePicking=false;
+      $('pick-map-coordinate').setAttribute('aria-pressed','false');
+      $('pick-map-coordinate').textContent='Pick coordinates';
+      map.getCanvas().style.cursor='';
+      const out=$('picked-map-coordinate');out.hidden=false;
+      out.value=event.lngLat.lat.toFixed(7)+', '+event.lngLat.lng.toFixed(7);
+      out.focus();out.select();
+    });
     let currentDesignData=null;
     async function refreshDesignPreview(region=activeRegion){
       if(region!=='st-goar-rheinfels'){
@@ -2899,6 +3311,8 @@
       if(!Object.hasOwn(REGIONS,target))return;
       if(activeRegion===target)return;
       activeRegion=target;
+      draftSelected=null;draftPopup?.remove();draftPopup=null;
+      updateDraftVisibility();
       clearGooglePlaces();
       $('google-accessibility').hidden=true;
       // Cancel stale async requests from the previous region.
@@ -2927,8 +3341,11 @@
       $('demo-lat').value=currentCenter()[1];
       $('demo-lon').value=currentCenter()[0];
       $('demo-preset').value='center';
-      animate({center:currentCenter(),zoom:REGIONS[target].zoom,pitch:0,bearing:0});
+      if(draftPlan&&target==='st-goar-rheinfels'&&$('unified-enabled').checked)focusDraft();
+      else animate({center:currentCenter(),zoom:REGIONS[target].zoom,pitch:0,bearing:0});
+      translate();
       refreshDesignPreview(target);
+      refreshAudit();
       load();
     });
         if(window.matchMedia('(max-width:820px)').matches) {
@@ -2938,6 +3355,7 @@
     translate();
     fetchGoogleEmbedConfig();
     refreshDesignPreview();
+    refreshAudit();
     load();
     window.addEventListener('resize',()=>map.resize());
     // Browsers can restore an old WebGL page from the back/forward cache.

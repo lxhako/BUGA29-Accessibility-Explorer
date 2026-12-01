@@ -8,6 +8,8 @@ Tokens are loaded only from the local .env file and are never returned by an API
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 import math
 import os
 import time
@@ -16,7 +18,7 @@ from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 ROOT = Path(__file__).resolve().parent
@@ -24,12 +26,13 @@ load_dotenv(ROOT / ".env", override=True)
 
 from phase1 import (  # noqa: E402
     TTL_SECONDS, cache_read, cache_write, distance_m,
-    merge_places, normalize_cloud, normalize_osm, now_iso, request_with_retry,
+    merge_places, normalize_category, normalize_cloud, normalize_osm, now_iso, request_with_retry,
     safe_error, store, valid_coords,
 )
 from overpass import (  # noqa: E402
     OverpassUnavailable, configured_servers, overpass_query as query_overpass,
 )
+from unified_plan import build_unified_draft  # noqa: E402
 from planning import PILOTS, design_preview  # noqa: E402
 
 ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
@@ -111,20 +114,41 @@ async def fetch_cloud(region="bacharach"):
     ]
 
 
+def source_key(provider, region):
+    # Invalidate old broad-area cache without deleting unrelated pilot data.
+    suffix = f":radius-{PILOTS[region]['radius']}" if region == "st-goar-rheinfels" else ""
+    return f"{provider}:{region}{suffix}"
+
+
+def filter_pilot_records(records, region):
+    if region != "st-goar-rheinfels":
+        return records
+    config = PILOTS[region]
+    return [record for record in records
+            if valid_coords(record.get("lat"), record.get("lon"))
+            and distance_m(record, config) <= config["radius"]]
+
+
 async def load_places(background=False, region="bacharach"):
     osm, cloud = await asyncio.gather(
-        store.load(f"osm:{region}", lambda: fetch_osm(region), background=background),
-        store.load(f"cloud:{region}", lambda: fetch_cloud(region),
+        store.load(source_key("osm", region), lambda: fetch_osm(region), background=background),
+        store.load(source_key("cloud", region), lambda: fetch_cloud(region),
                    configured=bool(ACCESSIBILITY_TOKEN), background=background),
     )
-    statuses = {provider: dict(store.status.get(f"{provider}:{region}", {"status": "unknown"}))
+    statuses = {provider: dict(store.status.get(source_key(provider, region), {"status": "unknown"}))
                 for provider in ("osm", "cloud")}
     diagnostics = OVERPASS_DIAGNOSTICS.get(region, {})
     if statuses["osm"].get("status") == "ok" and diagnostics:
         statuses["osm"].update(diagnostics)
     elif statuses["osm"].get("status") in ("error", "stale") and diagnostics.get("attempts"):
         statuses["osm"]["attempts"] = diagnostics["attempts"]
-    store.status[f"osm:{region}"] = statuses["osm"]
+    store.status[source_key("osm", region)] = statuses["osm"]
+    cloud_page_full = len(cloud) >= 1000
+    osm = filter_pilot_records(osm, region)
+    cloud = filter_pilot_records(cloud, region)
+    # Old cache records may still contain the literal provider category 'undefined'.
+    osm = [dict(p, category=normalize_category(p.get('category'))) for p in osm]
+    cloud = [dict(p, category=normalize_category(p.get('category'))) for p in cloud]
     places = merge_places(osm, cloud)
     warnings = []
     for source, state in statuses.items():
@@ -135,7 +159,7 @@ async def load_places(background=False, region="bacharach"):
             )
     if statuses["osm"].get("fallback_used") and statuses["osm"].get("status") == "ok":
         warnings.append("OpenStreetMap loaded through a backup Overpass server")
-    if len(cloud) >= 1000:
+    if cloud_page_full:
         warnings.append("accessibility.cloud returned the first-page limit; results may be incomplete")
     return {"region": region, "places": places, "source_status": statuses,
             "warnings": warnings, "updated_at": now_iso(),
@@ -160,6 +184,12 @@ async def get_regions():
             "default": "bacharach"}
 
 
+@app.get("/api/rheinfels-audit")
+def rheinfels_audit():
+    # Textual plan annotations only; no source drawings or geographic geometry.
+    return json.loads((ROOT / "rheinfels_audit.json").read_text(encoding="utf-8"))
+
+
 @app.get("/api/design-preview")
 async def get_design_preview(region: str = Query(default="st-goar-rheinfels")):
     if region not in PILOTS:
@@ -168,16 +198,18 @@ async def get_design_preview(region: str = Query(default="st-goar-rheinfels")):
 
 
 @app.get("/api/health")
-async def health():
+async def health(region: str = Query(default="bacharach")):
+    if region not in PILOTS:
+        raise HTTPException(status_code=422, detail="Unknown pilot region")
     # Configuration is intentionally reduced to booleans.
     return {
         "status": "ok",
-        "pilot": "Bacharach",
+        "pilot": PILOTS[region]["name"],
         "generated_at": now_iso(),
         "sources": {
-            "osm": {"configured": True, **store.status.get("osm:bacharach", {"status": "not_requested"})},
+            "osm": {"configured": True, **store.status.get(source_key("osm", region), {"status": "not_requested"})},
             "cloud": {"configured": bool(ACCESSIBILITY_TOKEN),
-                      **store.status.get("cloud:bacharach", {"status": "not_requested"})},
+                      **store.status.get(source_key("cloud", region), {"status": "not_requested"})},
             "mapillary": {"configured": bool(MAPILLARY_TOKEN),
                           **store.status.get("mapillary", {"status": "not_requested"})},
         },
@@ -309,6 +341,66 @@ def favicon():
     return FileResponse(ROOT / "static" / "favicon.svg", media_type="image/svg+xml")
 
 
+LOCAL_PLAN_DIR = ROOT / "data" / "castle_plan"
+
+
+def local_plan_allowed(request: Request):
+    # The source plans are private academic material, not public map assets.
+    return (request.client is not None
+            and request.client.host in {"127.0.0.1", "::1"}
+            and request.url.hostname in {"localhost", "127.0.0.1", "::1", "[::1]"})
+
+
+def private_plan_response(request: Request, filename: str):
+    if not local_plan_allowed(request):
+        raise HTTPException(403, "Local plan material is available only on localhost")
+    path = LOCAL_PLAN_DIR / filename
+    if not path.is_file():
+        raise HTTPException(404, "Local plan material has not been imported")
+    return FileResponse(path, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/local-plan/manifest", include_in_schema=False)
+def local_plan_manifest(request: Request):
+    return private_plan_response(request, "manifest.json")
+
+
+@app.get("/api/local-plan/unified", include_in_schema=False)
+def local_unified_plan(request: Request):
+    if not local_plan_allowed(request):
+        raise HTTPException(403, "Local plan material is available only on localhost")
+    manifest = LOCAL_PLAN_DIR / "manifest.json"
+    if not manifest.is_file():
+        raise HTTPException(404, "Local plan material has not been imported")
+    try:
+        draft = build_unified_draft(json.loads(manifest.read_text(encoding="utf-8")))
+    except (ValueError, KeyError, TypeError, OSError):
+        raise HTTPException(422, "Local plan does not match the draft registration")
+    return JSONResponse(draft, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/local-plan/image/{filename}", include_in_schema=False)
+def local_plan_image(request: Request, filename: str):
+    if not re.fullmatch(r"(?:audit-\d{2}|ref-\d{2}-\d{2})\.png", filename):
+        raise HTTPException(404, "Unknown plan sheet")
+    return private_plan_response(request, filename)
+
+
+@app.get("/assets/plan-alignment.mjs", include_in_schema=False)
+def plan_alignment_module():
+    return FileResponse(ROOT / "static" / "plan-alignment.mjs", media_type="text/javascript")
+
+
+@app.get("/castle-plan", include_in_schema=False)
+def castle_plan():
+    return FileResponse(ROOT / "static" / "castle-plan.html")
+
+
+@app.get("/map", include_in_schema=False)
+def geographical_map():
+    return FileResponse(ROOT / "static" / "index.html")
+
+
 @app.get("/", include_in_schema=False)
 def home():
-    return FileResponse(ROOT / "static" / "index.html")
+    return geographical_map()

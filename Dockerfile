@@ -10,7 +10,8 @@ RUN groupadd --gid 10001 buga && useradd --uid 10001 --gid buga --no-create-home
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
-COPY app.py phase1.py overpass.py planning.py ./
+COPY app.py phase1.py overpass.py planning.py unified_plan.py ./
+COPY rheinfels_audit.json ./
 COPY static/ ./static/
 RUN mkdir -p /app/data && chown -R buga:buga /app/data
 

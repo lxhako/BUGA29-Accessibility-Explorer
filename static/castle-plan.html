@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burg Rheinfels | Architectural accessibility</title>
+<style>
+:root{color-scheme:light;--ink:#193744;--teal:#086b70;--border:#d5e0e0;--paper:#f5f8f7}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 22px;background:#fff;border-bottom:1px solid var(--border)}
+h1,h2,h3,p{margin:0}h1{font-size:23px}h2{font-size:18px}h3{font-size:15px}p{margin-top:7px}.muted{color:#4b6067;font-size:13px}
+a{color:var(--teal);font-weight:650}button,select,input{font:inherit}button,select,.button{background:#fff;border:1px solid #9db8b9;border-radius:8px;color:var(--ink);padding:8px 11px;text-decoration:none}
+button{cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible,.marker:focus-visible{outline:3px solid #005fd2;outline-offset:3px}
+button[aria-pressed=true]{background:var(--teal);color:white}.layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:0;min-height:calc(100vh - 100px)}
+.workspace{min-width:0;padding:16px}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}.controls select{max-width:100%;min-width:0;flex:1}
+.stage{height:calc(100vh - 190px);min-height:320px;overflow:auto;background:#e7eeed;border:1px solid var(--border);border-radius:10px;padding:12px;overscroll-behavior:contain}
+#drawing{display:block;background:white;margin:0 auto;overflow:hidden}.marker{cursor:pointer}.marker circle{stroke:#fff;stroke-width:2}.marker:focus-visible circle,.marker.selected circle{stroke:#182f3a;stroke-width:4}.marker text{fill:white;text-anchor:middle;dominant-baseline:central;font-size:10px;font-weight:750;pointer-events:none}
+aside{background:white;border-left:1px solid var(--border);padding:18px;max-height:calc(100vh - 85px);overflow:auto}.notice{padding:10px 12px;background:#fff4d9;border:1px solid #d6bd7e;border-radius:8px;color:#523d17;font-size:13px;margin:12px 0}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin:12px 0}.swatch{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}.red{background:#df302a}.blue{background:#0a64ff}
+fieldset{border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin:12px 0}fieldset label{display:block;margin:6px 0}input[type=checkbox]{accent-color:var(--teal)}input[type=range]{width:100px;accent-color:var(--teal)}
+#detail{border:1px solid var(--border);padding:12px;border-radius:8px;margin:12px 0}#detail p{overflow-wrap:anywhere}#records{display:grid;gap:6px;margin:10px 0}#records button{text-align:left;display:block;width:100%;font-size:13px}#records small{display:block;color:inherit;margin-top:3px}.source{font-size:12px;overflow-wrap:anywhere}.alignment-row{border:1px solid var(--border);border-radius:8px;padding:8px;margin:8px 0}.alignment-row label{display:block;font-size:12px}.alignment-row input{width:100%;margin:3px 0 6px;padding:5px;border:1px solid #9db8b9;border-radius:5px}.alignment-row output{display:block;font-size:12px}#alignment-panel summary{cursor:pointer;font-weight:650}#alignment-preview{display:block;margin:10px 0}.empty{padding:24px;max-width:700px;margin:30px auto;background:#fff;border:1px solid var(--border);border-radius:10px}
+[hidden]{display:none!important}@media(max-width:850px){.layout{grid-template-columns:1fr}aside{max-height:none;border-left:0;border-top:1px solid var(--border)}.stage{height:58vh;min-height:260px}header{padding:12px}.workspace{padding:10px}}
+</style>
+</head>
+<body>
+<header>
+<div><div class="muted">BUGA29 · RESEARCH PROTOTYPE</div><h1>Burg Rheinfels | Architectural accessibility</h1><p class="muted">Explore the supplied plans and inspect potential accessibility barriers.</p></div>
+<a class="button" href="/map">Open geographical map</a>
+</header>
+<section class="empty" id="empty" role="status">Loading local plan data…</section>
+<main class="layout" id="layout" hidden>
+<section class="workspace" aria-label="Architectural plan">
+<div class="controls">
+<label for="sheet">Plan sheet</label><select id="sheet"></select>
+<button id="fit" type="button">Fit</button>
+<label for="zoom">Zoom</label><input id="zoom" type="range" min="100" max="350" value="100" step="25"><output id="zoom-value" for="zoom">100%</output>
+</div>
+<div class="stage" id="stage" tabindex="0" aria-label="Scrollable architectural drawing">
+<svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Interactive architectural drawing"></svg>
+</div>
+<p class="muted">Drawing coordinates only. These sheets are not north-aligned or registered to the geographical map.</p>
+</section>
+<aside aria-label="Plan evidence">
+<h2 id="area-title"></h2>
+<p class="source" id="source"></p>
+<div class="notice">Planning evidence, not field-verified accessibility. The audit uses a 6% slope threshold; this is not a compliance determination or a guarantee of wheelchair access.</div>
+<div class="legend"><span><i class="swatch red"></i>Potential barriers</span><span><i class="swatch blue"></i>Candidate routes</span></div>
+<fieldset id="layers"><legend>Extracted overlays</legend>
+<label><input id="barriers" type="checkbox" checked> Red barrier annotations</label>
+<label><input id="routes" type="checkbox" checked> Blue route annotations</label>
+<label><input id="background" type="checkbox" checked> Original drawing</label>
+<p class="muted">Some red and blue routes are already embedded in the original image. Turning off an extracted overlay does not remove those pixels.</p>
+</fieldset>
+<div id="detail" role="status" aria-live="polite"><h3>Inspect an annotation</h3><p>Select a numbered point or a record below.</p></div>
+<h3 id="record-title">Source annotations</h3>
+<div id="records"></div>
+<p class="source" id="extra"></p>
+<hr style="border:0;border-top:1px solid #d5e0e0;margin:20px 0">
+<details id="alignment-panel">
+<summary>Research tools: experimental map alignment</summary>
+<p class="muted">Overview sheet only. Choose three matching, well-spaced landmarks and a fourth independent check point. Use known geographical coordinates of the same physical landmarks. Do not use proposed structures or guesses.</p>
+<p><a href="/map?research=1" target="_blank" rel="noopener">Open map to obtain reference coordinates</a></p>
+<div id="alignment-rows"></div>
+<button id="alignment-run" type="button">Check draft alignment</button>
+<button id="alignment-clear" type="button">Clear points</button>
+<p id="alignment-status" role="status" aria-live="polite" class="muted"></p>
+<a id="alignment-preview" href="/map?draftPlan=1" hidden>Preview unverified alignment on geographical map</a>
+<p class="muted">The independent check must be within 10 m for a preview. This is only a provisional display threshold, not proof of surveying accuracy.</p>
+</details>
+<h3>Research focus</h3><p class="muted">Which information helps people with reduced mobility plan a visit to Burg Rheinfels? Use this prototype to test whether barriers, candidate routes and uncertainty can be understood.</p>
+<p class="source">Local academic use only. Confirm publication and redistribution rights before sharing these drawings.</p>
+</aside>
+</main>
+<script type="module">
+import {registerPlan} from '/assets/plan-alignment.mjs';
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const colors={barrier:'#df302a',route:'#0a64ff'};
+let manifest,current,selected=null;
+let alignmentPoints=Array.from({length:4},()=>null),captureIndex=-1;
+const alignmentKey='rheinfels-draft-alignment-v1';
+function invalidateAlignment(){
+  $('alignment-preview').hidden=true;
+  $('alignment-status').textContent='';
+  try{sessionStorage.removeItem(alignmentKey);}catch{}
+}
+function buildAlignmentRows(){
+  const rows=$('alignment-rows');rows.replaceChildren();
+  for(let i=0;i<4;i++){
+    const row=textNode('div','',rows);row.className='alignment-row';
+    textNode('strong',i===3?'4 · Independent check':'Control point '+(i+1),row);
+    const pick=textNode('button','Pick on drawing',row);pick.type='button';pick.id='alignment-pick-'+i;
+    const out=textNode('output','No drawing point selected',row);out.id='alignment-xy-'+i;
+    pick.addEventListener('click',()=>{
+      captureIndex=i;
+      $('alignment-status').textContent='Click the matching landmark on the drawing for point '+(i+1)+'.';
+      $('drawing').style.cursor='crosshair';
+    });
+    for(const field of ['lat','lon']){
+      const label=textNode('label',field==='lat'?'Latitude':'Longitude',row);
+      const input=document.createElement('input');input.type='number';input.step='any';input.required=true;
+      input.id='alignment-'+field+'-'+i;label.htmlFor=input.id;label.append(input);
+      input.addEventListener('input',invalidateAlignment);
+    }
+  }
+}
+function drawAlignmentPoints(){
+  if(current?.id!=='audit-00')return;
+  for(const [i,p] of alignmentPoints.entries()){
+    if(!p)continue;
+    const g=svg('g',{'pointer-events':'none'},$('drawing'));
+    svg('circle',{cx:p.x,cy:p.y,r:8,fill:'#fff',stroke:'#182f3a','stroke-width':3},g);
+    const label=svg('text',{x:p.x+10,y:p.y-10,fill:'#182f3a','font-size':14,'font-weight':750},g);
+    label.textContent='C'+(i+1);
+  }
+}
+$('drawing').addEventListener('click',e=>{
+  if(captureIndex<0||current?.id!=='audit-00')return;
+  const point=$('drawing').createSVGPoint();point.x=e.clientX;point.y=e.clientY;
+  const local=point.matrixTransform($('drawing').getScreenCTM().inverse());
+  if(local.x<0||local.y<0||local.x>current.width||local.y>current.height)return;
+  alignmentPoints[captureIndex]={x:local.x,y:local.y};
+  $('alignment-xy-'+captureIndex).textContent='Drawing point: '+local.x.toFixed(1)+', '+local.y.toFixed(1);
+  captureIndex=-1;$('drawing').style.cursor='';invalidateAlignment();draw();
+});
+$('alignment-run').addEventListener('click',()=>{
+  try{
+    if(current?.id!=='audit-00')throw Error('Choose the overview audit sheet.');
+    const pairs=alignmentPoints.map((p,i)=>{
+      const lat=$('alignment-lat-'+i).value,lon=$('alignment-lon-'+i).value;
+      if(!p||!lat||!lon)throw Error('Complete all four drawing and geographic reference pairs.');
+      return {...p,lat:Number(lat),lon:Number(lon)};
+    });
+    const result=registerPlan(current.width,current.height,pairs,current.markers);
+    invalidateAlignment();
+    $('alignment-status').textContent='Independent check error: '+result.check_error_m.toFixed(2)+' m. '+(result.preview_allowed?'Draft preview available, not field verified.':'Preview blocked: check error exceeds 10 m.');
+    if(result.preview_allowed){
+      sessionStorage.setItem(alignmentKey,JSON.stringify(result));$('alignment-preview').hidden=false;
+    }
+  }catch(e){invalidateAlignment();$('alignment-status').textContent=e.message;}
+});
+$('alignment-clear').addEventListener('click',()=>{
+  alignmentPoints=Array.from({length:4},()=>null);captureIndex=-1;$('drawing').style.cursor='';
+  buildAlignmentRows();invalidateAlignment();draw();
+});
+buildAlignmentRows();
+function svg(name,attrs,parent){
+  const node=document.createElementNS(NS,name);
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));
+  parent.append(node);return node;
+}
+function textNode(tag,text,parent){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;}
+function visible(kind){return kind==='barrier'?$('barriers').checked:$('routes').checked;}
+function fit(){
+  if(!current)return;
+  const stage=$('stage'), ratio=current.width/current.height;
+  const base=Math.max(100,Math.min(stage.clientWidth-24,(stage.clientHeight-24)*ratio));
+  const width=base*Number($('zoom').value)/100;
+  $('drawing').style.width=width+'px';
+  $('drawing').style.height=width/ratio+'px';
+  $('zoom-value').textContent=$('zoom').value+'%';
+}
+function selectMarker(marker,focusList=false){
+  selected=marker.id;
+  const detail=$('detail');detail.replaceChildren();
+  textNode('h3',marker.id+' · '+(marker.kind==='barrier'?'Potential barrier':'Candidate route'),detail);
+  textNode('p',marker.note,detail);
+  textNode('p','PDF page '+current.page+' · On-site verification: pending.',detail).className='muted';
+  for(const el of $('drawing').querySelectorAll('[data-marker]')){
+    const active=el.dataset.marker===selected;
+    el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active));
+  }
+  for(const el of $('records').querySelectorAll('button')){
+    const active=el.dataset.marker===selected;el.setAttribute('aria-pressed',String(active));
+    if(active&&focusList)el.focus({preventScroll:true});
+  }
+}
+function draw(){
+  if(!current)return;
+  const drawing=$('drawing'),list=$('records');
+  drawing.replaceChildren();list.replaceChildren();
+  drawing.setAttribute('viewBox','0 0 '+current.width+' '+current.height);
+  drawing.setAttribute('aria-label',current.title+' architectural drawing');
+  if($('background').checked||current.type==='reference'){
+    svg('image',{href:'/api/local-plan/image/'+current.image,x:0,y:0,width:current.width,height:current.height,preserveAspectRatio:'none'},drawing);
+  }
+  for(const shape of current.shapes){
+    if(!visible(shape.kind))continue;
+    svg('path',{d:shape.d,fill:colors[shape.kind],'fill-opacity':.4,stroke:colors[shape.kind],'stroke-width':1.2,'fill-rule':shape.fill_rule,'pointer-events':'none'},drawing);
+  }
+  for(const marker of current.markers){
+    if(!visible(marker.kind))continue;
+    const g=svg('g',{class:'marker','data-marker':marker.id,tabindex:0,role:'button','aria-label':marker.id+' '+marker.note,'aria-pressed':String(selected===marker.id),transform:'translate('+marker.x+' '+marker.y+')'},drawing);
+    svg('circle',{r:12,fill:colors[marker.kind]},g);
+    svg('text',{},g).textContent=marker.id;
+    const title=svg('title',{},g);title.textContent=marker.note;
+    g.addEventListener('click',()=>selectMarker(marker));
+    g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectMarker(marker);}});
+    const b=textNode('button',marker.id+' · '+(marker.kind==='barrier'?'Barrier':'Candidate route'),list);
+    b.type='button';b.dataset.marker=marker.id;
+    textNode('small',marker.note,b);
+    b.addEventListener('click',()=>selectMarker(marker));
+    b.setAttribute('aria-pressed',String(selected===marker.id));
+  }
+  const visibleSelection=current.markers.find(m=>m.id===selected&&visible(m.kind));
+  if(visibleSelection)selectMarker(visibleSelection);
+  else{
+    selected=null;
+    $('detail').replaceChildren();
+    textNode('h3',current.type==='audit'?'Inspect an annotation':'Reference drawing',$('detail'));
+    textNode('p',current.type==='audit'?'Select a visible numbered point or record.':'This source is shown as supplied. No feature-level accessibility claims are extracted from it.',$('detail'));
+  }
+  $('extra').textContent=current.route_notes.length?'Additional route legend: '+current.route_notes.join(' · ')+' (unverified)':'';
+  if(!list.children.length)textNode('p',current.type==='reference'?'No extracted annotations for this reference sheet.':'No numbered annotations match the enabled overlays.',list).className='muted';
+  drawAlignmentPoints();
+  fit();
+}
+function choose(){
+  current=manifest.sheets.find(s=>s.id===$('sheet').value);
+  if(!current)return;
+  selected=null;captureIndex=-1;$('drawing').style.cursor='';
+  $('alignment-panel').hidden=current.id!=='audit-00';
+  $('area-title').textContent=current.title;
+  $('source').textContent=(current.type==='audit'?manifest.audit_source:current.title+'.pdf')+' · Page '+current.page;
+  $('layers').hidden=current.type!=='audit';
+  $('record-title').textContent=current.type==='audit'?'Source annotations':'Reference information';
+  $('zoom').value=100;
+  $('stage').scrollTop=0;$('stage').scrollLeft=0;
+  draw();
+}
+$('sheet').addEventListener('change',choose);
+for(const id of ['barriers','routes','background'])$(id).addEventListener('change',draw);
+$('zoom').addEventListener('input',fit);
+$('fit').addEventListener('click',()=>{$('zoom').value=100;fit();$('stage').scrollTop=0;$('stage').scrollLeft=0;});
+window.addEventListener('resize',fit);
+try{
+  const response=await fetch('/api/local-plan/manifest',{cache:'no-store'});
+  if(!response.ok)throw Error('Local assets unavailable');
+  manifest=await response.json();
+  if(manifest.version!==1||!Array.isArray(manifest.sheets)||!manifest.sheets.length)throw Error('Invalid local plan data');
+  for(const [type,label] of [['audit','Accessibility audit'],['reference','Architectural reference drawings']]){
+    const group=document.createElement('optgroup');group.label=label;
+    for(const s of manifest.sheets.filter(x=>x.type===type))group.append(new Option(s.title,s.id));
+    $('sheet').append(group);
+  }
+  $('empty').hidden=true;$('layout').hidden=false;choose();
+}catch{
+  $('empty').replaceChildren();
+  textNode('h2','Local architectural drawings are not installed',$('empty'));
+  textNode('p','Import the supplied ZIP using import_castle_plans.py or extract the prepared local bundle into data/castle_plan. Start the server on localhost and reload. The original drawings are intentionally not stored in Git.',$('empty'));
+  const link=textNode('a','Continue to geographical map',$('empty'));link.href='/map';
+}
+</script>
+</body>
+</html>

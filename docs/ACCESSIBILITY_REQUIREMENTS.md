@@ -2,7 +2,7 @@
 
 ## Primary user journeys
 
-1. Search for a toilet or other visitor facility in Bacharach.
+1. Search for a toilet or other visitor facility at Burg Rheinfels.
 2. Filter for reported wheelchair access and inspect the source.
 3. Open nearby street-level imagery with a clear image date when known.
 4. Identify conflicting or missing accessibility information.
@@ -31,7 +31,7 @@
 - Development mock-location mode must be explicitly labelled as **simulated**, never presented as actual device GPS or independently verified accessibility.
 - Mock position coordinates are held in browser memory and do not modify production source data.
 - Mock presets select real currently loaded mapped features when available. A missing preset must fail visibly rather than fabricate a place.
-- Demo positions must remain within the Bacharach pilot boundary and must be clearable at any time.
+- Demo positions must remain within the selected region's supported demo boundary and must be clearable at any time.
 - Geolocation requires HTTPS or a localhost origin in supported browsers.
 - The text-based results list remains an accessible alternative to the interactive map. User testing is still required.
 - High contrast and larger text are optional presentation aids, not a substitute for WCAG 2.2 AA evaluation.
@@ -47,8 +47,8 @@
 - Do not present the current cache retrieval date as proof that an accessibility observation was recently verified.
 - Camera imagery may be historical, not at the location of the actual entrance and not sufficient to prove accessibility.
 - Future routing must identify unknown obstacles and never promise a safe or step-free route.
-- Existing Bacharach features must not be confused with proposed future BUGA29 infrastructure.
+- Existing Burg Rheinfels features must not be confused with proposed future BUGA29 infrastructure.
 
 ## Scope
 
-The prototype uses a 1.5 km radius around Bacharach. Mapillary queries are limited to a small surrounding distance. It is not a comprehensive assessment of BUGA29, a verified route planner or a replacement for official accessibility guidance.
+The proposed research scope is Burg Rheinfels in St. Goar; provider search areas may include surrounding facilities and are not surveyed castle boundaries. Bacharach remains a secondary demonstration. Mapillary queries are limited to a small surrounding distance. It is not a comprehensive assessment of BUGA29, a verified route planner or a replacement for official accessibility guidance.

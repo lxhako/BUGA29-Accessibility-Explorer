@@ -18,8 +18,8 @@ PILOTS = {
         "name": "St. Goar / Burg Rheinfels",
         # Approximate castle-area centre, NOT derived from the architectural plan
         # and NOT a georeferencing control point.
-        "lat": 50.1543, "lon": 7.7046, "radius": 1700,
-        "description": "Burg Rheinfels preview, St. Goar",
+        "lat": 50.1543, "lon": 7.7046, "radius": 300,
+        "description": "Burg Rheinfels research pilot, approximate 300 m search radius",
     },
 }
 

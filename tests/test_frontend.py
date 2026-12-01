@@ -56,7 +56,7 @@ class FrontendTests(unittest.TestCase):
 
     def test_default_2d_map_initialization(self):
         self.assertIn('ready = false, threeD = false', HTML)
-        self.assertIn('center: CENTER, zoom: 15.1, pitch: 0, bearing: 0', HTML)
+        self.assertIn('center: CENTER, zoom: REGIONS[activeRegion].zoom, pitch: 0, bearing: 0', HTML)
         self.assertIn('id="mode-2d" type="button" class="active" aria-pressed="true"', HTML)
         self.assertIn('id="mode-3d" type="button" aria-pressed="false"', HTML)
         self.assertIn("map.on('load', initializeMapLayers)", HTML)
@@ -185,7 +185,7 @@ class FrontendTests(unittest.TestCase):
             'id="pilot-region"', 'value="st-goar-rheinfels"',
             'id="rheinfels-plan"', 'id="rheinfels-plan-notice"',
             'id="rheinfels-plan-entries"',
-            "activeRegion='bacharach'",
+            "activeRegion='st-goar-rheinfels'",
             "function renderDesignPreview(data)",
             "function refreshDesignPreview(region=activeRegion)",
             "loadGeneration=0", "generation!==loadGeneration",
@@ -197,6 +197,29 @@ class FrontendTests(unittest.TestCase):
             self.assertIn(marker, HTML)
         self.assertIn("if(activeRegion!=='st-goar-rheinfels')", HTML)
         self.assertIn("source=data?.source", HTML)
+
+    def test_audit_controls_and_boundary(self):
+        for marker in ('id="audit-panel"', 'id="audit-area"', 'id="audit-kind"',
+                       'id="audit-boundary"', 'id="audit-stats"',
+                       "/api/rheinfels-audit", "function updateAuditBoundary()",
+                       "research-boundary-line", "Not field verified"):
+            self.assertIn(marker, HTML)
+
+    def test_unified_map_layers_and_detail_scope(self):
+        for marker in ('id="unified-layers"', 'id="unified-area"', 'id="unified-gradients"',
+                       'id="unified-poi"', 'id="unified-image"', 'id="unified-evidence"',
+                       "/api/local-plan/unified", "manual_overview_raster_trace",
+                       "extracted_pdf_highlight_outline", "function draftHit(point)",
+                       "function focusDraft()", "function draftFilter(",
+                       "unverified_draft_alignment", "DRAFT_AREA_WORDS"):
+            self.assertIn(marker, HTML)
+
+    def test_research_scope_labels(self):
+        self.assertIn('Bacharach (exploratory preview)', HTML)
+        self.assertIn('St. Goar · Burg Rheinfels (research pilot)', HTML)
+        self.assertIn("const regionLabels=researchRegions[lang]||researchRegions.en;", HTML)
+        for language in ("en", "de", "el", "sq", "it", "es", "fr"):
+            self.assertIn(language + ":[", HTML.split("const researchRegions = {", 1)[1].split("};", 1)[0])
 
     def test_rheinfels_warning_translated_in_seven_languages(self):
         for key in (

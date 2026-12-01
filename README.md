@@ -1,6 +1,18 @@
 # BUGA29 Accessibility Explorer
 
-Interactive multilingual 2D/3D accessibility web application for Bacharach, the BUGA 2029 pilot area. University project at Frankfurt University of Applied Sciences.
+Interactive multilingual 2D/3D accessibility web application for Burg Rheinfels in St. Goar, the proposed BUGA 2029 research pilot. University project at Frankfurt University of Applied Sciences.
+
+## Research focus (proposed)
+
+Burg Rheinfels in St. Goar is the proposed primary research and evaluation pilot and default frontend location. Bacharach remains a secondary demonstration outside current evaluation. Existing API defaults remain backward compatible. Rheinfels provider searches and returned POIs are restricted to an approximate 300 m circle around 50.1543, 7.7046. Radius-specific cache keys prevent reuse of the former 1,700 m results. This is not a surveyed site boundary; surrounding-area mode remains future work. See [research direction and methodology](docs/RESEARCH_DIRECTION.md) for the proposed research question, stakeholder interviews, requirement traceability and backlog priorities. User research and field validation are pending.
+
+## Unified architectural accessibility map (local research)
+
+The geographical map is the main application at `/` and `/map`. With the existing local `data/castle_plan` bundle installed, it automatically overlays 9 traced red/blue path sections, 40 numbered annotations and 71 source-highlight outlines. Select an audit area, enable slope labels, inspect source evidence or show the architectural reference background in the same map. Community markers remain independently selectable. The registration is approximate and not field verified. See [unified map methodology and setup](docs/UNIFIED_RHEINFELS_MAP.md). The standalone `/castle-plan` viewer remains an optional research tool; no source drawings are committed. [Local plan import instructions](docs/LOCAL_CASTLE_PLAN.md).
+
+## Rheinfels accessibility audit
+
+The supplied eight-page audit is represented by a source-labelled text catalog at `/api/rheinfels-audit`. The sidebar supports area and evidence-type filters, and shows counts of sourced POI ratings separately from plan findings. The optional dashed 300 m circle is an approximate research boundary, not castle geometry. Original drawings are not distributed. Audit content is in the source language (English); the existing map remains multilingual. The separate unified local map can display approximate draft positions; no plan features are field verified. The 6% threshold is the audit authors' stated criterion, not a compliance determination.
 
 ## Current features
 

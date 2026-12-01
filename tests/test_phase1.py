@@ -311,8 +311,17 @@ class RegionAndDesignTests(unittest.TestCase):
         bacharach = app.overpass_query("bacharach")
         st_goar = app.overpass_query("st-goar-rheinfels")
         self.assertIn("50.057556,7.7705002", bacharach)
-        self.assertIn("50.1543,7.7046", st_goar)
+        self.assertIn("around:300,50.1543,7.7046", st_goar)
         self.assertNotEqual(bacharach, st_goar)
+
+    def test_rheinfels_scope_filters_opposite_bank_and_old_cache(self):
+        region = "st-goar-rheinfels"
+        castle = {"lat": 50.1543, "lon": 7.7046}
+        station = {"lat": 50.155828, "lon": 7.714061}
+        self.assertEqual(app.filter_pilot_records([castle, station], region), [castle])
+        self.assertEqual(app.source_key("osm", region), "osm:st-goar-rheinfels:radius-300")
+        self.assertEqual(app.source_key("osm", "bacharach"), "osm:bacharach")
+        self.assertEqual(TestClient(app.app).get("/api/health?region=" + region).json()["pilot"], "St. Goar / Burg Rheinfels")
 
     def test_region_cache_isolation_without_network(self):
         from unittest.mock import AsyncMock, patch
@@ -339,6 +348,16 @@ class RegionAndDesignTests(unittest.TestCase):
 
 
 class EndpointTests(unittest.TestCase):
+    def test_rheinfels_audit_is_unverified_and_has_source_pages(self):
+        data = TestClient(app.app).get("/api/rheinfels-audit").json()
+        self.assertEqual(data["verification"], "unverified_plan_annotation")
+        self.assertIsNone(data["geometry"])
+        self.assertEqual(len(data["overview"]), 12)
+        self.assertEqual(len(data["areas"]), 7)
+        self.assertEqual(sum(len(a["barriers"]) for a in data["areas"]), 27)
+        self.assertEqual([a["page"] for a in data["areas"]], list(range(2, 9)))
+        self.assertEqual(data["reference_threshold_pct"], 6)
+
     def test_home_and_health(self):
         client = TestClient(app.app)
         self.assertEqual(client.get("/").status_code, 200)
