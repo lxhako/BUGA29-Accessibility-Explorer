@@ -502,7 +502,20 @@
         </div>
       </div>
       <section id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore">
-        <details id="rheinfels-plan" class="rheinfels-plan" open hidden>
+        <details id="audit-panel" class="rheinfels-plan" open hidden lang="en">
+          <summary>Burg Rheinfels · Accessibility audit</summary>
+          <p class="plan-alert">Plan evidence only. Not field verified; routes and barriers are not geographically positioned.</p>
+          <label><input id="audit-boundary" type="checkbox" checked> Show approximate 300 m research boundary</label>
+          <p id="audit-stats" role="status" aria-live="polite"></p>
+          <p id="audit-source" class="plan-source"></p>
+          <label for="audit-area">Audit area</label>
+          <select id="audit-area"><option value="all">All areas</option></select>
+          <label for="audit-kind">Evidence type</label>
+          <select id="audit-kind"><option value="all">All evidence</option><option value="barrier">Potential barriers</option><option value="route">Candidate accessible routes</option></select>
+          <ul id="audit-results" class="plan-entries"></ul>
+          <p class="plan-source">Source threshold: 6% slope (as stated by audit authors). Blue routes are candidates, not accessibility guarantees.</p>
+        </details>
+        <details id="rheinfels-plan" class="rheinfels-plan" hidden>
           <summary id="rheinfels-plan-heading">Burg Rheinfels: design-plan preview</summary>
           <p id="rheinfels-plan-notice" class="plan-alert">Architectural draft only. Features are not georeferenced or verified as built.</p>
           <p class="plan-source" id="rheinfels-plan-source"></p>
@@ -2012,6 +2025,7 @@
         addPlaceLayers();
         ready = true;
         updateMapData();
+        addAuditBoundary();
       } catch (error) {
         console.warn('Could not initialize accessibility markers', error);
         return;
@@ -2846,6 +2860,7 @@
           const refreshing=Object.values(statuses).some(source=>
             source.status==='loading'||source.status==='refreshing');
           places=current;
+          renderAuditStats();
           $('warnings').textContent=(data.warnings||[]).join(' · ');
           updateCategories();
           updateDemoPreset();
@@ -2898,6 +2913,75 @@
       }
       $('rheinfels-plan-footnote').textContent=t('designUnpinned');
     }
+    let auditData=null;
+    function updateAuditBoundary(){
+      if(!map.getSource('research-boundary'))return;
+      const features=[];
+      if(activeRegion==='st-goar-rheinfels' && $('audit-boundary').checked){
+        const [lon,lat]=REGIONS[activeRegion].center;
+        const ring=[];
+        for(let i=0;i<=96;i++){
+          const a=i/96*2*Math.PI;
+          ring.push([lon+300*Math.cos(a)/(111195*Math.cos(lat*Math.PI/180)),lat+300*Math.sin(a)/111195]);
+        }
+        features.push({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring]}});
+      }
+      map.getSource('research-boundary').setData({type:'FeatureCollection',features});
+    }
+    function addAuditBoundary(){
+      map.addSource('research-boundary',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+      map.addLayer({id:'research-boundary-fill',type:'fill',source:'research-boundary',paint:{'fill-color':'#167c80','fill-opacity':0.06}},'clusters');
+      map.addLayer({id:'research-boundary-line',type:'line',source:'research-boundary',paint:{'line-color':'#167c80','line-width':2,'line-dasharray':[3,2]}},'clusters');
+      updateAuditBoundary();
+    }
+    function renderAuditStats(){
+      const counts={yes:0,limited:0,no:0,unknown:0};
+      for(const p of places)counts[rating(p.wheelchair)]++;
+      $('audit-stats').textContent=places.length+' sourced POIs: '+counts.yes+' reported accessible, '+counts.limited+' partial, '+counts.no+' not accessible, '+counts.unknown+' unknown. Independent of audit findings.';
+    }
+    function renderAudit(){
+      const panel=$('audit-panel');
+      panel.hidden=activeRegion!=='st-goar-rheinfels';
+      updateAuditBoundary();
+      if(panel.hidden)return;
+      renderAuditStats();
+      const list=$('audit-results');
+      list.replaceChildren();
+      if(!auditData){$('audit-source').textContent='Audit unavailable or loading.';return;}
+      $('audit-source').textContent=auditData.source+' · '+auditData.areas.length+' detailed areas · '+auditData.areas.reduce((n,a)=>n+a.barriers.length,0)+' barrier annotations.';
+      const area=$('audit-area').value,kind=$('audit-kind').value;
+      function item(title,note,page,type){
+        const li=elem('li',undefined,list);
+        elem('strong',title+' · '+type,li);
+        elem('span',note+' · PDF page '+page+' · Not field verified',li);
+      }
+      if(area==='all'||area==='overview'){
+        for(const e of auditData.overview){
+          const type=e.kind==='barrier'?'barrier':'route';
+          if(kind==='all'||kind===type)item(e.id,e.note,e.page,type==='barrier'?'Potential barrier':'Candidate route');
+        }
+      }
+      if(area!=='overview')for(const a of auditData.areas){
+        if(area!=='all'&&area!==a.id)continue;
+        if(kind!=='route')for(const e of a.barriers)item(a.id+'/'+e.id+' '+a.name,e.note,a.page,'Potential barrier');
+        if(kind!=='barrier')for(const note of a.routes)item(a.id+' '+a.name,note,a.page,'Candidate route');
+      }
+    }
+    async function refreshAudit(){
+      renderAudit();
+      if(activeRegion!=='st-goar-rheinfels'||auditData)return;
+      try{
+        const response=await fetch('/api/rheinfels-audit',{cache:'no-store'});
+        if(!response.ok)throw Error('Audit unavailable');
+        auditData=await response.json();
+        $('audit-area').replaceChildren(new Option('All areas','all'),new Option('Overview','overview'));
+        for(const a of auditData.areas)$('audit-area').add(new Option(a.id+' '+a.name,a.id));
+      }catch{auditData=null;}
+      renderAudit();
+    }
+    $('audit-area').addEventListener('change',renderAudit);
+    $('audit-kind').addEventListener('change',renderAudit);
+    $('audit-boundary').addEventListener('change',updateAuditBoundary);
     let currentDesignData=null;
     async function refreshDesignPreview(region=activeRegion){
       if(region!=='st-goar-rheinfels'){
@@ -2954,6 +3038,7 @@
       animate({center:currentCenter(),zoom:REGIONS[target].zoom,pitch:0,bearing:0});
       translate();
       refreshDesignPreview(target);
+      refreshAudit();
       load();
     });
         if(window.matchMedia('(max-width:820px)').matches) {
@@ -2963,6 +3048,7 @@
     translate();
     fetchGoogleEmbedConfig();
     refreshDesignPreview();
+    refreshAudit();
     load();
     window.addEventListener('resize',()=>map.resize());
     // Browsers can restore an old WebGL page from the back/forward cache.
