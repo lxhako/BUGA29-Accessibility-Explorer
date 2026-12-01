@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7faf9">
-  <meta name="description" content="Explore reported accessibility in Bacharach with an interactive 3D map, OpenStreetMap, accessibility.cloud and Mapillary.">
+  <meta name="description" content="Explore Burg Rheinfels with architectural audit evidence and community accessibility data.">
   <title>BUGA29 | Accessibility Explorer</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.css">
@@ -3103,7 +3103,7 @@
       elem('p',dw('warning'),box,'plan-source');
     }
     function renderDraftRecords(){
-      const list=$('unified-records'),focused=document.activeElement?.dataset.draftRecord;list.replaceChildren();
+      const list=$('unified-records'),focused=document.activeElement?.dataset?.draftRecord;list.replaceChildren();
       if(!draftPlan||!$('unified-enabled').checked)return;
       const records=draftPlan.features.features.filter(f=>f.properties.method!=='extracted_pdf_highlight_outline'&&draftKindEnabled(f.properties.kind)&&inDraftScope(f.properties)&&
         (f.geometry.type!=='Point'||$('unified-labels').checked));
@@ -3179,7 +3179,7 @@
         const image=new Image();
         image.src='/api/local-plan/image/'+ref.image;
         await image.decode();
-        if(image.width!==ref.raster_size[0]||image.height!==ref.raster_size[1])throw Error('Reference raster dimensions changed');
+        if(image.naturalWidth!==ref.raster_size[0]||image.naturalHeight!==ref.raster_size[1])throw Error('Reference raster dimensions changed');
         const [x,y,w,h]=ref.crop,canvas=document.createElement('canvas');
         canvas.width=Math.round(w);canvas.height=Math.round(h);
         canvas.getContext('2d').drawImage(image,x,y,w,h,0,0,canvas.width,canvas.height);
