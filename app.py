@@ -111,20 +111,37 @@ async def fetch_cloud(region="bacharach"):
     ]
 
 
+def source_key(provider, region):
+    # Invalidate old broad-area cache without deleting unrelated pilot data.
+    suffix = f":radius-{PILOTS[region]['radius']}" if region == "st-goar-rheinfels" else ""
+    return f"{provider}:{region}{suffix}"
+
+
+def filter_pilot_records(records, region):
+    if region != "st-goar-rheinfels":
+        return records
+    config = PILOTS[region]
+    return [record for record in records
+            if valid_coords(record.get("lat"), record.get("lon"))
+            and distance_m(record, config) <= config["radius"]]
+
+
 async def load_places(background=False, region="bacharach"):
     osm, cloud = await asyncio.gather(
-        store.load(f"osm:{region}", lambda: fetch_osm(region), background=background),
-        store.load(f"cloud:{region}", lambda: fetch_cloud(region),
+        store.load(source_key("osm", region), lambda: fetch_osm(region), background=background),
+        store.load(source_key("cloud", region), lambda: fetch_cloud(region),
                    configured=bool(ACCESSIBILITY_TOKEN), background=background),
     )
-    statuses = {provider: dict(store.status.get(f"{provider}:{region}", {"status": "unknown"}))
+    statuses = {provider: dict(store.status.get(source_key(provider, region), {"status": "unknown"}))
                 for provider in ("osm", "cloud")}
     diagnostics = OVERPASS_DIAGNOSTICS.get(region, {})
     if statuses["osm"].get("status") == "ok" and diagnostics:
         statuses["osm"].update(diagnostics)
     elif statuses["osm"].get("status") in ("error", "stale") and diagnostics.get("attempts"):
         statuses["osm"]["attempts"] = diagnostics["attempts"]
-    store.status[f"osm:{region}"] = statuses["osm"]
+    store.status[source_key("osm", region)] = statuses["osm"]
+    osm = filter_pilot_records(osm, region)
+    cloud = filter_pilot_records(cloud, region)
     places = merge_places(osm, cloud)
     warnings = []
     for source, state in statuses.items():
@@ -168,16 +185,18 @@ async def get_design_preview(region: str = Query(default="st-goar-rheinfels")):
 
 
 @app.get("/api/health")
-async def health():
+async def health(region: str = Query(default="bacharach")):
+    if region not in PILOTS:
+        raise HTTPException(status_code=422, detail="Unknown pilot region")
     # Configuration is intentionally reduced to booleans.
     return {
         "status": "ok",
-        "pilot": "Bacharach",
+        "pilot": PILOTS[region]["name"],
         "generated_at": now_iso(),
         "sources": {
-            "osm": {"configured": True, **store.status.get("osm:bacharach", {"status": "not_requested"})},
+            "osm": {"configured": True, **store.status.get(source_key("osm", region), {"status": "not_requested"})},
             "cloud": {"configured": bool(ACCESSIBILITY_TOKEN),
-                      **store.status.get("cloud:bacharach", {"status": "not_requested"})},
+                      **store.status.get(source_key("cloud", region), {"status": "not_requested"})},
             "mapillary": {"configured": bool(MAPILLARY_TOKEN),
                           **store.status.get("mapillary", {"status": "not_requested"})},
         },
