@@ -28,12 +28,15 @@ class LocalPlanTests(unittest.TestCase):
             with patch.object(app, "LOCAL_PLAN_DIR", root):
                 remote = TestClient(app.app, base_url="http://localhost", client=("192.0.2.1", 50000))
                 self.assertEqual(remote.get("/api/local-plan/manifest").status_code, 403)
+                self.assertEqual(remote.get("/api/local-plan/unified").status_code, 403)
                 local = TestClient(app.app, base_url="http://localhost", client=("127.0.0.1", 50000))
                 self.assertEqual(local.get("/api/local-plan/manifest").status_code, 200)
+                self.assertEqual(local.get("/api/local-plan/unified").status_code, 422)
                 self.assertEqual(local.get("/api/local-plan/manifest").headers["cache-control"], "no-store")
                 self.assertEqual(local.get("/api/local-plan/image/audit-00.png").status_code, 200)
                 self.assertEqual(local.get("/api/local-plan/image/manifest.json").status_code, 404)
-                self.assertEqual(local.get("/", follow_redirects=False).headers["location"], "/castle-plan")
+                self.assertEqual(local.get("/", follow_redirects=False).status_code, 200)
+                self.assertIn("unified-layers", local.get("/").text)
                 self.assertIn("Castle plan", local.get("/map").text)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
