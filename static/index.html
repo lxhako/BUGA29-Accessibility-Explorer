@@ -488,8 +488,8 @@
         <div class="region-picker">
           <label for="pilot-region" id="pilot-region-label">Pilot location</label>
           <select id="pilot-region" aria-label="Choose BUGA29 pilot location">
-            <option value="bacharach">Bacharach</option>
-            <option value="st-goar-rheinfels">St. Goar · Burg Rheinfels</option>
+            <option value="bacharach">Bacharach (research pilot)</option>
+            <option value="st-goar-rheinfels">St. Goar · Burg Rheinfels (exploratory preview)</option>
           </select>
         </div>
         <div class="side-heading">
@@ -2707,6 +2707,18 @@
       document.documentElement.lang=lang;
       updateLanguagePicker();
       $('pilot-region-label').textContent=t('pilotRegion');
+      const researchRegions = {
+        en:['Bacharach (research pilot)','St. Goar · Burg Rheinfels (exploratory preview)'],
+        de:['Bacharach (Forschungsgebiet)','St. Goar · Burg Rheinfels (explorative Vorschau)'],
+        el:['Bacharach (περιοχή έρευνας)','St. Goar · Burg Rheinfels (διερευνητική προεπισκόπηση)'],
+        sq:['Bacharach (zona e studimit)','St. Goar · Burg Rheinfels (pamje eksploruese)'],
+        it:['Bacharach (area di ricerca)','St. Goar · Burg Rheinfels (anteprima esplorativa)'],
+        es:['Bacharach (zona de investigación)','St. Goar · Burg Rheinfels (vista exploratoria)'],
+        fr:['Bacharach (zone de recherche)','St. Goar · Burg Rheinfels (aperçu exploratoire)']
+      };
+      const regionLabels=researchRegions[lang]||researchRegions.en;
+      $('pilot-region').options[0].textContent=regionLabels[0];
+      $('pilot-region').options[1].textContent=regionLabels[1];
       $('google-places-title').textContent=t('placesTitle');
       $('google-places-description').textContent=t('placesDescription');
       $('google-places-check').textContent=t('placesCheck');
