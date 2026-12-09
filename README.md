@@ -145,3 +145,5 @@ OpenStreetMap contributors (ODbL), OpenFreeMap, relevant accessibility.cloud dat
 ## Local Rheinfels CAD survey
 
 On the React interface, choose St. Goar / Burg Rheinfels and Map layers, then Local CAD survey. The optional converter creates a local GeoJSON from an authorized DWG/DXF. The survey is independent from the architectural audit and community ratings. See [CAD import instructions](docs/RHEINFELS_CAD_IMPORT.md).
+
+The React map automatically loads `data/cad/rheinfels.geojson` when available on localhost; no file chooser is required. Manual selection and reload controls remain available. Private CAD data is not committed.

@@ -1,8 +1,8 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Map,Layers3,MapPin,Search,LocateFixed,RotateCcw,ChevronDown,ArrowUpRight,Info,Eye,Mountain,SlidersHorizontal,Accessibility} from 'lucide-react';
 import CastleMap from './CastleMap';
 import CadPanel from './CadPanel';
-import type {CadSurvey} from './cad';
+import {validateCad,maxCadBytes,cadAutoWords,type CadSurvey,type CadAutoState} from './cad';
 import {get,regions,ratings,colors,type Plan,type Place,type Evidence,type Layers,type Region,type Rating} from './types';
 const initial:Layers={routes:true,barriers:true,outlines:true,labels:true,gradients:false,poi:false,boundary:false,image:false};
 const button='inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold hover:bg-emerald-50 transition-colors';
@@ -15,7 +15,31 @@ function distance(a:{lat:number;lon:number},b:Place){const r=Math.PI/180;const h
 export default function App(){
  const [region,setRegion]=useState<Region>('st-goar-rheinfels'),[plan,setPlan]=useState<Plan|null>(null),[places,setPlaces]=useState<Place[]>([]),[layers,setLayers]=useState(initial),[area,setArea]=useState('overview'),[threeD,setThreeD]=useState(false),[focus,setFocus]=useState(0),[selected,setSelected]=useState<Evidence|Place|null>(null),[tab,setTab]=useState<'layers'|'places'|'evidence'>('layers'),[query,setQuery]=useState(''),[rating,setRating]=useState('all'),[category,setCategory]=useState('all'),[osm,setOsm]=useState(true),[cloud,setCloud]=useState(true),[lang,setLang]=useState('en'),[planStatus,setPlanStatus]=useState('Loading local architectural evidence…'),[status,setStatus]=useState('Loading community data…'),[mapError,setMapError]=useState(''),[large,setLarge]=useState(false),[contrast,setContrast]=useState(false),[nearby,setNearby]=useState<{lat:number;lon:number}|null>(null),[radius,setRadius]=useState(300),[locationStatus,setLocationStatus]=useState('');
  const [cad,setCad]=useState<CadSurvey|null>(null),[cadShow,setCadShow]=useState(false),[cadLayer,setCadLayer]=useState(''),[cadFocus,setCadFocus]=useState(0);
+ const [cadAuto,setCadAuto]=useState<CadAutoState>('loading'),[cadReload,setCadReload]=useState(0);
+ const cadRequest=useRef<AbortController|null>(null);
+ const replaceCad=(value:CadSurvey|null)=>{cadRequest.current?.abort();setCadAuto('manual');setCad(value);};
+ useEffect(()=>{
+  const controller=new AbortController();
+  cadRequest.current=controller;
+  setCadAuto('loading');
+  const load=async()=>{
+   try{
+    const response=await fetch('/api/local-cad/rheinfels',{signal:controller.signal,cache:'no-store'});
+    if(controller.signal.aborted)return;
+    if(response.status===404||response.status===403){setCadAuto('missing');return;}
+    if(!response.ok)throw Error('Local CAD unavailable');
+    const blob=await response.blob();
+    if(blob.size>maxCadBytes)throw Error('Local CAD too large');
+    const survey=validateCad(JSON.parse(await blob.text()));
+    if(controller.signal.aborted)return;
+    setCad(survey);setCadLayer('');setCadShow(true);setCadAuto('loaded');
+   }catch{if(!controller.signal.aborted)setCadAuto('error');}
+  };
+  void load();
+  return()=>controller.abort();
+ },[cadReload]);
  const tr=translations[lang]??translations.en;
+ const cadNotice=cadAutoWords[lang]??cadAutoWords.en;
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  useEffect(()=>{const c=new AbortController();get<Plan>('/api/local-plan/unified',c.signal).then(p=>{if(p.verification!=='unverified_draft_alignment'||!p.preview_allowed||!Array.isArray(p.features?.features))throw Error('Invalid plan');setPlan(p);setPlanStatus('Approximate visual alignment. Not field verified. Not for navigation.');}).catch(()=>{if(!c.signal.aborted){setPlanStatus('Local plan unavailable. Community map remains available.');setLayers(v=>({...v,poi:true}));}});return()=>c.abort();},[]);
  useEffect(()=>{const c=new AbortController();let timer:ReturnType<typeof setTimeout>;let attempts=0;setPlaces([]);setStatus('Loading community data…');const load=async()=>{try{const p=await get<{places:Place[];source_status?:Record<string,{status:string}>;warnings?:string[]}>('/api/places?fast=true&region='+region,c.signal);if(c.signal.aborted)return;setPlaces(p.places);const pending=Object.values(p.source_status??{}).some(s=>['loading','refreshing'].includes(s.status));setStatus((pending?'Refreshing sources… ': '')+(p.warnings??[]).join(' · '));if(pending&&attempts++<30)timer=setTimeout(load,1500);}catch{if(!c.signal.aborted)setStatus('Community sources unavailable.');}};void load();return()=>{c.abort();clearTimeout(timer);};},[region]);
@@ -39,6 +63,7 @@ export default function App(){
     <div className="map-float absolute left-4 top-4 flex gap-1 p-1.5"><button className={button+' '+(!threeD?'!bg-[#164b43] !text-white':'')} aria-pressed={!threeD} onClick={()=>setThreeD(false)}>2D</button><button className={button+' '+(threeD?'!bg-[#164b43] !text-white':'')} aria-pressed={threeD} onClick={()=>setThreeD(true)}>3D</button><button className={button} onClick={()=>setFocus(n=>n+1)}><RotateCcw size={15}/> Reset</button><button className={button} onClick={()=>setTab('layers')}><Layers3 size={15}/><span className="hidden sm:inline">{tr[1]}</span></button></div>
     <div className="map-float absolute left-4 top-20 max-w-[75%] px-4 py-3"><p className="text-[10px] uppercase tracking-widest font-bold text-emerald-700">Research site</p><p className="font-bold">{regions[region].label}</p><p className="text-xs text-slate-500">{region==='st-goar-rheinfels'&&plan?'Architectural audit · draft alignment':'Community accessibility data'}</p></div>
     {region==='st-goar-rheinfels'&&plan&&<div className="absolute bottom-12 left-4 right-16 mx-auto max-w-lg rounded-xl border border-amber-300 bg-amber-50/95 px-3 py-2 text-center text-xs font-semibold text-amber-900">{tr[7]} · Approximate alignment · Not for navigation</div>}
+    {region==='st-goar-rheinfels'&&cad&&cadShow&&<div className="absolute right-4 top-4 max-w-[42%] rounded-xl border border-violet-300 bg-white/95 px-3 py-2 text-xs font-semibold text-violet-800" role="status">{cadNotice[4]}: {cad.collection.features.length}</div>}
     {mapError&&<div className="absolute top-40 left-4 max-w-xs rounded-xl bg-white p-3 text-xs text-slate-600">Map resource: {mapError}</div>}
    </main>
    <aside id="sidebar" className="sidebar" tabIndex={-1}>
@@ -49,7 +74,7 @@ export default function App(){
     {tab==='layers'&&<>
       {region==='st-goar-rheinfels'&&<><div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 flex gap-2"><Info size={18} className="shrink-0"/><div>{planStatus}{plan&&<p className="mt-1">Visual check residual: {plan.check_error_m.toFixed(2)} m, not surveyed accuracy.</p>}</div></div>
       <section className={panel}><h3 className="font-bold flex items-center gap-2"><Layers3 size={17}/>{tr[1]}</h3><div className="mt-3 space-y-3">{(Object.keys(labels) as (keyof Layers)[]).map(k=><label key={k} className="flex items-center gap-3 text-sm cursor-pointer"><input type="checkbox" className="size-4 accent-emerald-800" checked={layers[k]} onChange={()=>toggle(k)} disabled={!plan&&!['poi','boundary'].includes(k)}/>{k==='routes'&&<span className="h-1 w-5 rounded bg-blue-600"/>}{k==='barriers'&&<span className="h-1 w-5 rounded bg-red-600"/>}<span>{k==='routes'?tr[6]:k==='barriers'?tr[5]:labels[k]}</span></label>)}</div><label className="mt-4 block text-xs font-semibold text-slate-500" htmlFor="area">Audit sheet</label><select id="area" className={field+' mt-1'} value={area} onChange={e=>{setArea(e.target.value);setSelected(null);}} disabled={!plan}><option value="all">All areas</option>{(plan?.areas??[{id:'overview',title:'Overview'}]).map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select><button className={button+' mt-3 w-full'} onClick={()=>setFocus(n=>n+1)}><LocateFixed size={16}/> Focus on castle</button></section>
-      <CadPanel lang={lang} survey={cad} show={cadShow} layer={cadLayer} onSurvey={setCad} onShow={setCadShow} onLayer={setCadLayer} onZoom={()=>setCadFocus(v=>v+1)}/>
+      <CadPanel lang={lang} survey={cad} show={cadShow} layer={cadLayer} onSurvey={replaceCad} onShow={setCadShow} onLayer={setCadLayer} onZoom={()=>setCadFocus(v=>v+1)} autoState={cadAuto} onReload={()=>setCadReload(v=>v+1)}/>
       <section className={panel}><h3 className="font-bold">Source annotations</h3><div className="mt-2 max-h-64 space-y-2 overflow-auto">{records.map(f=><button key={f.properties.id} className="block w-full rounded-xl border border-slate-200 p-3 text-left hover:bg-slate-50" onClick={()=>choose(f.properties)}><span className="text-xs font-bold" style={{color:f.properties.kind==='barrier'?'#b42334':'#2356bc'}}>{f.properties.id} · {f.properties.kind==='barrier'?tr[5]:tr[6]}</span><p className="mt-1 text-xs text-slate-600">{f.properties.note}</p></button>)}</div></section></>}
       <section className={panel}><h3 className="font-bold">Display accessibility</h3><div className="mt-3 flex flex-wrap gap-2"><button aria-pressed={large} className={button} onClick={()=>setLarge(v=>!v)}>Larger text</button><button aria-pressed={contrast} className={button} onClick={()=>setContrast(v=>!v)}>High contrast</button></div></section>
       <details className={panel}><summary className="cursor-pointer font-bold">Research tools</summary><p className="mt-2 text-xs text-slate-500">Source drawings and calibration are retained separately.</p><a className="mt-3 block text-sm font-semibold text-emerald-800" href="/castle-plan">Source drawings <ArrowUpRight size={14} className="inline"/></a><a className="mt-2 block text-sm font-semibold text-emerald-800" href="/legacy?research=1">Previous research tools <ArrowUpRight size={14} className="inline"/></a></details>

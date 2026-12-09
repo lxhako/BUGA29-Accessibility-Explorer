@@ -361,6 +361,29 @@ def private_plan_response(request: Request, filename: str):
     return FileResponse(path, headers={"Cache-Control": "no-store"})
 
 
+LOCAL_CAD_FILE = ROOT / "data" / "cad" / "rheinfels.geojson"
+LOCAL_CAD_MAX_BYTES = 50 * 1024 * 1024
+
+
+@app.get("/api/local-cad/rheinfels", include_in_schema=False)
+def local_cad_survey(request: Request):
+    # Fixed local file only: no arbitrary path, upload or public distribution.
+    if not local_plan_allowed(request):
+        raise HTTPException(403, "Local CAD material is available only on localhost")
+    try:
+        if not LOCAL_CAD_FILE.is_file():
+            raise HTTPException(404, "Local CAD survey has not been converted")
+        if LOCAL_CAD_FILE.stat().st_size > LOCAL_CAD_MAX_BYTES:
+            raise HTTPException(413, "Local CAD survey exceeds the size limit")
+    except OSError:
+        raise HTTPException(404, "Local CAD survey is unavailable")
+    return FileResponse(LOCAL_CAD_FILE, media_type="application/geo+json", headers={
+        "Cache-Control": "no-store",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
 @app.get("/api/local-plan/manifest", include_in_schema=False)
 def local_plan_manifest(request: Request):
     return private_plan_response(request, "manifest.json")

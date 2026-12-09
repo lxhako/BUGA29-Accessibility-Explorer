@@ -41,3 +41,15 @@ export const cadWords:Record<string,string[]> = {
  es:['Plano CAD local','Geometría no verificada. No certifica accesibilidad ni rutas seguras. El archivo permanece en esta sesión.','Seleccionar GeoJSON','Mostrar plano CAD','Capa CAD','Todas las capas','Acercar al plano','Eliminar plano','No hay plano cargado.','Cargado','Archivo no válido.','Leyendo plano...'],
  fr:['Relevé CAO local','Géométrie non vérifiée. Ne certifie ni accessibilité ni itinéraire sûr. Le fichier reste dans cette session.','Choisir GeoJSON','Afficher le relevé','Couche CAO','Toutes les couches','Zoom sur le relevé','Supprimer le relevé','Aucun relevé chargé.','Chargé','Fichier non valide.','Lecture du relevé...']
 };
+
+export type CadAutoState='loading'|'loaded'|'missing'|'error'|'manual';
+// [loading, loaded, missing, error, map badge, retry]
+export const cadAutoWords:Record<string,string[]> = {
+ en:['Loading the local survey automatically…','Local survey loaded automatically.','No local survey available. Choose a converted file below.','Local survey could not be loaded. Choose a converted file below.','CAD survey · unverified','Reload local survey'],
+ de:['Lokaler Vermessungsplan wird automatisch geladen…','Lokaler Vermessungsplan automatisch geladen.','Kein lokaler Plan verfügbar. Konvertierte Datei unten auswählen.','Lokaler Plan konnte nicht geladen werden. Datei unten auswählen.','CAD-Plan · ungeprüft','Lokalen Plan neu laden'],
+ el:['Αυτόματη φόρτωση τοπικού σχεδίου…','Το τοπικό σχέδιο φορτώθηκε αυτόματα.','Δεν υπάρχει τοπικό σχέδιο. Επιλέξτε αρχείο.','Αποτυχία φόρτωσης. Επιλέξτε αρχείο.','CAD · μη επαληθευμένο','Επαναφόρτωση σχεδίου'],
+ sq:['Duke ngarkuar planin lokal automatikisht…','Plani lokal u ngarkua automatikisht.','Nuk ka plan lokal. Zgjidhni skedarin.','Plani nuk u ngarkua. Zgjidhni skedarin.','CAD · i paverifikuar','Ringarko planin lokal'],
+ it:['Caricamento automatico del rilievo…','Rilievo locale caricato automaticamente.','Nessun rilievo locale. Selezionare il file.','Caricamento non riuscito. Selezionare il file.','CAD · non verificato','Ricarica rilievo locale'],
+ es:['Cargando el plano local automáticamente…','Plano local cargado automáticamente.','No hay plano local. Seleccione el archivo.','No se pudo cargar el plano. Seleccione el archivo.','CAD · sin verificar','Recargar plano local'],
+ fr:['Chargement automatique du relevé local…','Relevé local chargé automatiquement.','Aucun relevé local. Choisissez un fichier.','Échec du chargement. Choisissez un fichier.','CAO · non vérifié','Recharger le relevé local']
+};
