@@ -141,3 +141,7 @@ Data comes from external providers. A wheelchair accessibility rating is not pro
 ## Attribution
 
 OpenStreetMap contributors (ODbL), OpenFreeMap, relevant accessibility.cloud data providers and Mapillary contributors. Respect each provider's data and image licence before redistributing.
+
+## Local Rheinfels CAD survey
+
+On the React interface, choose St. Goar / Burg Rheinfels and Map layers, then Local CAD survey. The optional converter creates a local GeoJSON from an authorized DWG/DXF. The survey is independent from the architectural audit and community ratings. See [CAD import instructions](docs/RHEINFELS_CAD_IMPORT.md).

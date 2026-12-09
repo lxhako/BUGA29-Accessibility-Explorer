@@ -1,9 +1,10 @@
 import {useEffect,useRef} from 'react';
 import maplibregl,{type GeoJSONSource,type Map as MapInstance} from 'maplibre-gl';
 import type {FeatureCollection,Geometry} from 'geojson';
+import type {CadSurvey} from './cad';
 import {empty,regions,colors,type Plan,type Place,type Evidence,type Layers,type Region} from './types';
 
-type Props={region:Region;plan:Plan|null;places:Place[];layers:Layers;area:string;threeD:boolean;focus:number;selected:Evidence|Place|null;onEvidence:(p:Evidence)=>void;onPlace:(p:Place)=>void;onError:(s:string)=>void};
+type Props={cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;region:Region;plan:Plan|null;places:Place[];layers:Layers;area:string;threeD:boolean;focus:number;selected:Evidence|Place|null;onEvidence:(p:Evidence)=>void;onPlace:(p:Place)=>void;onError:(s:string)=>void};
 const planIds=['plan-routes','plan-barriers','plan-outlines','plan-markers','plan-labels','plan-gradients'];
 export default function CastleMap(props:Props){
  const node=useRef<HTMLDivElement>(null),map=useRef<MapInstance|null>(null),latest=useRef(props);latest.current=props;
@@ -12,6 +13,8 @@ export default function CastleMap(props:Props){
   const features=p.plan&&p.region==='st-goar-rheinfels'?p.plan.features.features.filter(f=>(f.properties.method==='manual_overview_raster_trace'||p.area==='all'||f.properties.area===p.area)&&(f.properties.kind==='route'?p.layers.routes:p.layers.barriers)):[];
   (m.getSource('plan') as GeoJSONSource).setData({type:'FeatureCollection',features} as FeatureCollection<Geometry>);
   (m.getSource('pois') as GeoJSONSource).setData({type:'FeatureCollection',features:p.layers.poi?p.places.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[x.lon,x.lat]},properties:{id:x.id,rating:x.wheelchair}})):[]});
+  const survey=p.region==='st-goar-rheinfels'&&p.cadShow?p.cad:null;
+  (m.getSource('cad-survey') as GeoJSONSource).setData(survey?{type:'FeatureCollection',features:survey.collection.features.filter(f=>!p.cadLayer||f.properties.layer===p.cadLayer)}:empty);
   const [lon,lat]=regions[p.region].center;
   const ring=Array.from({length:97},(_,i)=>{const a=i/96*2*Math.PI;return [lon+300*Math.cos(a)/(111195*Math.cos(lat*Math.PI/180)),lat+300*Math.sin(a)/111195]});
   (m.getSource('boundary') as GeoJSONSource).setData(p.layers.boundary&&p.region==='st-goar-rheinfels'?{type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring]}}]}:empty);
@@ -36,6 +39,9 @@ export default function CastleMap(props:Props){
    m.addLayer({id:'plan-outlines',type:'line',source:'plan',filter:['==',['get','method'],'extracted_pdf_highlight_outline'],paint:{'line-color':color,'line-opacity':.6,'line-width':2}});
    m.addLayer({id:'plan-routes',type:'line',source:'plan',filter:trace('route'),layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#2363e5','line-width':5}});
    m.addLayer({id:'plan-barriers',type:'line',source:'plan',filter:trace('barrier'),layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#d23b48','line-width':5,'line-dasharray':[2,1.3]}});
+   m.addSource('cad-survey',{type:'geojson',data:empty});
+   m.addLayer({id:'cad-lines',type:'line',source:'cad-survey',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#7355b8','line-width':2,'line-opacity':.9}},'plan-routes');
+   m.addLayer({id:'cad-points',type:'circle',source:'cad-survey',filter:point,paint:{'circle-color':'#7355b8','circle-radius':2.5,'circle-stroke-width':.5,'circle-stroke-color':'white'}},'plan-routes');
    m.addLayer({id:'pois',type:'circle',source:'pois',paint:{'circle-color':['match',['get','rating'],'yes',colors.yes,'limited',colors.limited,'no',colors.no,colors.unknown],'circle-radius':8,'circle-stroke-width':2,'circle-stroke-color':'white'}});
    m.addLayer({id:'plan-markers',type:'circle',source:'plan',filter:point,paint:{'circle-color':color,'circle-radius':12,'circle-stroke-width':2,'circle-stroke-color':'white'}});
    m.addLayer({id:'plan-labels',type:'symbol',source:'plan',filter:point,layout:{'text-field':['get','label'],'text-size':11,'text-allow-overlap':true},paint:{'text-color':'white'}});
@@ -48,7 +54,8 @@ export default function CastleMap(props:Props){
   const observer=new ResizeObserver(()=>m.resize());observer.observe(node.current);
   return()=>{observer.disconnect();m.remove();map.current=null;};
  },[]);
- useEffect(refresh,[props.plan,props.places,props.layers,props.area,props.region]);
+ useEffect(refresh,[props.plan,props.places,props.layers,props.area,props.region,props.cad,props.cadShow,props.cadLayer]);
+ useEffect(()=>{const m=map.current,p=latest.current;if(!m||!p.cad||!p.cadShow||p.region!=='st-goar-rheinfels'||!p.cadFocus)return;const b=p.cad.bounds;m.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:48,maxZoom:20,duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:450});},[props.cadFocus]);
  useEffect(focus,[props.region,props.area,props.focus,props.plan]);
  useEffect(()=>{const m=map.current;if(!m)return;if(m.getLayer('buildings'))m.setLayoutProperty('buildings','visibility',props.threeD?'visible':'none');m.easeTo({pitch:props.threeD?50:0,bearing:props.threeD?-17:0,duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:350});},[props.threeD]);
  useEffect(()=>{const m=map.current,p=props.selected;if(!m||!p)return;if('lat' in p)m.easeTo({center:[p.lon,p.lat],zoom:Math.max(m.getZoom(),18),duration:250});else{const f=props.plan?.features.features.find(x=>x.properties.id===p.id);if(f?.geometry.type==='Point')m.easeTo({center:f.geometry.coordinates as [number,number],zoom:Math.max(m.getZoom(),18),duration:250});}},[props.selected,props.plan]);

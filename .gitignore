@@ -32,3 +32,8 @@ Thumbs.db
 # React frontend
 frontend/node_modules/
 frontend/dist/
+
+# Local CAD survey data
+*.[dD][wW][gG]
+*.[dD][xX][fF]
+/data/cad/
