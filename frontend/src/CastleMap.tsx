@@ -1,17 +1,18 @@
 import {useEffect,useRef} from 'react';
 import maplibregl,{type GeoJSONSource,type Map as MapInstance} from 'maplibre-gl';
-import type {CadSurvey} from './cad';
+import {cadColors,visibleCad,type CadSurvey,type CadCategory,type CadFeature} from './cad';
 import {empty,regions,colors,type Place,type Layers,type Region} from './types';
 
-type Props={cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
+type Props={cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadEnabled:CadCategory[];cadSelected:CadFeature|null;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
 export default function CastleMap(props:Props){
  const node=useRef<HTMLDivElement>(null),map=useRef<MapInstance|null>(null),latest=useRef(props);latest.current=props;
  const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
  const refresh=()=>{
   const m=map.current,p=latest.current;if(!m?.getSource('cad-survey'))return;
   (m.getSource('pois') as GeoJSONSource).setData({type:'FeatureCollection',features:p.layers.poi?p.places.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[x.lon,x.lat]},properties:{id:x.id,rating:x.wheelchair}})):[]});
-  const survey=p.region==='st-goar-rheinfels'&&p.cadShow?p.cad:null;
-  (m.getSource('cad-survey') as GeoJSONSource).setData(survey?{type:'FeatureCollection',features:survey.collection.features.filter(f=>!p.cadLayer||f.properties.layer===p.cadLayer)}:empty);
+  const features=visibleCad(p.cad,p.region==='st-goar-rheinfels'&&p.cadShow,p.cadEnabled,p.cadLayer);
+  (m.getSource('cad-survey') as GeoJSONSource).setData({type:'FeatureCollection',features});
+  (m.getSource('cad-selected') as GeoJSONSource).setData({type:'FeatureCollection',features:p.cadSelected&&features.some(f=>f.properties.id===p.cadSelected?.properties.id)?[p.cadSelected]:[]});
   const [lon,lat]=regions[p.region].center;
   const ring=Array.from({length:97},(_,i)=>{const a=i/96*2*Math.PI;return [lon+300*Math.cos(a)/(111195*Math.cos(lat*Math.PI/180)),lat+300*Math.sin(a)/111195]});
   (m.getSource('boundary') as GeoJSONSource).setData(p.layers.boundary&&p.region==='st-goar-rheinfels'?{type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring]}}]}:empty);
@@ -30,22 +31,27 @@ export default function CastleMap(props:Props){
   m.on('load',()=>{
    m.addSource('boundary',{type:'geojson',data:empty});m.addLayer({id:'boundary',type:'line',source:'boundary',paint:{'line-color':'#0d9488','line-width':2,'line-dasharray':[3,2]}});
    m.addSource('cad-survey',{type:'geojson',data:empty});
-   m.addLayer({id:'cad-lines',type:'line',source:'cad-survey',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#7355b8','line-width':2,'line-opacity':.9}});
-   m.addLayer({id:'cad-points',type:'circle',source:'cad-survey',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#7355b8','circle-radius':2.5,'circle-stroke-width':.5,'circle-stroke-color':'white'}});
+   const cadColor:maplibregl.ExpressionSpecification=['match',['get','category'],'structures',cadColors.structures,'stairs',cadColors.stairs,'entrances',cadColors.entrances,'surfaces',cadColors.surfaces,'kerbs',cadColors.kerbs,'terrain',cadColors.terrain,'railings',cadColors.railings,'signage',cadColors.signage,'facilities',cadColors.facilities,'elevation',cadColors.elevation,'clearance',cadColors.clearance,'drainage',cadColors.drainage,'vegetation',cadColors.vegetation,cadColors.other];
+   m.addLayer({id:'cad-lines',type:'line',source:'cad-survey',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':cadColor,'line-width':2,'line-opacity':.9}});
+   m.addLayer({id:'cad-points',type:'circle',source:'cad-survey',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':cadColor,'circle-radius':2.5,'circle-stroke-width':.5,'circle-stroke-color':'white'}});
+   m.addSource('cad-selected',{type:'geojson',data:empty});
+   m.addLayer({id:'cad-selected-lines',type:'line',source:'cad-selected',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#111827','line-width':5,'line-opacity':.9}});
+   m.addLayer({id:'cad-selected-points',type:'circle',source:'cad-selected',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#111827','circle-radius':6,'circle-stroke-width':2,'circle-stroke-color':'white'}});
    m.addSource('pois',{type:'geojson',data:empty});
    m.addLayer({id:'pois',type:'circle',source:'pois',paint:{'circle-color':['match',['get','rating'],'yes',colors.yes,'limited',colors.limited,'no',colors.no,colors.unknown],'circle-radius':8,'circle-stroke-width':2,'circle-stroke-color':'white'}});
    try{m.addSource('buildings',{type:'vector',url:'https://tiles.openfreemap.org/planet'});m.addLayer({id:'buildings',type:'fill-extrusion',source:'buildings','source-layer':'building',minzoom:15,layout:{visibility:latest.current.threeD?'visible':'none'},paint:{'fill-extrusion-color':'#b8c5c2','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.65}},'cad-lines');}catch{}
    refresh();focus();
   });
-  m.on('click',e=>{if(!m.getLayer('pois'))return;const hit=m.queryRenderedFeatures([[e.point.x-5,e.point.y-5],[e.point.x+5,e.point.y+5]],{layers:['pois']})[0];if(!hit)return;const p=latest.current.places.find(x=>x.id===hit.properties.id);if(p)latest.current.onPlace(p);});
+  m.on('click',e=>{if(!m.getLayer('pois'))return;const hit=m.queryRenderedFeatures([[e.point.x-5,e.point.y-5],[e.point.x+5,e.point.y+5]],{layers:['pois','cad-points','cad-lines']})[0];if(!hit)return;if(hit.layer.id==='pois'){const p=latest.current.places.find(x=>x.id===hit.properties.id);if(p)latest.current.onPlace(p);}else{const f=latest.current.cad?.collection.features.find(x=>x.properties.id===hit.properties.id);if(f)latest.current.onCad(f);}});
   m.on('error',e=>{if(!m.loaded())latest.current.onError(e.error?.message??'Map resource unavailable');});
   const observer=new ResizeObserver(()=>m.resize());observer.observe(node.current);
   return()=>{observer.disconnect();m.remove();map.current=null;};
  },[]);
- useEffect(refresh,[props.places,props.layers,props.region,props.cad,props.cadShow,props.cadLayer]);
+ useEffect(refresh,[props.places,props.layers,props.region,props.cad,props.cadShow,props.cadLayer,props.cadEnabled,props.cadSelected]);
  // Fit to the survey when it first arrives, on region change or on explicit reset/zoom.
  useEffect(focus,[props.region,props.focus,props.cadFocus,props.cad]);
  useEffect(()=>{const m=map.current;if(!m)return;if(m.getLayer('buildings'))m.setLayoutProperty('buildings','visibility',props.threeD?'visible':'none');m.easeTo({pitch:props.threeD?50:0,bearing:props.threeD?-17:0,duration:duration()});},[props.threeD]);
  useEffect(()=>{const m=map.current,p=props.selected;if(!m||!p)return;m.easeTo({center:[p.lon,p.lat],zoom:Math.max(m.getZoom(),18),duration:duration()});},[props.selected]);
+ useEffect(()=>{const m=map.current,f=props.cadSelected;if(!m||!f)return;if(f.geometry.type==='Point'){m.easeTo({center:f.geometry.coordinates as [number,number],zoom:Math.max(m.getZoom(),18),duration:duration()});}else{const b=new maplibregl.LngLatBounds();f.geometry.coordinates.forEach(p=>b.extend(p as [number,number]));m.fitBounds(b,{padding:70,maxZoom:20,duration:duration()});}},[props.cadSelected]);
  return <div ref={node} className="map-canvas" aria-label="Interactive geographical map"/>;
 }

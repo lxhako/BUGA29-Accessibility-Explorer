@@ -49,3 +49,5 @@ Install requirements-cad.txt to enable optional CAD conversion tests. Automated 
 ## Attribution
 
 OpenStreetMap contributors (ODbL), OpenFreeMap and relevant accessibility.cloud data providers. Respect the survey rights holder's permission and source licences.
+
+The CAD sidebar now offers independent colour-coded infrastructure filters, feature inspection and advanced import settings. The expanded converter can retain raw CAD Z and annotation evidence; see the CAD import guide for the optional re-export. Existing GeoJSON remains supported.

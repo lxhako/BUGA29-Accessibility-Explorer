@@ -35,3 +35,14 @@ You can repeat --layer "exact layer name" to reduce the overlay size. For an aut
     python -m unittest discover -s tests -v
     cd frontend
     npm run build
+
+
+## Expanded infrastructure import
+
+The existing export still loads unchanged. To add more 3D-layer linework and measurement annotations, use the accessibility profile. The CRS below is only a candidate for local testing until confirmed with the surveyor.
+
+    python tools/rheinfels_cad.py data/cad/rheinfels.dwg --source-crs EPSG:25832 --profile accessibility --annotations --tolerance 0.5 --output data/cad/rheinfels.geojson
+
+The profile prioritizes 3D layers, stairs, elevation and clearance annotations, railings, kerbs, surfaces, drainage and other infrastructure. It deliberately omits the largest duplicate-looking 2D wall-edge layers and unrelated layers; use --profile all to attempt all supported layers, or repeat --layer to isolate specific layers. Neither preset guarantees a complete conversion of arbitrary CAD entities. The same 50 MiB, 100,000 feature and 500,000 vertex limits remain. A failed conversion preserves the existing export; increase curve tolerance (up to 5 m, only for visual exploration) or select fewer layers. Original raw geometry remains in the DWG.
+
+Raw text anchors are not necessarily measurement locations. Raw CAD Z values are preserved separately per vertex in the export (when nonzero or on a 3D layer). A zero may be a placeholder; no vertical datum or ground elevation is established. Geometry lengths are projected horizontal approximations, not measured usable route distances. No widths, step counts, slope or accessibility claims are inferred. Colours categorize layer names, not accessibility. Use the Evidence tab for feature details. The current map is still 2D CAD linework even in the basemap's 3D view.
