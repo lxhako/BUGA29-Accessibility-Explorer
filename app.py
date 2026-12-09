@@ -286,6 +286,11 @@ def google_places_config():
     )
 
 
+@app.get("/assets/rheinfels-cad.mjs", include_in_schema=False)
+async def rheinfels_cad_module():
+    return FileResponse(ROOT / "static" / "rheinfels-cad.mjs", media_type="text/javascript")
+
+
 @app.get("/assets/google-places-uikit.mjs", include_in_schema=False)
 def google_places_uikit_module():
     return FileResponse(ROOT / "static" / "google-places-uikit.mjs",

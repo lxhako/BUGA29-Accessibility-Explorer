@@ -510,6 +510,17 @@
           <ul id="rheinfels-plan-entries" class="plan-entries"></ul>
           <p id="rheinfels-plan-footnote" class="plan-source"></p>
         </details>
+        <details id="cad-panel" class="rheinfels-plan" hidden>
+          <summary id="cad-title">Local CAD survey overlay</summary>
+          <p id="cad-warning" class="plan-alert">Unverified survey geometry only. Not an accessibility rating or safe route.</p>
+          <p><label id="cad-file-label" for="cad-file">Choose converted GeoJSON</label></p>
+          <input id="cad-file" type="file" accept=".geojson,application/geo+json,application/json" style="max-width:100%">
+          <p><label><input id="cad-show" type="checkbox" disabled> <span id="cad-show-label">Show CAD overlay</span></label></p>
+          <p><label id="cad-layer-label" for="cad-layer">CAD layer</label></p>
+          <select id="cad-layer" disabled style="max-width:100%"><option value="">All layers</option></select>
+          <p><button id="cad-zoom" type="button" disabled>Zoom to survey</button> <button id="cad-clear" type="button" disabled>Clear survey</button></p>
+          <p id="cad-status" role="status" aria-live="polite">No survey loaded.</p>
+        </details>
         <details id="curated-imagery" class="curated-imagery" open>
           <summary id="curated-imagery-title">Featured views</summary>
           <p id="curated-imagery-description" class="curated-notice">Choose a few key places to explore in Google satellite imagery or 360° Street View. Availability is not guaranteed.</p>
@@ -657,6 +668,7 @@
   </main>
   <script type="module">
     import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs';
+    import {mountCadOverlay} from '/assets/rheinfels-cad.mjs';
     import {googleMapsUrl,googlePanoramaUrl} from '/assets/google-links.mjs';
     import {curatedLocations,embedUrl} from '/assets/curated-google-embed.mjs';
     import {searchPhrase,validGoogleSelection,loadPlacesUiKit} from '/assets/google-places-uikit.mjs';
@@ -1759,6 +1771,7 @@
     });
     map.addControl(new maplibregl.NavigationControl({showCompass:true}), 'top-right');
     map.addControl(new maplibregl.ScaleControl({maxWidth:95}), 'bottom-left');
+    const cadOverlay=mountCadOverlay({map,region:()=>activeRegion,language:()=>lang});
 
     function elem(tag, value, parent, cls) {
       const node = document.createElement(tag);
@@ -2729,6 +2742,7 @@
       $('google-details-notice').textContent=t('googleAvailability');
       $('rheinfels-plan-heading').textContent=t('designTitle');
       renderDesignPreview(currentDesignData);
+      cadOverlay.updateLanguage();
       const labels={
         'subtitle':'subtitle','pilot-pill':'pilot','language-label':'language','search-heading':'explore',
         'explore-eyebrow':'eyebrow','count-label':'places','tab-explore':'tabExplore','tab-details':'tabDetails',
@@ -2899,6 +2913,7 @@
       if(!Object.hasOwn(REGIONS,target))return;
       if(activeRegion===target)return;
       activeRegion=target;
+      cadOverlay.updateRegion();
       clearGooglePlaces();
       $('google-accessibility').hidden=true;
       // Cancel stale async requests from the previous region.

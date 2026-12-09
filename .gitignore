@@ -28,3 +28,8 @@ Thumbs.db
 # Temporary files
 *.log
 *.tmp
+
+# Local survey data; obtain permission before sharing original or derived CAD
+*.[dD][wW][gG]
+*.[dD][xX][fF]
+*.geojson

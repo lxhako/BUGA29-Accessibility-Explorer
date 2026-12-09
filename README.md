@@ -125,3 +125,7 @@ Data comes from external providers. A wheelchair accessibility rating is not pro
 ## Attribution
 
 OpenStreetMap contributors (ODbL), OpenFreeMap, relevant accessibility.cloud data providers and Mapillary contributors. Respect each provider's data and image licence before redistributing.
+
+## Local Rheinfels CAD survey overlay
+
+The St. Goar / Burg Rheinfels region has a local, opt-in CAD overlay. Convert an authorized DWG or DXF with the optional tool in `tools/rheinfels_cad.py`, then select its GeoJSON in the map. CAD layers can be filtered, hidden, zoomed to or cleared. Nothing is uploaded or merged into the accessibility dataset. See [Rheinfels CAD import](docs/RHEINFELS_CAD_IMPORT.md) for CRS checks and Windows commands.
