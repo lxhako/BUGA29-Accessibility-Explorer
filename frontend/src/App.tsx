@@ -4,7 +4,9 @@ import CastleMap from './CastleMap';
 import CadPanel from './CadPanel';
 import CadDetails from './CadDetails';
 import CadLegend from './CadLegend';
-import {validateCad,maxCadBytes,cadAutoWords,cadUi,visibleCad,defaultCadView,presetView,presentedCad,zoomBand,cadViewWords,type CadView,type CadMode,type CadSurvey,type CadAutoState,type CadFeature} from './cad';
+import GoogleSurveyMap from './GoogleSurveyMap';
+import type {MapCamera} from './mapCamera';
+import {validateCad,maxCadBytes,cadAutoWords,cadUi,visibleCad,defaultCadView,presetView,presentedCad,zoomBand,cadViewWords,simpleWords,type CadView,type CadMode,type CadSurvey,type CadAutoState,type CadFeature} from './cad';
 import {get,regions,ratings,colors,type Place,type Layers,type Region,type Rating} from './types';
 const initial:Layers={poi:false,boundary:false};
 const button='inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold hover:bg-emerald-50 transition-colors';
@@ -18,6 +20,16 @@ export default function App(){
  const [cadView,setCadView]=useState<CadView>(defaultCadView),[cadSelected,setCadSelected]=useState<CadFeature|null>(null),[cadBand,setCadBand]=useState(zoomBand(17.2)),[cadLabelsOn,setCadLabelsOn]=useState(false),[cadLocate,setCadLocate]=useState(0);
  const [cadAuto,setCadAuto]=useState<CadAutoState>('loading'),[cadReload,setCadReload]=useState(0);
  const cadRequest=useRef<AbortController|null>(null);
+ const [base,setBase]=useState<'street'|'google'>('street'),[googleKey,setGoogleKey]=useState(''),[googlePrompt,setGooglePrompt]=useState(false),[googleStatus,setGoogleStatus]=useState<'idle'|'loading'|'missing'|'error'>('idle');
+ const camera=useRef<MapCamera|null>(null);
+ const openGoogle=async()=>{
+  setGooglePrompt(false);setGoogleStatus('loading');
+  try{const c=await get<{enabled:boolean;browser_key:string|null}>('/api/google-map/config');if(!c.enabled||!c.browser_key){setGoogleStatus('missing');return;}setGoogleKey(c.browser_key);setThreeD(false);setMapError('');setBase('google');setGoogleStatus('idle');}
+  catch{setGoogleStatus('error');}
+ };
+ const returnStreet=()=>{setBase('street');setGoogleStatus('idle');setMapError('');};
+ const onCamera=(v:MapCamera)=>{camera.current=v;};
+
  const replaceCad=(value:CadSurvey|null)=>{cadRequest.current?.abort();setCadAuto('manual');setCad(value);setCadSelected(null);};
  useEffect(()=>{
   const controller=new AbortController();
@@ -43,6 +55,7 @@ export default function App(){
  const cadNotice=cadAutoWords[lang]??cadAutoWords.en;
  const cadLabels=cadUi[lang]??cadUi.en;
  const viewWords=cadViewWords[lang]??cadViewWords.en;
+ const simple=simpleWords[lang]??simpleWords.en;
  const filteredCad=useMemo(()=>visibleCad(cad,cadShow&&region==='st-goar-rheinfels',cadView.enabled,cadLayer),[cad,cadShow,region,cadView.enabled,cadLayer]);
  const visible=useMemo(()=>presentedCad(filteredCad,cadView,cadBand),[filteredCad,cadView,cadBand]);
  const switchCadMode=(mode:Exclude<CadMode,'custom'>)=>{setCadView(presetView(mode));setCadLayer('');setCadLabelsOn(false);setCadSelected(null);};
@@ -65,9 +78,13 @@ export default function App(){
   </header>
   <div className="workspace">
    <main className="map-region" aria-label="Castle map">
-    <CastleMap cad={cad} cadShow={cadShow} cadLayer={cadLayer} cadFocus={cadFocus} cadFeatures={visible} cadSelected={cadSelected} cadLocate={cadLocate} cadLabels={cadLabelsOn&&cadView.annotations} onZoomBand={setCadBand} onCad={chooseCad} region={region} places={filtered} layers={layers} threeD={threeD} focus={focus} selected={selected} onPlace={choose} onError={setMapError}/>
-    <div className="map-float absolute left-4 top-4 flex gap-1 p-1.5"><button className={button+' '+(!threeD?'!bg-[#164b43] !text-white':'')} aria-pressed={!threeD} onClick={()=>setThreeD(false)}>2D</button><button className={button+' '+(threeD?'!bg-[#164b43] !text-white':'')} aria-pressed={threeD} onClick={()=>setThreeD(true)}>3D</button><button className={button} onClick={()=>setFocus(n=>n+1)}><RotateCcw size={15}/> Reset</button><button className={button} onClick={()=>setTab('layers')}><Layers3 size={15}/><span className="hidden sm:inline">{tr[1]}</span></button></div>
+    {base==='google'?<GoogleSurveyMap keyValue={googleKey} region={region} cad={cad} cadShow={cadShow} features={visible} selectedCad={cadSelected} selectedPlace={selected} places={filtered} showPlaces={layers.poi} focus={focus+cadFocus} cadLocate={cadLocate} initialCamera={camera.current} onCamera={onCamera} onZoomBand={setCadBand} onCad={chooseCad} onPlace={choose} onFallback={returnStreet}/>:<CastleMap initialCamera={camera.current} onCamera={onCamera} cad={cad} cadShow={cadShow} cadLayer={cadLayer} cadFocus={cadFocus} cadFeatures={visible} cadSelected={cadSelected} cadLocate={cadLocate} cadLabels={cadLabelsOn&&cadView.annotations} onZoomBand={setCadBand} onCad={chooseCad} region={region} places={filtered} layers={layers} threeD={threeD} focus={focus} selected={selected} onPlace={choose} onError={setMapError}/>}
+    <div className="map-float absolute left-4 top-4 flex gap-1 p-1.5">{base==='street'&&<><button className={button+' '+(!threeD?'!bg-[#164b43] !text-white':'')} aria-pressed={!threeD} onClick={()=>setThreeD(false)}>2D</button><button className={button+' '+(threeD?'!bg-[#164b43] !text-white':'')} aria-pressed={threeD} onClick={()=>setThreeD(true)}>3D</button></>}<button className={button} onClick={()=>setFocus(n=>n+1)}><RotateCcw size={15}/> Reset</button><button className={button} onClick={()=>setTab('layers')}><Layers3 size={15}/><span className="hidden sm:inline">{tr[1]}</span></button></div>
     <div className="map-float absolute left-4 top-20 max-w-[75%] px-4 py-3"><p className="text-[10px] uppercase tracking-widest font-bold text-emerald-700">Research site</p><p className="font-bold">{regions[region].label}</p><p className="text-xs text-slate-500">{region==='st-goar-rheinfels'&&cad?'CAD survey · unverified geometry':'Community accessibility data'}</p></div>
+    <div className="map-float absolute left-4 top-[156px] flex flex-wrap gap-1 p-1.5" role="group" aria-label={simple[2]}><button className={button+' '+(base==='street'?'!bg-[#164b43] !text-white':'')} aria-pressed={base==='street'} onClick={returnStreet}>{simple[0]}</button><button className={button+' '+(base==='google'?'!bg-[#164b43] !text-white':'')} aria-pressed={base==='google'} disabled={googleStatus==='loading'} onClick={()=>{if(base!=='google')setGooglePrompt(true);}}>{simple[1]}</button></div>
+    {googlePrompt&&<div className="absolute left-4 top-[214px] z-20 max-w-[min(90%,400px)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl"><p className="text-sm">{simple[7]}</p><div className="mt-3 flex flex-wrap gap-2"><button className={button} onClick={openGoogle}>{simple[8]}</button><button className={button} onClick={()=>setGooglePrompt(false)}>{simple[9]}</button></div></div>}
+    {(googleStatus==='missing'||googleStatus==='error')&&<div className="absolute left-4 top-[214px] z-10 max-w-[min(90%,400px)] rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs"><p>{googleStatus==='missing'?simple[10]:simple[11]}</p><button className={button+' mt-2'} onClick={()=>setGoogleStatus('idle')}>{simple[9]}</button></div>}
+    {base==='google'&&cad&&cadShow&&<div className="absolute bottom-16 left-4 max-w-[75%] rounded-lg border border-amber-200 bg-white/95 px-2 py-1 text-[11px]">{simple[6]}</div>}
     {region==='st-goar-rheinfels'&&cad&&cadShow&&<div className="absolute right-4 top-4 max-w-[42%] rounded-xl border border-violet-300 bg-white/95 px-3 py-2 text-xs font-semibold text-violet-800" role="status">{cadNotice[4]}: {visible.length} / {cad.collection.features.length}</div>}
     {region==='st-goar-rheinfels'&&cad&&cadShow&&<CadLegend features={visible} lang={lang} band={cadBand} adaptive={cadView.adaptive}/>}
     {mapError&&<div className="absolute top-40 left-4 max-w-xs rounded-xl bg-white p-3 text-xs text-slate-600">Map resource: {mapError}</div>}
@@ -75,11 +92,11 @@ export default function App(){
    <aside id="sidebar" className="sidebar" tabIndex={-1}>
     <div className="border-b border-slate-100 p-5"><label className="text-xs font-bold uppercase tracking-wider text-slate-500" htmlFor="region">Research area</label><select id="region" className={field+' mt-2'} value={region} onChange={e=>changeRegion(e.target.value as Region)}><option value="st-goar-rheinfels">St. Goar · Burg Rheinfels</option><option value="bacharach">Bacharach</option></select>
     <div className="mt-4 flex items-center justify-between"><div><p className="text-xs font-semibold text-emerald-700">ACCESSIBILITY GUIDE</p><h2 className="text-2xl font-bold tracking-tight">{tr[0]}</h2></div><div className="rounded-2xl bg-emerald-50 px-4 py-2 text-center"><div className="text-xl font-bold">{region==='st-goar-rheinfels'&&cad?cad.collection.features.length:places.length}</div><div className="text-[10px] uppercase tracking-wider text-emerald-800">{region==='st-goar-rheinfels'&&cad?'CAD features':'Places'}</div></div></div>
-    <nav aria-label="Panels" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">{(['layers','places','evidence'] as const).map((v,i)=><button key={v} aria-pressed={tab===v} onClick={()=>setTab(v)} className={'rounded-lg py-2 text-xs font-bold '+(tab===v?'bg-white shadow-sm text-emerald-900':'text-slate-500')}>{[tr[1],tr[0],tr[2]][i]}</button>)}</nav></div>
+    <nav aria-label="Panels" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">{(['layers','places','evidence'] as const).map((v,i)=><button key={v} aria-pressed={tab===v} onClick={()=>setTab(v)} className={'rounded-lg py-2 text-xs font-bold '+(tab===v?'bg-white shadow-sm text-emerald-900':'text-slate-500')}>{[simple[13],simple[14],simple[15]][i]}</button>)}</nav></div>
     <div className="space-y-4 p-5">
     {tab==='layers'&&<>
       {region==='st-goar-rheinfels'&&<CadPanel lang={lang} survey={cad} show={cadShow} layer={cadLayer} onSurvey={replaceCad} onShow={setCadShow} onLayer={setCadLayer} onZoom={()=>setCadFocus(v=>v+1)} autoState={cadAuto} onReload={()=>setCadReload(v=>v+1)} view={cadView} onMode={switchCadMode} onView={setCadView} visible={visible} filtered={filteredCad} band={cadBand} labels={cadLabelsOn} onLabels={setCadLabelsOn} onSelect={f=>{chooseCad(f);setCadLocate(v=>v+1);}}/>}
-      <section className={panel}><h3 className="font-bold flex items-center gap-2"><Layers3 size={17}/>{tr[1]}</h3><div className="mt-3 space-y-3"><label className="flex items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-emerald-800" checked={layers.poi} onChange={()=>toggle('poi')}/>Community accessibility markers</label>{region==='st-goar-rheinfels'&&<label className="flex items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-emerald-800" checked={layers.boundary} onChange={()=>toggle('boundary')}/>300 m research boundary</label>}</div></section>
+      <section className={panel}><h3 className="font-bold flex items-center gap-2"><Layers3 size={17}/>{tr[1]}</h3><div className="mt-3 space-y-3"><label className="flex items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-emerald-800" checked={layers.poi} onChange={()=>toggle('poi')}/>Community accessibility markers</label>{region==='st-goar-rheinfels'&&base==='street'&&<label className="flex items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-emerald-800" checked={layers.boundary} onChange={()=>toggle('boundary')}/>300 m research boundary</label>}</div></section>
       <section className={panel}><h3 className="font-bold">Display accessibility</h3><div className="mt-3 flex flex-wrap gap-2"><button aria-pressed={large} className={button} onClick={()=>setLarge(v=>!v)}>Larger text</button><button aria-pressed={contrast} className={button} onClick={()=>setContrast(v=>!v)}>High contrast</button></div></section>
     </>}
     {tab==='places'&&<><div className="relative"><Search className="absolute left-3 top-3 text-slate-400" size={17}/><input aria-label={tr[4]} className={field+' pl-10'} placeholder={tr[4]} value={query} onChange={e=>setQuery(e.target.value)}/></div><div className="grid grid-cols-2 gap-2"><select aria-label="Accessibility rating" className={field} value={rating} onChange={e=>setRating(e.target.value)}><option value="all">All ratings</option>{Object.entries(ratings).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><select aria-label="Category" className={field} value={category} onChange={e=>setCategory(e.target.value)}><option value="all">All categories</option>{cats.map(c=><option key={c}>{c.replaceAll('_',' ')}</option>)}</select></div>

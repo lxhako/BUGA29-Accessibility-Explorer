@@ -1,11 +1,13 @@
 import {useEffect,useRef} from 'react';
+import type {MapCamera} from './mapCamera';
 import maplibregl,{type GeoJSONSource,type Map as MapInstance} from 'maplibre-gl';
 import {cadColors,zoomBand,type CadSurvey,type CadFeature} from './cad';
 import {empty,regions,colors,type Place,type Layers,type Region} from './types';
 
-type Props={cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
+type Props={initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
 export default function CastleMap(props:Props){
  const node=useRef<HTMLDivElement>(null),map=useRef<MapInstance|null>(null),latest=useRef(props);latest.current=props;
+ const start=useRef(props.initialCamera);
  const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
  const refresh=()=>{
   const m=map.current,p=latest.current;if(!m?.getSource('cad-survey'))return;
@@ -27,7 +29,8 @@ export default function CastleMap(props:Props){
  };
  useEffect(()=>{
   if(!node.current)return;
-  const m=new maplibregl.Map({container:node.current,style:'https://tiles.openfreemap.org/styles/bright',center:regions[latest.current.region].center,zoom:regions[latest.current.region].zoom});map.current=m;
+  const p=latest.current,c=start.current?.region===p.region?start.current:null;
+  const m=new maplibregl.Map({container:node.current,style:'https://tiles.openfreemap.org/styles/bright',center:c?.center??regions[p.region].center,zoom:c?.zoom??regions[p.region].zoom});map.current=m;
   m.addControl(new maplibregl.NavigationControl(),'bottom-right');m.addControl(new maplibregl.ScaleControl(),'bottom-left');
   m.on('load',()=>{
    m.addSource('boundary',{type:'geojson',data:empty});m.addLayer({id:'boundary',type:'line',source:'boundary',paint:{'line-color':'#0d9488','line-width':2,'line-dasharray':[3,2]}});
@@ -42,8 +45,9 @@ export default function CastleMap(props:Props){
    m.addSource('pois',{type:'geojson',data:empty});
    m.addLayer({id:'pois',type:'circle',source:'pois',paint:{'circle-color':['match',['get','rating'],'yes',colors.yes,'limited',colors.limited,'no',colors.no,colors.unknown],'circle-radius':8,'circle-stroke-width':2,'circle-stroke-color':'white'}});
    try{m.addSource('buildings',{type:'vector',url:'https://tiles.openfreemap.org/planet'});m.addLayer({id:'buildings',type:'fill-extrusion',source:'buildings','source-layer':'building',minzoom:15,layout:{visibility:latest.current.threeD?'visible':'none'},paint:{'fill-extrusion-color':'#b8c5c2','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.65}},'cad-lines');}catch{}
-   refresh();focus();
+   refresh();if(!c)focus();else latest.current.onZoomBand(zoomBand(m.getZoom()));
   });
+  m.on('moveend',()=>{const c=m.getCenter(),p=latest.current;p.onCamera({region:p.region,center:[c.lng,c.lat],zoom:m.getZoom()});});
   m.on('zoomend',()=>latest.current.onZoomBand(zoomBand(m.getZoom())));
   m.on('click',e=>{if(!m.getLayer('pois'))return;const hit=m.queryRenderedFeatures([[e.point.x-5,e.point.y-5],[e.point.x+5,e.point.y+5]],{layers:['pois','cad-points','cad-lines','cad-annotations']})[0];if(!hit)return;if(hit.layer.id==='pois'){const p=latest.current.places.find(x=>x.id===hit.properties.id);if(p)latest.current.onPlace(p);}else{const f=latest.current.cad?.collection.features.find(x=>x.properties.id===hit.properties.id);if(f)latest.current.onCad(f);}});
   m.on('error',e=>{if(!m.loaded())latest.current.onError(e.error?.message??'Map resource unavailable');});
@@ -52,7 +56,8 @@ export default function CastleMap(props:Props){
  },[]);
  useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels]);
  // Fit to the survey when it first arrives, on region change or on explicit reset/zoom.
- useEffect(focus,[props.region,props.focus,props.cadFocus,props.cad]);
+ const lastFocus=useRef([props.region,props.focus,props.cadFocus,props.cad] as const);
+ useEffect(()=>{const last=lastFocus.current;lastFocus.current=[props.region,props.focus,props.cadFocus,props.cad];if(last[0]!==props.region||last[1]!==props.focus||last[2]!==props.cadFocus||last[3]!==props.cad)focus();},[props.region,props.focus,props.cadFocus,props.cad]);
  useEffect(()=>{const m=map.current;if(!m)return;if(m.getLayer('buildings'))m.setLayoutProperty('buildings','visibility',props.threeD?'visible':'none');m.easeTo({pitch:props.threeD?50:0,bearing:props.threeD?-17:0,duration:duration()});},[props.threeD]);
  useEffect(()=>{const m=map.current,p=props.selected;if(!m||!p)return;m.easeTo({center:[p.lon,p.lat],zoom:Math.max(m.getZoom(),18),duration:duration()});},[props.selected]);
  useEffect(()=>{const m=map.current,f=props.cadSelected;if(!m||!f||!props.cadLocate)return;if(f.geometry.type==='Point'){m.easeTo({center:f.geometry.coordinates as [number,number],zoom:Math.max(m.getZoom(),19),duration:duration()});}else{const b=new maplibregl.LngLatBounds();f.geometry.coordinates.forEach(p=>b.extend(p as [number,number]));m.fitBounds(b,{padding:70,maxZoom:20,duration:duration()});}},[props.cadLocate]);

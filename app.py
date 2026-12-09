@@ -38,6 +38,7 @@ MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
 # Browser-only, HTTP-referrer-restricted Maps Embed API key. Never use an
 # unrestricted Google Cloud server key for a client-side iframe.
 GOOGLE_MAPS_EMBED_API_KEY = os.getenv("GOOGLE_MAPS_EMBED_API_KEY", "").strip()
+GOOGLE_MAPS_JS_API_KEY = os.getenv("GOOGLE_MAPS_JS_API_KEY", "").strip()
 # Separate referrer- and API-restricted public key for Google's Places UI Kit.
 # This is intentionally NOT the server-side Places API credential.
 GOOGLE_PLACES_UI_KIT_API_KEY = os.getenv("GOOGLE_PLACES_UI_KIT_API_KEY", "").strip()
@@ -279,6 +280,14 @@ async def get_streetview(
         store.status["mapillary"] = {"status": "error", "updated_at": now_iso(),
                                      "error": safe_error(exc)}
         return {"status": "error", "message": "Mapillary unavailable: " + safe_error(exc)}
+
+
+@app.get("/api/google-map/config")
+def google_map_config():
+    # A browser-visible, HTTP-referrer and API-restricted key, not a server secret.
+    return JSONResponse({"enabled": bool(GOOGLE_MAPS_JS_API_KEY),
+                         "browser_key": GOOGLE_MAPS_JS_API_KEY or None},
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/google-embed/config")
