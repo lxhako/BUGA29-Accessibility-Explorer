@@ -8,8 +8,6 @@ Tokens are loaded only from the local .env file and are never returned by an API
 from __future__ import annotations
 
 import asyncio
-import json
-import re
 import math
 import os
 import time
@@ -19,7 +17,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parent
@@ -33,8 +31,7 @@ from phase1 import (  # noqa: E402
 from overpass import (  # noqa: E402
     OverpassUnavailable, configured_servers, overpass_query as query_overpass,
 )
-from unified_plan import build_unified_draft  # noqa: E402
-from planning import PILOTS, design_preview  # noqa: E402
+from planning import PILOTS  # noqa: E402
 
 ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
 MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
@@ -185,19 +182,6 @@ async def get_regions():
             "default": "bacharach"}
 
 
-@app.get("/api/rheinfels-audit")
-def rheinfels_audit():
-    # Textual plan annotations only; no source drawings or geographic geometry.
-    return json.loads((ROOT / "rheinfels_audit.json").read_text(encoding="utf-8"))
-
-
-@app.get("/api/design-preview")
-async def get_design_preview(region: str = Query(default="st-goar-rheinfels")):
-    if region not in PILOTS:
-        raise HTTPException(status_code=422, detail="Unknown pilot region")
-    return design_preview(region)
-
-
 @app.get("/api/health")
 async def health(region: str = Query(default="bacharach")):
     if region not in PILOTS:
@@ -342,23 +326,11 @@ def favicon():
     return FileResponse(ROOT / "static" / "favicon.svg", media_type="image/svg+xml")
 
 
-LOCAL_PLAN_DIR = ROOT / "data" / "castle_plan"
-
-
-def local_plan_allowed(request: Request):
-    # The source plans are private academic material, not public map assets.
+def local_cad_allowed(request: Request):
+    # Private survey material must stay on the local application.
     return (request.client is not None
             and request.client.host in {"127.0.0.1", "::1"}
             and request.url.hostname in {"localhost", "127.0.0.1", "::1", "[::1]"})
-
-
-def private_plan_response(request: Request, filename: str):
-    if not local_plan_allowed(request):
-        raise HTTPException(403, "Local plan material is available only on localhost")
-    path = LOCAL_PLAN_DIR / filename
-    if not path.is_file():
-        raise HTTPException(404, "Local plan material has not been imported")
-    return FileResponse(path, headers={"Cache-Control": "no-store"})
 
 
 LOCAL_CAD_FILE = ROOT / "data" / "cad" / "rheinfels.geojson"
@@ -368,7 +340,7 @@ LOCAL_CAD_MAX_BYTES = 50 * 1024 * 1024
 @app.get("/api/local-cad/rheinfels", include_in_schema=False)
 def local_cad_survey(request: Request):
     # Fixed local file only: no arbitrary path, upload or public distribution.
-    if not local_plan_allowed(request):
+    if not local_cad_allowed(request):
         raise HTTPException(403, "Local CAD material is available only on localhost")
     try:
         if not LOCAL_CAD_FILE.is_file():
@@ -384,45 +356,10 @@ def local_cad_survey(request: Request):
     })
 
 
-@app.get("/api/local-plan/manifest", include_in_schema=False)
-def local_plan_manifest(request: Request):
-    return private_plan_response(request, "manifest.json")
-
-
-@app.get("/api/local-plan/unified", include_in_schema=False)
-def local_unified_plan(request: Request):
-    if not local_plan_allowed(request):
-        raise HTTPException(403, "Local plan material is available only on localhost")
-    manifest = LOCAL_PLAN_DIR / "manifest.json"
-    if not manifest.is_file():
-        raise HTTPException(404, "Local plan material has not been imported")
-    try:
-        draft = build_unified_draft(json.loads(manifest.read_text(encoding="utf-8")))
-    except (ValueError, KeyError, TypeError, OSError):
-        raise HTTPException(422, "Local plan does not match the draft registration")
-    return JSONResponse(draft, headers={"Cache-Control": "no-store"})
-
-
-@app.get("/api/local-plan/image/{filename}", include_in_schema=False)
-def local_plan_image(request: Request, filename: str):
-    if not re.fullmatch(r"(?:audit-\d{2}|ref-\d{2}-\d{2})\.png", filename):
-        raise HTTPException(404, "Unknown plan sheet")
-    return private_plan_response(request, filename)
-
-
-@app.get("/assets/plan-alignment.mjs", include_in_schema=False)
-def plan_alignment_module():
-    return FileResponse(ROOT / "static" / "plan-alignment.mjs", media_type="text/javascript")
-
-
-@app.get("/castle-plan", include_in_schema=False)
-def castle_plan():
-    return FileResponse(ROOT / "static" / "castle-plan.html")
-
-
 @app.get("/legacy", include_in_schema=False)
 def legacy_map():
-    return FileResponse(ROOT / "static" / "index.html")
+    # Old bookmarks lead to the current CAD-based map, never the PDF viewer.
+    return RedirectResponse("/map")
 
 
 REACT_DIST = ROOT / "frontend" / "dist"
@@ -434,7 +371,7 @@ if REACT_DIST.is_dir():
 def geographical_map():
     if (REACT_DIST / "index.html").is_file():
         return FileResponse(REACT_DIST / "index.html")
-    return legacy_map()
+    return HTMLResponse('<!doctype html><html lang="en"><title>BUGA29 setup</title><h1>Build the React frontend</h1><p>Run npm install and npm run build in frontend/, then restart FastAPI.</p></html>')
 
 
 @app.get("/", include_in_schema=False)
