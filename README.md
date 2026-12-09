@@ -51,3 +51,5 @@ Install requirements-cad.txt to enable optional CAD conversion tests. Automated 
 OpenStreetMap contributors (ODbL), OpenFreeMap and relevant accessibility.cloud data providers. Respect the survey rights holder's permission and source licences.
 
 The CAD sidebar now offers independent colour-coded infrastructure filters, feature inspection and advanced import settings. The expanded converter can retain raw CAD Z and annotation evidence; see the CAD import guide for the optional re-export. Existing GeoJSON remains supported.
+
+CAD display presets (Accessibility, Infrastructure and Technical survey) control presentation without changing the source survey. The default hides technical annotation points and hidden edges; zoom-sensitive detail, a floating legend and searchable CAD inspection keep the map readable. The experimental CAD tests run with `npm run test:cad` from frontend (Node 22).

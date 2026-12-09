@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateCad,visibleCad,presetView,presentedCad,searchCad,zoomBand,cadCategories} from '../src/cad.ts';
+const line=(layer)=>({type:'Feature',geometry:{type:'LineString',coordinates:[[7.7046,50.1543],[7.7047,50.1544]]},properties:{layer}});
+const point=(layer,annotation)=>({type:'Feature',geometry:{type:'Point',coordinates:[7.7046,50.1543]},properties:{layer,annotation,entity:'MTEXT'}});
+const data=validateCad({type:'FeatureCollection',metadata:{status:'unverified_geometry'},features:[line('101_15_Treppe'),line('3D$Mauerwerk'),line('VERDECKTE KANTEN$102_15_Trep'),point('Höhenpunkte','123.45'),point('Treppe','5')]});
+test('default visitor view hides walls, hidden edges and annotations',()=>{
+ const view=presetView('accessibility');
+ const filtered=visibleCad(data,true,view.enabled,'');
+ assert.equal(presentedCad(filtered,view,3).length,1);
+ assert.equal(presentedCad(filtered,view,0).length,0);
+});
+test('technical mode retains data with zoom-dependent annotation visibility',()=>{
+ const view=presetView('technical');
+ const filtered=visibleCad(data,true,view.enabled,'');
+ assert.equal(presentedCad(filtered,view,2).length,3);
+ assert.equal(presentedCad(filtered,view,3).length,5);
+ assert.equal(presentedCad(filtered,{...view,adaptive:false},0).length,5);
+ assert.equal(searchCad(filtered,'123.45','en',true).length,1);
+ assert.equal(data.collection.features.length,5);
+});
+test('zoom boundaries and independent filters',()=>{
+ assert.deepEqual([14.9,15,17,18.5].map(zoomBand),[0,1,2,3]);
+ assert.equal(visibleCad(data,true,cadCategories,'3D$Mauerwerk').length,1);
+ assert.equal(visibleCad(data,false,cadCategories,'').length,0);
+});

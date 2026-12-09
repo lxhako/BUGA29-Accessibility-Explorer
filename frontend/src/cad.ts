@@ -101,3 +101,48 @@ export const cadAutoWords:Record<string,string[]> = {
 };
 
 export function visibleCad(survey:CadSurvey|null,show:boolean,categories:CadCategory[],layer:string):CadFeature[]{if(!survey||!show)return [];const enabled=new Set(categories);return survey.collection.features.filter(f=>enabled.has(f.properties.category)&&(!layer||f.properties.layer===layer));}
+
+
+// Presentation presets never change the exported survey or accessibility status.
+export const cadModes=['accessibility','infrastructure','technical','custom'] as const;
+export type CadMode=typeof cadModes[number];
+export const cadPresets:Record<Exclude<CadMode,'custom'>,CadCategory[]>={
+ accessibility:['stairs','entrances','surfaces','kerbs','railings','signage','facilities'],
+ infrastructure:['structures','terrain','vegetation','surfaces','drainage','other'],
+ technical:[...cadCategories]
+};
+export const defaultCadView={mode:'accessibility' as CadMode,enabled:[...cadPresets.accessibility],annotations:false,adaptive:true};
+export type CadView={mode:CadMode;enabled:CadCategory[];annotations:boolean;adaptive:boolean};
+export function presetView(mode:Exclude<CadMode,'custom'>):CadView{
+ return {mode,enabled:[...cadPresets[mode]],annotations:mode==='technical',adaptive:true};
+}
+export function zoomBand(zoom:number):number{return zoom<15?0:zoom<17?1:zoom<18.5?2:3;}
+export function isHiddenEdge(layer:string){return /verdeckte kanten/i.test(layer);}
+export function presentedCad(features:CadFeature[],view:CadView,band:number):CadFeature[]{
+ const detail=view.adaptive?band:3;
+ return features.filter(f=>{
+  const p=f.properties;
+  if(!view.annotations&&p.annotation!==null)return false;
+  if(view.mode!=='technical'&&view.mode!=='custom'&&isHiddenEdge(p.layer))return false;
+  if(detail===0)return false;
+  if(detail<3&&p.annotation!==null)return false;
+  if(detail<2&&(f.geometry.type==='Point'||['vegetation','terrain','drainage','other','elevation','clearance'].includes(p.category)))return false;
+  return true;
+ });
+}
+export function searchCad(features:CadFeature[],query:string,lang:string,onlyAnnotations=false):CadFeature[]{
+ const q=query.trim().toLocaleLowerCase();
+ return features.filter(f=>{
+  const p=f.properties;
+  return (!onlyAnnotations||p.annotation!==null)&&(!q||[p.id,p.layer,p.entity,p.annotation??'',cadCategoryLabel(p.category,lang)].some(v=>v.toLocaleLowerCase().includes(q)));
+ });
+}
+export const cadViewWords:Record<string,string[]> = {
+ en:['Map view','Accessibility','Infrastructure','Technical survey','Custom','Show relevant infrastructure','Show structural and terrain geometry','Show all survey categories','Zoom-dependent detail','Raw annotation points','Zoom in for more detail','Map legend','Search CAD features or annotations','Annotations only','Matching features','Shown at current zoom','Enabled by filters','All survey features','Show selected on map','Back to layers','Raw data remains unchanged','Zoom in to level 18.5 for annotation points.','Exact overlapping 2D strokes are visually subdued.','Coordinate position','Show annotation labels','Survey information','Features with raw Z','Text annotations','Not verified'],
+ de:['Kartenansicht','Barrierefreiheit','Infrastruktur','Technische Vermessung','Benutzerdefiniert','Relevante Infrastruktur anzeigen','Bauwerke und Gelände anzeigen','Alle Vermessungskategorien anzeigen','Zoomabhängige Details','Originale Beschriftungspunkte','Für mehr Details hineinzoomen','Kartenlegende','CAD-Objekte oder Beschriftungen suchen','Nur Beschriftungen','Passende Geometrien','Bei aktuellem Zoom angezeigt','Durch Filter ausgewählt','Alle Vermessungsgeometrien','Auswahl auf Karte zeigen','Zurück zu Ebenen','Rohdaten bleiben unverändert','Beschriftungspunkte ab Zoomstufe 18,5.','Überlagerte 2D-Linien werden visuell abgeschwächt.','Koordinatenposition','Beschriftungen anzeigen','Vermessungsinformationen','Geometrien mit Roh-Z','Textbeschriftungen','Nicht geprüft'],
+ el:['Προβολή χάρτη','Προσβασιμότητα','Υποδομές','Τεχνική αποτύπωση','Προσαρμοσμένη','Σχετικές υποδομές','Κατασκευές και έδαφος','Όλες οι κατηγορίες','Λεπτομέρεια ανά ζουμ','Σημεία σημειώσεων','Μεγεθύνετε για λεπτομέρειες','Υπόμνημα','Αναζήτηση CAD ή σημειώσεων','Μόνο σημειώσεις','Αποτελέσματα','Στο τρέχον ζουμ','Επιλεγμένα με φίλτρα','Όλα τα στοιχεία','Εμφάνιση επιλογής','Πίσω στα επίπεδα','Τα αρχικά δεδομένα παραμένουν','Σημειώσεις από ζουμ 18,5.','Οι επικαλύψεις εμφανίζονται πιο διακριτικά.','Συντεταγμένες','Εμφάνιση σημειώσεων','Πληροφορίες αποτύπωσης','Στοιχεία με Z','Σημειώσεις','Μη επαληθευμένο'],
+ sq:['Pamja e hartës','Aksesueshmëria','Infrastruktura','Matje teknike','E personalizuar','Infrastruktura përkatëse','Struktura dhe terreni','Të gjitha kategoritë','Detaje sipas zmadhimit','Pikat e shënimeve','Zmadho për detaje','Legjenda','Kërko CAD ose shënime','Vetëm shënime','Rezultatet','Në zmadhimin aktual','Zgjedhur me filtra','Të gjitha objektet','Shfaq në hartë','Kthehu te shtresat','Të dhënat origjinale mbeten','Shënimet nga niveli 18.5.','Vijat e mbivendosura zbuten.','Koordinatat','Shfaq etiketat','Informacione matjeje','Objekte me Z','Shënime','I paverifikuar'],
+ it:['Vista mappa','Accessibilità','Infrastruttura','Rilievo tecnico','Personalizzata','Infrastrutture pertinenti','Strutture e terreno','Tutte le categorie','Dettaglio in base allo zoom','Punti di annotazione','Ingrandisci per i dettagli','Legenda','Cerca elementi o annotazioni CAD','Solo annotazioni','Risultati','Allo zoom corrente','Selezionati dai filtri','Tutti gli elementi','Mostra sulla mappa','Torna ai livelli','Dati originali invariati','Annotazioni da zoom 18,5.','Le linee sovrapposte sono attenuate.','Coordinate','Mostra etichette','Informazioni rilievo','Elementi con Z','Annotazioni','Non verificato'],
+ es:['Vista del mapa','Accesibilidad','Infraestructura','Levantamiento técnico','Personalizada','Infraestructura pertinente','Estructuras y terreno','Todas las categorías','Detalle según zoom','Puntos de anotación','Amplíe para más detalles','Leyenda','Buscar elementos o anotaciones CAD','Solo anotaciones','Resultados','En el zoom actual','Seleccionados por filtros','Todos los elementos','Mostrar en el mapa','Volver a capas','Los datos originales no cambian','Anotaciones desde zoom 18,5.','Las líneas superpuestas se atenúan.','Coordenadas','Mostrar etiquetas','Información del levantamiento','Elementos con Z','Anotaciones','Sin verificar'],
+ fr:['Vue cartographique','Accessibilité','Infrastructure','Relevé technique','Personnalisée','Infrastructure pertinente','Structures et terrain','Toutes les catégories','Détail selon zoom','Points d’annotation','Zoomez pour plus de détails','Légende','Rechercher des éléments ou annotations CAO','Annotations uniquement','Résultats','Au zoom actuel','Sélectionnés par filtres','Tous les éléments','Afficher sur la carte','Retour aux couches','Données brutes inchangées','Annotations à partir du zoom 18,5.','Les lignes superposées sont atténuées.','Coordonnées','Afficher les étiquettes','Informations du relevé','Éléments avec Z','Annotations','Non vérifié']
+};

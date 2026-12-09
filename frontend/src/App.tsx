@@ -3,7 +3,8 @@ import {Map,Layers3,MapPin,Search,LocateFixed,RotateCcw,ArrowUpRight,Eye} from '
 import CastleMap from './CastleMap';
 import CadPanel from './CadPanel';
 import CadDetails from './CadDetails';
-import {validateCad,maxCadBytes,cadAutoWords,cadCategories,cadUi,visibleCad,type CadSurvey,type CadAutoState,type CadCategory,type CadFeature} from './cad';
+import CadLegend from './CadLegend';
+import {validateCad,maxCadBytes,cadAutoWords,cadUi,visibleCad,defaultCadView,presetView,presentedCad,zoomBand,cadViewWords,type CadView,type CadMode,type CadSurvey,type CadAutoState,type CadFeature} from './cad';
 import {get,regions,ratings,colors,type Place,type Layers,type Region,type Rating} from './types';
 const initial:Layers={poi:false,boundary:false};
 const button='inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold hover:bg-emerald-50 transition-colors';
@@ -14,10 +15,10 @@ function distance(a:{lat:number;lon:number},b:Place){const r=Math.PI/180;const h
 export default function App(){
  const [region,setRegion]=useState<Region>('st-goar-rheinfels'),[places,setPlaces]=useState<Place[]>([]),[layers,setLayers]=useState(initial),[threeD,setThreeD]=useState(false),[focus,setFocus]=useState(0),[selected,setSelected]=useState<Place|null>(null),[tab,setTab]=useState<'layers'|'places'|'evidence'>('layers'),[query,setQuery]=useState(''),[rating,setRating]=useState('all'),[category,setCategory]=useState('all'),[osm,setOsm]=useState(true),[cloud,setCloud]=useState(true),[lang,setLang]=useState('en'),[status,setStatus]=useState('Loading community data…'),[mapError,setMapError]=useState(''),[large,setLarge]=useState(false),[contrast,setContrast]=useState(false),[nearby,setNearby]=useState<{lat:number;lon:number}|null>(null),[radius,setRadius]=useState(300),[locationStatus,setLocationStatus]=useState('');
  const [cad,setCad]=useState<CadSurvey|null>(null),[cadShow,setCadShow]=useState(false),[cadLayer,setCadLayer]=useState(''),[cadFocus,setCadFocus]=useState(0);
- const [cadEnabled,setCadEnabled]=useState<CadCategory[]>([...cadCategories]),[cadSelected,setCadSelected]=useState<CadFeature|null>(null);
+ const [cadView,setCadView]=useState<CadView>(defaultCadView),[cadSelected,setCadSelected]=useState<CadFeature|null>(null),[cadBand,setCadBand]=useState(zoomBand(17.2)),[cadLabelsOn,setCadLabelsOn]=useState(false),[cadLocate,setCadLocate]=useState(0);
  const [cadAuto,setCadAuto]=useState<CadAutoState>('loading'),[cadReload,setCadReload]=useState(0);
  const cadRequest=useRef<AbortController|null>(null);
- const replaceCad=(value:CadSurvey|null)=>{cadRequest.current?.abort();setCadAuto('manual');setCad(value);setCadSelected(null);setCadEnabled([...cadCategories]);};
+ const replaceCad=(value:CadSurvey|null)=>{cadRequest.current?.abort();setCadAuto('manual');setCad(value);setCadSelected(null);};
  useEffect(()=>{
   const controller=new AbortController();
   cadRequest.current=controller;
@@ -32,7 +33,7 @@ export default function App(){
     if(blob.size>maxCadBytes)throw Error('Local CAD too large');
     const survey=validateCad(JSON.parse(await blob.text()));
     if(controller.signal.aborted)return;
-    setCad(survey);setCadSelected(null);setCadEnabled([...cadCategories]);setCadLayer('');setCadShow(true);setCadAuto('loaded');
+    setCad(survey);setCadSelected(null);setCadLayer('');setCadShow(true);setCadAuto('loaded');
    }catch{if(!controller.signal.aborted)setCadAuto('error');}
   };
   void load();
@@ -41,8 +42,11 @@ export default function App(){
  const tr=translations[lang]??translations.en;
  const cadNotice=cadAutoWords[lang]??cadAutoWords.en;
  const cadLabels=cadUi[lang]??cadUi.en;
- const visible=useMemo(()=>visibleCad(cad,cadShow&&region==='st-goar-rheinfels',cadEnabled,cadLayer),[cad,cadShow,region,cadEnabled,cadLayer]);
- useEffect(()=>{if(cadSelected&&!visible.some(f=>f.properties.id===cadSelected.properties.id))setCadSelected(null);},[visible,cadSelected]);
+ const viewWords=cadViewWords[lang]??cadViewWords.en;
+ const filteredCad=useMemo(()=>visibleCad(cad,cadShow&&region==='st-goar-rheinfels',cadView.enabled,cadLayer),[cad,cadShow,region,cadView.enabled,cadLayer]);
+ const visible=useMemo(()=>presentedCad(filteredCad,cadView,cadBand),[filteredCad,cadView,cadBand]);
+ const switchCadMode=(mode:Exclude<CadMode,'custom'>)=>{setCadView(presetView(mode));setCadLayer('');setCadLabelsOn(false);setCadSelected(null);};
+ useEffect(()=>{if(cadSelected&&!filteredCad.some(f=>f.properties.id===cadSelected.properties.id))setCadSelected(null);},[filteredCad,cadSelected]);
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  useEffect(()=>{const c=new AbortController();let timer:ReturnType<typeof setTimeout>;let attempts=0;setPlaces([]);setStatus('Loading community data…');const load=async()=>{try{const p=await get<{places:Place[];source_status?:Record<string,{status:string}>;warnings?:string[]}>('/api/places?fast=true&region='+region,c.signal);if(c.signal.aborted)return;setPlaces(p.places);const pending=Object.values(p.source_status??{}).some(s=>['loading','refreshing'].includes(s.status));setStatus((pending?'Refreshing sources… ': '')+(p.warnings??[]).join(' · '));if(pending&&attempts++<30)timer=setTimeout(load,1500);}catch{if(!c.signal.aborted)setStatus('Community sources unavailable.');}};void load();return()=>{c.abort();clearTimeout(timer);};},[region]);
  const cats=useMemo(()=>Array.from(new Set(places.map(p=>p.category))).sort(),[places]);
@@ -61,10 +65,11 @@ export default function App(){
   </header>
   <div className="workspace">
    <main className="map-region" aria-label="Castle map">
-    <CastleMap cad={cad} cadShow={cadShow} cadLayer={cadLayer} cadFocus={cadFocus} cadEnabled={cadEnabled} cadSelected={cadSelected} onCad={chooseCad} region={region} places={filtered} layers={layers} threeD={threeD} focus={focus} selected={selected} onPlace={choose} onError={setMapError}/>
+    <CastleMap cad={cad} cadShow={cadShow} cadLayer={cadLayer} cadFocus={cadFocus} cadFeatures={visible} cadSelected={cadSelected} cadLocate={cadLocate} cadLabels={cadLabelsOn&&cadView.annotations} onZoomBand={setCadBand} onCad={chooseCad} region={region} places={filtered} layers={layers} threeD={threeD} focus={focus} selected={selected} onPlace={choose} onError={setMapError}/>
     <div className="map-float absolute left-4 top-4 flex gap-1 p-1.5"><button className={button+' '+(!threeD?'!bg-[#164b43] !text-white':'')} aria-pressed={!threeD} onClick={()=>setThreeD(false)}>2D</button><button className={button+' '+(threeD?'!bg-[#164b43] !text-white':'')} aria-pressed={threeD} onClick={()=>setThreeD(true)}>3D</button><button className={button} onClick={()=>setFocus(n=>n+1)}><RotateCcw size={15}/> Reset</button><button className={button} onClick={()=>setTab('layers')}><Layers3 size={15}/><span className="hidden sm:inline">{tr[1]}</span></button></div>
     <div className="map-float absolute left-4 top-20 max-w-[75%] px-4 py-3"><p className="text-[10px] uppercase tracking-widest font-bold text-emerald-700">Research site</p><p className="font-bold">{regions[region].label}</p><p className="text-xs text-slate-500">{region==='st-goar-rheinfels'&&cad?'CAD survey · unverified geometry':'Community accessibility data'}</p></div>
     {region==='st-goar-rheinfels'&&cad&&cadShow&&<div className="absolute right-4 top-4 max-w-[42%] rounded-xl border border-violet-300 bg-white/95 px-3 py-2 text-xs font-semibold text-violet-800" role="status">{cadNotice[4]}: {visible.length} / {cad.collection.features.length}</div>}
+    {region==='st-goar-rheinfels'&&cad&&cadShow&&<CadLegend features={visible} lang={lang} band={cadBand} adaptive={cadView.adaptive}/>}
     {mapError&&<div className="absolute top-40 left-4 max-w-xs rounded-xl bg-white p-3 text-xs text-slate-600">Map resource: {mapError}</div>}
    </main>
    <aside id="sidebar" className="sidebar" tabIndex={-1}>
@@ -73,7 +78,7 @@ export default function App(){
     <nav aria-label="Panels" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">{(['layers','places','evidence'] as const).map((v,i)=><button key={v} aria-pressed={tab===v} onClick={()=>setTab(v)} className={'rounded-lg py-2 text-xs font-bold '+(tab===v?'bg-white shadow-sm text-emerald-900':'text-slate-500')}>{[tr[1],tr[0],tr[2]][i]}</button>)}</nav></div>
     <div className="space-y-4 p-5">
     {tab==='layers'&&<>
-      {region==='st-goar-rheinfels'&&<CadPanel lang={lang} survey={cad} show={cadShow} layer={cadLayer} onSurvey={replaceCad} onShow={setCadShow} onLayer={setCadLayer} onZoom={()=>setCadFocus(v=>v+1)} autoState={cadAuto} onReload={()=>setCadReload(v=>v+1)} enabled={cadEnabled} onEnabled={setCadEnabled} visible={visible} onSelect={chooseCad}/>}
+      {region==='st-goar-rheinfels'&&<CadPanel lang={lang} survey={cad} show={cadShow} layer={cadLayer} onSurvey={replaceCad} onShow={setCadShow} onLayer={setCadLayer} onZoom={()=>setCadFocus(v=>v+1)} autoState={cadAuto} onReload={()=>setCadReload(v=>v+1)} view={cadView} onMode={switchCadMode} onView={setCadView} visible={visible} filtered={filteredCad} band={cadBand} labels={cadLabelsOn} onLabels={setCadLabelsOn} onSelect={f=>{chooseCad(f);setCadLocate(v=>v+1);}}/>}
       <section className={panel}><h3 className="font-bold flex items-center gap-2"><Layers3 size={17}/>{tr[1]}</h3><div className="mt-3 space-y-3"><label className="flex items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-emerald-800" checked={layers.poi} onChange={()=>toggle('poi')}/>Community accessibility markers</label>{region==='st-goar-rheinfels'&&<label className="flex items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-emerald-800" checked={layers.boundary} onChange={()=>toggle('boundary')}/>300 m research boundary</label>}</div></section>
       <section className={panel}><h3 className="font-bold">Display accessibility</h3><div className="mt-3 flex flex-wrap gap-2"><button aria-pressed={large} className={button} onClick={()=>setLarge(v=>!v)}>Larger text</button><button aria-pressed={contrast} className={button} onClick={()=>setContrast(v=>!v)}>High contrast</button></div></section>
     </>}
@@ -82,7 +87,7 @@ export default function App(){
      <div className="flex gap-2"><button className={button} onClick={locate}><LocateFixed size={15}/> Near me</button><select aria-label="Nearby radius" className={field} value={radius} onChange={e=>setRadius(Number(e.target.value))}>{[100,300,500,1000].map(x=><option key={x} value={x}>{x} m</option>)}</select>{nearby&&<button className={button} onClick={()=>{setNearby(null);setLocationStatus('');}}>Clear</button>}</div><p className="text-xs text-slate-500" role="status">{locationStatus} {status}</p>
      <section className={panel}><h3 className="font-bold">Community ratings</h3><div className="mt-3 grid grid-cols-2 gap-2">{counts.map(c=><div key={c.key} className="rounded-xl bg-slate-50 p-2"><strong className="text-lg" style={{color:colors[c.key]}}>{c.count}</strong><p className="text-[11px] text-slate-600">{ratings[c.key]}</p></div>)}</div></section>
      <button className={button+' w-full'} onClick={()=>toggle('poi')} aria-pressed={layers.poi}><Eye size={16}/>{layers.poi?'Hide':'Show'} community markers</button><p className="text-xs font-semibold text-slate-500">{filtered.length} results</p>{filtered.map(p=><button key={p.id} className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left hover:bg-emerald-50" onClick={()=>choose(p)}><MapPin size={19} style={{color:colors[p.wheelchair]??colors.unknown}}/><span><strong className="block text-sm">{p.name}</strong><span className="text-xs text-slate-500">{p.category.replaceAll('_',' ')} · {ratings[p.wheelchair]??ratings.unknown}</span></span></button>)}</>}
-    {tab==='evidence'&&(cadSelected?<CadDetails feature={cadSelected} lang={lang} sourceCrs={cad?.sourceCrs??null}/>:!selected?<p className="text-sm text-slate-500">{cadLabels[5]}</p>:<section className={panel}><p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Source evidence</p><h3 className="mt-2 text-xl font-bold">{selected.name}</h3><p className="mt-2 text-sm font-bold" style={{color:colors[selected.wheelchair]}}>{ratings[selected.wheelchair]}</p><dl className="mt-4 space-y-2 text-sm">{Object.entries({Category:selected.category,Provider:selected.provider,Licence:selected.license,Updated:selected.updated_at,Address:selected.address,Hours:selected.opening_hours,Notes:selected.wheelchair_description}).map(([k,v])=><div key={k}><dt className="text-xs font-semibold text-slate-500">{k}</dt><dd>{v??'Unknown'}</dd></div>)}</dl><p className="mt-3 text-xs text-slate-500">Community reports require independent verification.</p><a className={button+' mt-4 w-full'} href={'https://www.google.com/maps?q='+selected.lat+','+selected.lon} target="_blank" rel="noopener noreferrer">Open Google Maps <ArrowUpRight size={14}/></a><a className={button+' mt-2 w-full'} href={'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+selected.lat+','+selected.lon} target="_blank" rel="noopener noreferrer">Street View <ArrowUpRight size={14}/></a></section>)}
+    {tab==='evidence'&&(cadSelected?<CadDetails feature={cadSelected} lang={lang} sourceCrs={cad?.sourceCrs??null} onLocate={()=>setCadLocate(v=>v+1)} onBack={()=>setTab('layers')}/>:!selected?<p className="text-sm text-slate-500">{cadLabels[5]}</p>:<section className={panel}><p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Source evidence</p><h3 className="mt-2 text-xl font-bold">{selected.name}</h3><p className="mt-2 text-sm font-bold" style={{color:colors[selected.wheelchair]}}>{ratings[selected.wheelchair]}</p><dl className="mt-4 space-y-2 text-sm">{Object.entries({Category:selected.category,Provider:selected.provider,Licence:selected.license,Updated:selected.updated_at,Address:selected.address,Hours:selected.opening_hours,Notes:selected.wheelchair_description}).map(([k,v])=><div key={k}><dt className="text-xs font-semibold text-slate-500">{k}</dt><dd>{v??'Unknown'}</dd></div>)}</dl><p className="mt-3 text-xs text-slate-500">Community reports require independent verification.</p><a className={button+' mt-4 w-full'} href={'https://www.google.com/maps?q='+selected.lat+','+selected.lon} target="_blank" rel="noopener noreferrer">Open Google Maps <ArrowUpRight size={14}/></a><a className={button+' mt-2 w-full'} href={'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+selected.lat+','+selected.lon} target="_blank" rel="noopener noreferrer">Street View <ArrowUpRight size={14}/></a></section>)}
     </div>
    </aside>
   </div>
