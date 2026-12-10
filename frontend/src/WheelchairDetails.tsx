@@ -1,4 +1,6 @@
 import {useMemo} from 'react';
+import AccessNarrator from './AccessNarrator';
+import {accessibilityText,type Preferences} from './accessibilityPreferences';
 import {wheelchairEvidence,type WheelchairStatus} from './wheelchair';
 import type {CadFeature} from './cad';
 import type {Place} from './types';
@@ -13,19 +15,26 @@ es:['Modo silla de ruedas','Selecciona un punto o infraestructura.','Acceso en s
 fr:['Mode fauteuil roulant','Sélectionnez un point ou une infrastructure.','Accès en fauteuil roulant','Indice de barrière par escalier','Obstacle possible à proximité','Signalé non accessible','Accès limité signalé','Lieu signalé accessible','Accessibilité inconnue','Escalier le plus proche','Bordure la plus proche','Annotations de hauteur à 12 m','Variation locale de hauteur (pas pente du chemin)','Aucune estimation fiable','Chemin sans marches, rampe et surface non confirmés.','Signalements proches, pas du point choisi','Absence de données ne signifie pas accessible.','Pas une pente mesurée. Murs ou niveaux différents possibles.','Source : DWG et communauté.','Inspecter le lieu','Effacer sélection','Latitude','Longitude','Distance','Dénivelé','Signalements contradictoires.','Surface proche','Aucun indice dans le rayon']
 };
 export function wheelchairText(lang:string){return wheelchairWords[lang]??wheelchairWords.en;}
-export default function WheelchairDetails({point,features,places,lang,selected,place}:{point:Coordinate;features:CadFeature[];places:Place[];lang:string;selected?:CadFeature|null;place?:Place|null}){
+export default function WheelchairDetails({prefs,point,features,places,lang,selected,place}:{prefs:Preferences;point:Coordinate;features:CadFeature[];places:Place[];lang:string;selected?:CadFeature|null;place?:Place|null}){
  const w=wheelchairText(lang),e=useMemo(()=>wheelchairEvidence(point,features,places,selected,place),[point,features,places,selected,place]);
  const statusIndex:Record<WheelchairStatus,number>={barrier:3,caution:4,reportedNo:5,reportedLimited:6,reportedYes:7,unknown:8};
  const idx=statusIndex[e.status];
+ const a=accessibilityText(lang),has=(id:Preferences['profiles'][number])=>prefs.profiles.includes(id),simple=prefs.simple||has('cognitive');
  const style=e.status==='barrier'||e.status==='reportedNo'?'border-red-300 bg-red-50 text-red-900':e.status==='caution'||e.status==='reportedLimited'?'border-amber-300 bg-amber-50 text-amber-900':e.status==='reportedYes'?'border-emerald-300 bg-emerald-50 text-emerald-900':'border-slate-300 bg-slate-50 text-slate-900';
  const dist=(n:number,r:number)=>Number.isFinite(n)&&n<=r?n.toFixed(1)+' m':w[27];
  const rate=(p:Place)=>p.conflict?w[25]:w[{yes:7,no:5,limited:6,unknown:8}[p.wheelchair]];
+ const summary=simple?(e.status==='barrier'?a[30]:e.status==='caution'?a[31]:e.status==='unknown'?a[32]:w[idx]):w[idx];
+ const mobility=has('mobility')||has('wheelchair')||has('blind')||has('lowVision');
+ const facilities=e.facilities.map(x=>x.place.name+' · '+x.distance.toFixed(0)+' m');
+ const notes=[has('hearing')?a[25]:'',has('sensory')?a[26]:'',has('blind')||has('lowVision')?a[27]:''].filter(Boolean);
+ const spoken=[place?.name??a[34],summary,w[9]+': '+dist(e.stairs,25),w[14],...notes,...(mobility?facilities:[])].join('. ');
  return <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3" aria-live="polite">
- <h3 className="font-bold">{w[2]}</h3><div className={'rounded-lg border p-3 font-bold '+style}>{w[idx]}</div>
+ <h3 className="font-bold">{a[34]}</h3><div className={'rounded-lg border p-3 font-bold '+style}>{summary}</div>
  {place&&<p className="text-sm">{place.name}: {rate(place)}</p>}
- <dl className="space-y-2 text-sm">{[[w[9],dist(e.stairs,25)],[w[10],dist(e.kerbs,25)],[w[26],dist(e.surfaces,25)],[w[11],String(e.ground.length)]].map(([k,v])=><div key={k}><dt className="font-semibold">{k}</dt><dd>{v}</dd></div>)}</dl>
+ {mobility&&<div className="space-y-2 text-sm"><p>{a[24]}: {dist(e.railings,25)}</p><h4 className="font-bold">{a[35]}</h4>{facilities.length?facilities.map((v,i)=><p key={i}>{v}</p>):<p>{a[29]}</p>}<p className="text-xs">{a[28]}</p></div>}{notes.map(n=><p key={n} className="text-sm">{n}</p>)}
+ <details open={!simple}><summary className="font-semibold cursor-pointer">{a[33]}</summary><dl className="space-y-2 text-sm">{[[w[9],dist(e.stairs,25)],[w[10],dist(e.kerbs,25)],[w[26],dist(e.surfaces,25)],[w[11],String(e.ground.length)]].map(([k,v])=><div key={k}><dt className="font-semibold">{k}</dt><dd>{v}</dd></div>)}</dl>
  <div className="rounded-lg border p-3 text-sm"><h4 className="font-bold">{w[12]}</h4>{e.pair?<><p className="font-semibold">{e.pair.percent.toFixed(1)}% · {w[24]} {e.pair.rise.toFixed(2)} m / {w[23]} {e.pair.distance.toFixed(1)} m</p><p className="mt-1 text-xs">{w[17]}</p></>:<p>{w[13]}</p>}</div>
- <p className="text-sm font-semibold">{w[14]}</p><p className="text-xs">{w[16]}</p>
+ </details><p className="text-sm font-semibold">{w[14]}</p><p className="text-xs">{w[16]}</p>
  {e.nearby.length>0&&<div><h4 className="text-sm font-semibold">{w[15]}</h4>{e.nearby.map(x=><p className="mt-1 text-xs" key={x.place.id}>{x.place.name} · {rate(x.place)} · {x.distance.toFixed(0)} m</p>)}</div>}
- <p className="text-xs text-slate-600">{w[18]}</p><p className="text-xs text-slate-600">{point[1].toFixed(6)}, {point[0].toFixed(6)}</p></section>;
+ <AccessNarrator text={spoken} lang={lang} auto={prefs.speech}/><p className="text-xs text-slate-600">{w[18]}</p><p className="text-xs text-slate-600">{point[1].toFixed(6)}, {point[0].toFixed(6)}</p></section>;
 }

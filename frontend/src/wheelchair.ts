@@ -13,7 +13,8 @@ export type WheelchairStatus='barrier'|'caution'|'reportedNo'|'reportedLimited'|
 export function wheelchairEvidence(p:Coordinate,features:CadFeature[],places:Place[],selected?:CadFeature|null,place?:Place|null){
  const visible=features.filter(f=>!f.properties.annotation&&!/verdeckte kanten/i.test(f.properties.layer));
  const nearest=(category:string)=>visible.filter(f=>f.properties.category===category).reduce((min,f)=>Math.min(min,distanceToFeature(p,f)),Infinity);
- const stairs=nearest('stairs'),kerbs=nearest('kerbs'),surfaces=nearest('surfaces');
+ const stairs=nearest('stairs'),kerbs=nearest('kerbs'),surfaces=nearest('surfaces'),railings=nearest('railings');
+ const facilities=places.filter(x=>/bench|seat|toilet|parking|rest_area|shelter/i.test(x.category)).map(place=>({place,distance:Math.hypot(...localXY([place.lon,place.lat],p))})).filter(x=>x.distance<=100).sort((a,b)=>a.distance-b.distance).slice(0,8);
  const ground=features.flatMap(f=>{const a=annotationHeight(f);if(a?.kind!=='ground')return [];const xy=localXY(a.vertex,p),distance=Math.hypot(...xy);return distance<=12?[{id:f.properties.id,xy,distance,value:a.value}]:[];}).sort((a,b)=>a.distance-b.distance).slice(0,12);
  // Nearby annotation variation is NOT a walking-surface gradient.
  let pair:null|{distance:number;rise:number;percent:number}=null;
@@ -31,5 +32,5 @@ export function wheelchairEvidence(p:Coordinate,features:CadFeature[],places:Pla
  const barrier=stairSelected||stairs<=2;
  const caution=stairs<=8||kerbs<=5||(pair!==null&&pair.percent>6);
  const status:WheelchairStatus=barrier?'barrier':caution?'caution':place&&!place.conflict&&place.wheelchair==='no'?'reportedNo':place&&!place.conflict&&place.wheelchair==='limited'?'reportedLimited':place&&!place.conflict&&place.wheelchair==='yes'?'reportedYes':'unknown';
- return {status,stairs,kerbs,surfaces,ground,pair,nearby,stairSelected};
+ return {status,stairs,kerbs,surfaces,railings,facilities,ground,pair,nearby,stairSelected};
 }

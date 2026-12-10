@@ -8,11 +8,11 @@ import maplibregl,{type GeoJSONSource,type Map as MapInstance} from 'maplibre-gl
 import {cadColors,zoomBand,type CadSurvey,type CadFeature} from './cad';
 import {empty,regions,colors,type Place,type Layers,type Region} from './types';
 
-type Props={lang:string;contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;inspection:Coordinate|null;onInspect?: (p:Coordinate)=>void;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
+type Props={lang:string;largeMarkers:boolean;reduceMotion:boolean;contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;inspection:Coordinate|null;onInspect?: (p:Coordinate)=>void;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
 export default function CastleMap(props:Props){
  const node=useRef<HTMLDivElement>(null),map=useRef<MapInstance|null>(null),latest=useRef(props);latest.current=props;
  const start=useRef(props.initialCamera);
- const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
+ const duration=()=>latest.current.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
  const refresh=()=>{
   const m=map.current,p=latest.current;if(!m?.getSource('cad-survey'))return;
   (m.getSource('pois') as GeoJSONSource).setData({type:'FeatureCollection',features:p.layers.poi?p.places.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[x.lon,x.lat]},properties:{id:x.id,rating:x.wheelchair,icon:communityIcon(x.category)}})):[]});
@@ -20,6 +20,9 @@ export default function CastleMap(props:Props){
   (m.getSource('cad-context') as GeoJSONSource).setData({type:'FeatureCollection',features:p.contextFeatures});
   (m.getSource('measure') as GeoJSONSource).setData(measurementFeatures(p.measurePoints) as GeoJSON.GeoJSON);
   (m.getSource('inspection') as GeoJSONSource).setData(p.inspection?{type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:p.inspection},properties:{}}]}:empty);
+  m.setLayoutProperty('cad-marker-label','icon-size',p.largeMarkers?1.2:.85);
+  m.setLayoutProperty('poi-icons','icon-size',p.largeMarkers ? .95 : .65);
+  m.setPaintProperty('pois','circle-radius',p.largeMarkers?12:8);
   m.setPaintProperty('cad-context-lines','line-opacity',p.opacity*.45);
   m.setPaintProperty('cad-lines','line-opacity',p.opacity);
   m.setPaintProperty('cad-lines','line-width',p.thickness);
@@ -78,7 +81,7 @@ export default function CastleMap(props:Props){
   const observer=new ResizeObserver(()=>m.resize());observer.observe(node.current);
   return()=>{observer.disconnect();m.remove();map.current=null;};
  },[]);
- useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels,props.contextFeatures,props.opacity,props.thickness,props.measuring,props.measurePoints,props.inspection]);
+ useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels,props.contextFeatures,props.opacity,props.thickness,props.measuring,props.measurePoints,props.inspection,props.largeMarkers]);
  // Fit to the survey when it first arrives, on region change or on explicit reset/zoom.
  const lastFocus=useRef([props.region,props.focus,props.cadFocus,props.cad] as const);
  useEffect(()=>{const last=lastFocus.current;lastFocus.current=[props.region,props.focus,props.cadFocus,props.cad];if(last[0]!==props.region||last[1]!==props.focus||last[2]!==props.cadFocus||last[3]!==props.cad)focus();},[props.region,props.focus,props.cadFocus,props.cad]);
