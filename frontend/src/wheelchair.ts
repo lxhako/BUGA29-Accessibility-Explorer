@@ -9,6 +9,7 @@ export function distanceToFeature(p:Coordinate,f:CadFeature):number{
  for(let i=1;i<g.coordinates.length;i++){const a=localXY(g.coordinates[i-1],p),b=localXY(g.coordinates[i],p),dx=b[0]-a[0],dy=b[1]-a[1],den=dx*dx+dy*dy,t=den?Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dy)/den)):0;min=Math.min(min,Math.hypot(a[0]+t*dx,a[1]+t*dy));}
  return min;
 }
+export type WheelchairStatus='barrier'|'caution'|'reportedNo'|'reportedLimited'|'reportedYes'|'unknown';
 export function wheelchairEvidence(p:Coordinate,features:CadFeature[],places:Place[],selected?:CadFeature|null,place?:Place|null){
  const visible=features.filter(f=>!f.properties.annotation&&!/verdeckte kanten/i.test(f.properties.layer));
  const nearest=(category:string)=>visible.filter(f=>f.properties.category===category).reduce((min,f)=>Math.min(min,distanceToFeature(p,f)),Infinity);
@@ -29,6 +30,6 @@ export function wheelchairEvidence(p:Coordinate,features:CadFeature[],places:Pla
  const stairSelected=selected?.properties.category==='stairs';
  const barrier=stairSelected||stairs<=2;
  const caution=stairs<=8||kerbs<=5||(pair!==null&&pair.percent>6);
- const status=barrier?'barrier':caution?'caution':place&&!place.conflict&&place.wheelchair==='no'?'reportedNo':place&&!place.conflict&&place.wheelchair==='limited'?'reportedLimited':place&&!place.conflict&&place.wheelchair==='yes'?'reportedYes':'unknown';
+ const status:WheelchairStatus=barrier?'barrier':caution?'caution':place&&!place.conflict&&place.wheelchair==='no'?'reportedNo':place&&!place.conflict&&place.wheelchair==='limited'?'reportedLimited':place&&!place.conflict&&place.wheelchair==='yes'?'reportedYes':'unknown';
  return {status,stairs,kerbs,surfaces,ground,pair,nearby,stairSelected};
 }

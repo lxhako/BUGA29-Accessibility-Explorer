@@ -1,5 +1,5 @@
 import {useMemo} from 'react';
-import {wheelchairEvidence} from './wheelchair';
+import {wheelchairEvidence,type WheelchairStatus} from './wheelchair';
 import type {CadFeature} from './cad';
 import type {Place} from './types';
 import type {Coordinate} from './visitor';
@@ -15,7 +15,8 @@ fr:['Mode fauteuil roulant','Sélectionnez un point ou une infrastructure.','Acc
 export function wheelchairText(lang:string){return wheelchairWords[lang]??wheelchairWords.en;}
 export default function WheelchairDetails({point,features,places,lang,selected,place}:{point:Coordinate;features:CadFeature[];places:Place[];lang:string;selected?:CadFeature|null;place?:Place|null}){
  const w=wheelchairText(lang),e=useMemo(()=>wheelchairEvidence(point,features,places,selected,place),[point,features,places,selected,place]);
- const idx={barrier:3,caution:4,reportedNo:5,reportedLimited:6,reportedYes:7,unknown:8}[e.status];
+ const statusIndex:Record<WheelchairStatus,number>={barrier:3,caution:4,reportedNo:5,reportedLimited:6,reportedYes:7,unknown:8};
+ const idx=statusIndex[e.status];
  const style=e.status==='barrier'||e.status==='reportedNo'?'border-red-300 bg-red-50 text-red-900':e.status==='caution'||e.status==='reportedLimited'?'border-amber-300 bg-amber-50 text-amber-900':e.status==='reportedYes'?'border-emerald-300 bg-emerald-50 text-emerald-900':'border-slate-300 bg-slate-50 text-slate-900';
  const dist=(n:number,r:number)=>Number.isFinite(n)&&n<=r?n.toFixed(1)+' m':w[27];
  const rate=(p:Place)=>p.conflict?w[25]:w[{yes:7,no:5,limited:6,unknown:8}[p.wheelchair]];
