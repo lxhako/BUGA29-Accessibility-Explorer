@@ -61,3 +61,15 @@ test('3D uses complete raw per-vertex Z and rejects missing or placeholder heigh
  assert.deepEqual(surveyedVertices({...f,properties:{...f.properties,zValues:[100]}}),[]);
  assert.deepEqual(surveyedVertices({...f,properties:{...f.properties,zValues:[0,0]}}),[]);
 });
+
+import {annotationHeight} from '../src/survey3d.ts';
+test('annotation heights are separate from surveyed geometry and strictly parsed',()=>{
+ const f=data.collection.features[3];
+ const ground={...f,properties:{...f.properties,annotation:'G-Pt_157.84'}};
+ assert.equal(annotationHeight(ground).value,157.84);
+ assert.equal(annotationHeight(ground).kind,'ground');
+ assert.deepEqual(surveyedVertices(ground),[]);
+ assert.equal(annotationHeight({...ground,properties:{...ground.properties,annotation:'Pt-Unterirdisch_135,60'}}).kind,'underground');
+ assert.equal(annotationHeight({...ground,properties:{...ground.properties,annotation:'G-Pt_157.84 extra'}}),null);
+ assert.equal(annotationHeight({...ground,properties:{...ground.properties,annotation:'123.45'}}),null);
+});
