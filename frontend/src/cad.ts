@@ -74,8 +74,8 @@ export function validateCad(input:unknown):CadSurvey{
   layers.add(layer);
   const category=categorizeCad(layer);counts[category]++;
   const zMin=numberOrNull(props.z_min_m),zMax=numberOrNull(props.z_max_m);
-  const raw=props.z_values_m;
-  const zValues=Array.isArray(raw)&&raw.length===(geometry.type==='Point'?1:geometry.coordinates.length)&&raw.every(v=>typeof v==='number'&&Number.isFinite(v))?raw as number[]:undefined;
+  const rawHeights=props.z_values_m;
+  const zValues=Array.isArray(rawHeights)&&rawHeights.length===(geometry.type==='Point'?1:geometry.coordinates.length)&&rawHeights.every(v=>typeof v==='number'&&Number.isFinite(v))?rawHeights as number[]:undefined;
   return {type:'Feature',geometry,properties:{id:'cad-'+(index+1),layer,category,accessibility:'unknown',entity:stringOrNull(props.entity,40)??geometry.type,annotation:stringOrNull(props.annotation,1000),zMin,zMax,lengthM:numberOrNull(props.horizontal_length_m),zBasis:stringOrNull(props.z_basis,120),zValues,zStart:zValues?.[0]??null,zEnd:zValues?.at(-1)??null}};
  });
  return {collection:{type:'FeatureCollection',features},bounds,layers:[...layers].sort(),counts,sourceCrs:stringOrNull(object(data.metadata).source_crs,100)};
