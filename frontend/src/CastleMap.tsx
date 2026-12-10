@@ -8,7 +8,7 @@ import maplibregl,{type GeoJSONSource,type Map as MapInstance} from 'maplibre-gl
 import {cadColors,zoomBand,type CadSurvey,type CadFeature} from './cad';
 import {empty,regions,colors,type Place,type Layers,type Region} from './types';
 
-type Props={lang:string;contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
+type Props={lang:string;contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;inspection:Coordinate|null;onInspect?: (p:Coordinate)=>void;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
 export default function CastleMap(props:Props){
  const node=useRef<HTMLDivElement>(null),map=useRef<MapInstance|null>(null),latest=useRef(props);latest.current=props;
  const start=useRef(props.initialCamera);
@@ -19,6 +19,7 @@ export default function CastleMap(props:Props){
   const features=p.cadFeatures;
   (m.getSource('cad-context') as GeoJSONSource).setData({type:'FeatureCollection',features:p.contextFeatures});
   (m.getSource('measure') as GeoJSONSource).setData(measurementFeatures(p.measurePoints) as GeoJSON.GeoJSON);
+  (m.getSource('inspection') as GeoJSONSource).setData(p.inspection?{type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:p.inspection},properties:{}}]}:empty);
   m.setPaintProperty('cad-context-lines','line-opacity',p.opacity*.45);
   m.setPaintProperty('cad-lines','line-opacity',p.opacity);
   m.setPaintProperty('cad-lines','line-width',p.thickness);
@@ -58,6 +59,8 @@ export default function CastleMap(props:Props){
    m.addSource('cad-selected',{type:'geojson',data:empty});
    m.addLayer({id:'cad-selected-lines',type:'line',source:'cad-selected',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#111827','line-width':5,'line-opacity':.9}});
    m.addLayer({id:'cad-selected-points',type:'circle',source:'cad-selected',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#111827','circle-radius':6,'circle-stroke-width':2,'circle-stroke-color':'white'}});
+   m.addSource('inspection',{type:'geojson',data:empty});
+   m.addLayer({id:'inspection-point',type:'circle',source:'inspection',paint:{'circle-color':'#111827','circle-radius':10,'circle-stroke-width':3,'circle-stroke-color':'#ffffff','circle-opacity':.85}});
    m.addSource('measure',{type:'geojson',data:empty});
    m.addLayer({id:'measure-lines',type:'line',source:'measure',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#0891b2','line-width':4,'line-dasharray':[2,1]}});
    m.addLayer({id:'measure-points',type:'circle',source:'measure',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#0891b2','circle-radius':5,'circle-stroke-color':'white','circle-stroke-width':2}});
@@ -70,12 +73,12 @@ export default function CastleMap(props:Props){
   });
   m.on('moveend',()=>{const c=m.getCenter(),p=latest.current;p.onCamera({region:p.region,center:[c.lng,c.lat],zoom:m.getZoom()});});
   m.on('zoomend',()=>latest.current.onZoomBand(zoomBand(m.getZoom())));
-  m.on('click',e=>{if(latest.current.measuring){latest.current.onMeasure([e.lngLat.lng,e.lngLat.lat]);return;}if(!m.getLayer('pois'))return;const hit=m.queryRenderedFeatures([[e.point.x-5,e.point.y-5],[e.point.x+5,e.point.y+5]],{layers:['poi-icons','pois','cad-marker-label','cad-points','cad-lines','cad-annotations']})[0];if(!hit)return;if(hit.layer.id==='pois'||hit.layer.id==='poi-icons'){const p=latest.current.places.find(x=>x.id===hit.properties.id);if(p)latest.current.onPlace(p);}else{const f=latest.current.cadFeatures.find(x=>x.properties.id===hit.properties.id);if(f)latest.current.onCad(f);}});
+  m.on('click',e=>{if(latest.current.measuring){latest.current.onMeasure([e.lngLat.lng,e.lngLat.lat]);return;}if(!m.getLayer('pois'))return;const hit=m.queryRenderedFeatures([[e.point.x-5,e.point.y-5],[e.point.x+5,e.point.y+5]],{layers:['poi-icons','pois','cad-marker-label','cad-points','cad-lines','cad-annotations']})[0];if(!hit){latest.current.onInspect?.([e.lngLat.lng,e.lngLat.lat]);return;}if(hit.layer.id==='pois'||hit.layer.id==='poi-icons'){const p=latest.current.places.find(x=>x.id===hit.properties.id);if(p)latest.current.onPlace(p);}else{const f=latest.current.cadFeatures.find(x=>x.properties.id===hit.properties.id);if(f)latest.current.onCad(f);}});
   m.on('error',e=>{if(!m.loaded())latest.current.onError(e.error?.message??'Map resource unavailable');});
   const observer=new ResizeObserver(()=>m.resize());observer.observe(node.current);
   return()=>{observer.disconnect();m.remove();map.current=null;};
  },[]);
- useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels,props.contextFeatures,props.opacity,props.thickness,props.measuring,props.measurePoints]);
+ useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels,props.contextFeatures,props.opacity,props.thickness,props.measuring,props.measurePoints,props.inspection]);
  // Fit to the survey when it first arrives, on region change or on explicit reset/zoom.
  const lastFocus=useRef([props.region,props.focus,props.cadFocus,props.cad] as const);
  useEffect(()=>{const last=lastFocus.current;lastFocus.current=[props.region,props.focus,props.cadFocus,props.cad];if(last[0]!==props.region||last[1]!==props.focus||last[2]!==props.cadFocus||last[3]!==props.cad)focus();},[props.region,props.focus,props.cadFocus,props.cad]);

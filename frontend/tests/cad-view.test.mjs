@@ -73,3 +73,22 @@ test('annotation heights are separate from surveyed geometry and strictly parsed
  assert.equal(annotationHeight({...ground,properties:{...ground.properties,annotation:'G-Pt_157.84 extra'}}),null);
  assert.equal(annotationHeight({...ground,properties:{...ground.properties,annotation:'123.45'}}),null);
 });
+
+import {wheelchairEvidence,distanceToFeature} from '../src/wheelchair.ts';
+test('wheelchair inspection distinguishes stair evidence from unknown accessibility',()=>{
+ const f=data.collection.features[0],p=[7.70465,50.15435];
+ assert.ok(distanceToFeature(p,f)<0.1);
+ assert.equal(wheelchairEvidence(p,[f],[]).status,'barrier');
+ assert.equal(wheelchairEvidence(p,[],[]).status,'unknown');
+ assert.equal(wheelchairEvidence(p,[{...f,properties:{...f.properties,layer:'VERDECKTE KANTEN'}}],[]).status,'unknown');
+ assert.equal(wheelchairEvidence(p,[],[],null,{wheelchair:'yes',conflict:true}).status,'unknown');
+});
+test('nearby candidate ground annotations are not certified walking slopes',()=>{
+ const f=data.collection.features[3],p=[7.7046,50.1543];
+ const a={...f,geometry:{type:'Point',coordinates:[7.70455,50.1543]},properties:{...f.properties,annotation:'G-Pt_140.00'}};
+ const b={...a,geometry:{type:'Point',coordinates:[7.70465,50.1543]},properties:{...a.properties,annotation:'G-Pt_141.00'}};
+ const result=wheelchairEvidence(p,[a,b],[]);
+ assert.ok(result.pair.percent>6);
+ assert.equal(result.status,'caution');
+ assert.equal(wheelchairEvidence(p,[a],[]).pair,null);
+});
