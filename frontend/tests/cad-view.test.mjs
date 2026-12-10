@@ -31,7 +31,12 @@ test('visitor groups are reversible display groups and distance is horizontal',(
  const features=presentedCad(visibleCad(data,true,view.enabled,''),view,3);
  const grouped=visitorFeatures(features,true);
  assert.ok(grouped.some(f=>f.properties.groupCount));
- assert.equal(grouped.filter(f=>f.properties.groupCount).flatMap(f=>f.properties.groupIds).length,2);
+ const groups=grouped.filter(f=>f.properties.groupCount);
+ assert.equal(groups.length,1);
+ assert.deepEqual(groups.flatMap(f=>f.properties.groupIds).sort(),['cad-1','cad-3']);
+ assert.equal(grouped.filter(f=>!f.properties.groupCount).length,3);
+ assert.ok(grouped.some(f=>f.properties.annotation==='5'));
+ assert.equal(data.collection.features[2].properties.category,'stairs');
  assert.equal(visitorFeatures(features,false),features);
  assert.equal(distanceTotal([[7.7,50.15],[7.7,50.15]]),0);
  assert.ok(metres([7.7,50.15],[7.7,50.151])>110);

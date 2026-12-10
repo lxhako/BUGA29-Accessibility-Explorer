@@ -24,7 +24,7 @@ export function visitorFeatures(features:CadFeature[],grouped:boolean,band=3):Ca
  }
  for(const [key,{first,ids}] of bins){
   const p=first.properties;
-  rest.push({type:'Feature',geometry:{type:'Point',coordinates:anchor(first)},properties:{...p,id:'group:'+key,entity:'Display group',annotation:null,zMin:null,zMax:null,lengthM:null,zBasis:null,zStart:null,zEnd:null,groupCount:ids.length,groupIds:ids}});
+  rest.push({type:'Feature',geometry:{type:'Point',coordinates:anchor(first)},properties:{...p,id:'group:'+key,entity:'Display group',annotation:null,zMin:null,zMax:null,lengthM:null,zBasis:null,zStart:null,zEnd:null,zValues:undefined,groupCount:ids.length,groupIds:ids}});
  }
  return rest;
 }

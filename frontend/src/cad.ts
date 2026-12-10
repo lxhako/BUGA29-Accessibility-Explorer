@@ -7,7 +7,7 @@ export function categorizeCad(layer:string):CadCategory{
  const s=layer.toLowerCase();
  if(/durchgangsh|durchgangshöhe/.test(s))return 'clearance';
  if(/höhenpunkte|hoehenpunkte|höhenpunkt/.test(s))return 'elevation';
- if(/trepp/.test(s))return 'stairs';
+ if(/trepp|(?:^|[_$])(?:101|102)_15_trep(?:$|[^a-z])/.test(s))return 'stairs';
  if(/tor-tuer|tore|öffnungen|oeffnungen/.test(s))return 'entrances';
  if(/boardstein|bordst/.test(s))return 'kerbs';
  if(/abstur|rail|zaun/.test(s))return 'railings';
