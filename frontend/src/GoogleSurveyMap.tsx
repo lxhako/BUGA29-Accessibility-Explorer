@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {markerUrl} from './markerIcons';
+import {markerUrl,communityIcon,communityMarker} from './markerIcons';
 import {words} from './interface';
 import {markerCodes,measurementFeatures,type Coordinate} from './visitor';
 import {loadGoogleMap} from './googleMap';
@@ -26,7 +26,7 @@ export default function GoogleSurveyMap(props:Props){
   fill(d.cad,p.features.map(safe));
   d.cad.setStyle(f=>{const category=f.getProperty('category') as keyof typeof cadColors,color=cadColors[category]??cadColors.other;const marker=String(f.getProperty('marker')??'');const svg=marker?markerUrl(category,p.opacity):null;return {strokeColor:color,strokeWeight:p.thickness,strokeOpacity:p.opacity,visible:p.opacity>0,icon:svg?{url:svg,scaledSize:new google.maps.Size(28,28),anchor:new google.maps.Point(14,14)}:{path:google.maps.SymbolPath.CIRCLE,scale:3,fillColor:color,fillOpacity:p.opacity,strokeColor:'#ffffff',strokeWeight:1},zIndex:2};});
   fill(d.selected,p.selectedCad&&p.cadShow&&p.region==='st-goar-rheinfels'?[safe(p.selectedCad)]:[]);
-  fill(d.community,p.showPlaces?p.places.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[x.lon,x.lat]},properties:{id:x.id,rating:x.wheelchair}})):[]);
+  fill(d.community,p.showPlaces?p.places.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[x.lon,x.lat]},properties:{id:x.id,rating:x.wheelchair,icon:communityIcon(x.category).slice(4)}})):[]);
  };
  const focus=()=>{
   const m=map.current,p=latest.current;if(!m)return;
@@ -50,7 +50,7 @@ export default function GoogleSurveyMap(props:Props){
    });
    d.measure.setStyle({strokeColor:'#0891b2',strokeWeight:4,strokeOpacity:1,clickable:false,icon:{path:google.maps.SymbolPath.CIRCLE,scale:5,fillColor:'#0891b2',fillOpacity:1,strokeColor:'#ffffff',strokeWeight:2},zIndex:8});
    d.selected.setStyle({strokeColor:'#111827',strokeWeight:5,strokeOpacity:1,clickable:false,icon:{path:google.maps.SymbolPath.CIRCLE,scale:6,fillColor:'#111827',fillOpacity:1,strokeColor:'#ffffff',strokeWeight:2},zIndex:5});
-   d.community.setStyle(f=>({icon:{path:google.maps.SymbolPath.CIRCLE,scale:7,fillColor:colors[f.getProperty('rating') as keyof typeof colors]??colors.unknown,fillOpacity:1,strokeColor:'#ffffff',strokeWeight:2},zIndex:6}));
+   d.community.setStyle(f=>{const color=colors[f.getProperty('rating') as keyof typeof colors]??colors.unknown;const inner=decodeURIComponent(communityMarker(String(f.getProperty('icon'))).split(',')[1]);const svg=inner.replace('<g stroke=', '<circle cx="12" cy="12" r="11" fill="'+color+'" stroke="white"/><g stroke=');return {icon:{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),scaledSize:new google.maps.Size(24,24),anchor:new google.maps.Point(12,12)},zIndex:6};});
    listeners=[
     m.addListener('click',(e:google.maps.MapMouseEvent)=>{if(latest.current.measuring&&e.latLng)latest.current.onMeasure([e.latLng.lng(),e.latLng.lat()]);}),
     d.cad.addListener('click',(e:google.maps.Data.MouseEvent)=>{if(latest.current.measuring){if(e.latLng)latest.current.onMeasure([e.latLng.lng(),e.latLng.lat()]);return;}const f=latest.current.features.find(x=>x.properties.id===e.feature.getProperty('id'));if(f)latest.current.onCad(f);}),

@@ -36,3 +36,12 @@ test('visitor groups are reversible display groups and distance is horizontal',(
  assert.equal(distanceTotal([[7.7,50.15],[7.7,50.15]]),0);
  assert.ok(metres([7.7,50.15],[7.7,50.151])>110);
 });
+
+import {rawGradient,elevationSummary} from '../src/analysis.ts';
+test('raw geometry gradient never implies path accessibility',()=>{
+ const f={...data.collection.features[0],properties:{...data.collection.features[0].properties,zBasis:'raw_cad_z_datum_unverified',zStart:100,zEnd:101,lengthM:10,zMin:100,zMax:101}};
+ assert.equal(rawGradient(f).percent,10);
+ assert.equal(rawGradient({...f,properties:{...f.properties,lengthM:0}}),null);
+ assert.equal(rawGradient({...f,properties:{...f.properties,groupCount:2}}),null);
+ assert.deepEqual(elevationSummary([f]),{count:1,annotations:0,min:100,max:101});
+});

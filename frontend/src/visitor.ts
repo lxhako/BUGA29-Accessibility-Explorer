@@ -12,7 +12,7 @@ export function anchor(f:CadFeature):Coordinate{
 // Spatial display groups, not reconstructed objects. Fixed local grid, no survey edits.
 export function visitorFeatures(features:CadFeature[],grouped:boolean,band=3):CadFeature[]{
  if(!grouped)return features;
- const grid=band<2?30:band===2?16:8;
+ const grid=band<2?48:band===2?24:10;
  const bins=new Map<string,{first:CadFeature;ids:string[]}>();
  const rest:CadFeature[]=[];
  for(const f of features){

@@ -1,5 +1,6 @@
 import {useEffect,useRef} from 'react';
 import {markerUrl} from './markerIcons';
+import {communityIcon,communityMarker} from './markerIcons';
 import {words} from './interface';
 import {markerCodes,measurementFeatures,type Coordinate} from './visitor';
 import type {MapCamera} from './mapCamera';
@@ -14,7 +15,7 @@ export default function CastleMap(props:Props){
  const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
  const refresh=()=>{
   const m=map.current,p=latest.current;if(!m?.getSource('cad-survey'))return;
-  (m.getSource('pois') as GeoJSONSource).setData({type:'FeatureCollection',features:p.layers.poi?p.places.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[x.lon,x.lat]},properties:{id:x.id,rating:x.wheelchair}})):[]});
+  (m.getSource('pois') as GeoJSONSource).setData({type:'FeatureCollection',features:p.layers.poi?p.places.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[x.lon,x.lat]},properties:{id:x.id,rating:x.wheelchair,icon:communityIcon(x.category)}})):[]});
   const features=p.cadFeatures;
   (m.getSource('cad-context') as GeoJSONSource).setData({type:'FeatureCollection',features:p.contextFeatures});
   (m.getSource('measure') as GeoJSONSource).setData(measurementFeatures(p.measurePoints) as GeoJSON.GeoJSON);
@@ -52,7 +53,7 @@ export default function CastleMap(props:Props){
    m.addLayer({id:'cad-lines',type:'line',source:'cad-survey',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':cadColor,'line-width':['interpolate',['linear'],['zoom'],15,.65,17,1.1,19,1.7,21,2.4],'line-opacity':.72}});
    m.addLayer({id:'cad-points',type:'circle',source:'cad-survey',filter:['all',['==',['geometry-type'],'Point'],['!',['has','groupCount']]],paint:{'circle-color':cadColor,'circle-radius':['case',['has','groupCount'],9,3],'circle-stroke-width':.7,'circle-stroke-color':'white'}});
    for(const category of Object.keys(markerCodes) as (keyof typeof markerCodes)[]){const img=new Image();img.onload=()=>{if(map.current===m&&!m.hasImage('cad-icon-'+category))m.addImage('cad-icon-'+category,img);};img.src=markerUrl(category);}
-   m.addLayer({id:'cad-marker-label',type:'symbol',source:'cad-survey',filter:['has','groupCount'],layout:{'icon-image':['get','marker'],'icon-size':0.85,'icon-allow-overlap':true},paint:{'icon-opacity':1}});
+   m.addLayer({id:'cad-marker-label',type:'symbol',source:'cad-survey',filter:['has','groupCount'],layout:{'icon-image':['get','marker'],'icon-size':0.85,'icon-allow-overlap':false},paint:{'icon-opacity':1}});
    m.addLayer({id:'cad-annotations',type:'symbol',source:'cad-survey',minzoom:18.5,filter:['all',['==',['geometry-type'],'Point'],['in',['get','entity'],['literal',['TEXT','MTEXT','ATTRIB']]]],layout:{visibility:'none','text-field':['coalesce',['get','annotation'],''],'text-size':11,'text-offset':[0,1.1],'text-max-width':10,'text-allow-overlap':false},paint:{'text-color':'#263241','text-halo-color':'#ffffff','text-halo-width':1.5}});
    m.addSource('cad-selected',{type:'geojson',data:empty});
    m.addLayer({id:'cad-selected-lines',type:'line',source:'cad-selected',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#111827','line-width':5,'line-opacity':.9}});
@@ -62,12 +63,14 @@ export default function CastleMap(props:Props){
    m.addLayer({id:'measure-points',type:'circle',source:'measure',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#0891b2','circle-radius':5,'circle-stroke-color':'white','circle-stroke-width':2}});
    m.addSource('pois',{type:'geojson',data:empty});
    m.addLayer({id:'pois',type:'circle',source:'pois',paint:{'circle-color':['match',['get','rating'],'yes',colors.yes,'limited',colors.limited,'no',colors.no,colors.unknown],'circle-radius':8,'circle-stroke-width':2,'circle-stroke-color':'white'}});
+   for(const c of ['parking','toilets','bus_stop','other']){const img=new Image();img.onload=()=>{if(map.current===m&&!m.hasImage('poi-'+c))m.addImage('poi-'+c,img);};img.src=communityMarker(c);}
+   m.addLayer({id:'poi-icons',type:'symbol',source:'pois',layout:{'icon-image':['get','icon'],'icon-size':.65,'icon-allow-overlap':false}});
    try{m.addSource('buildings',{type:'vector',url:'https://tiles.openfreemap.org/planet'});m.addLayer({id:'buildings',type:'fill-extrusion',source:'buildings','source-layer':'building',minzoom:15,layout:{visibility:latest.current.threeD?'visible':'none'},paint:{'fill-extrusion-color':'#b8c5c2','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.65}},'cad-lines');}catch{}
    refresh();if(!c)focus();else latest.current.onZoomBand(zoomBand(m.getZoom()));
   });
   m.on('moveend',()=>{const c=m.getCenter(),p=latest.current;p.onCamera({region:p.region,center:[c.lng,c.lat],zoom:m.getZoom()});});
   m.on('zoomend',()=>latest.current.onZoomBand(zoomBand(m.getZoom())));
-  m.on('click',e=>{if(latest.current.measuring){latest.current.onMeasure([e.lngLat.lng,e.lngLat.lat]);return;}if(!m.getLayer('pois'))return;const hit=m.queryRenderedFeatures([[e.point.x-5,e.point.y-5],[e.point.x+5,e.point.y+5]],{layers:['pois','cad-marker-label','cad-points','cad-lines','cad-annotations']})[0];if(!hit)return;if(hit.layer.id==='pois'){const p=latest.current.places.find(x=>x.id===hit.properties.id);if(p)latest.current.onPlace(p);}else{const f=latest.current.cadFeatures.find(x=>x.properties.id===hit.properties.id);if(f)latest.current.onCad(f);}});
+  m.on('click',e=>{if(latest.current.measuring){latest.current.onMeasure([e.lngLat.lng,e.lngLat.lat]);return;}if(!m.getLayer('pois'))return;const hit=m.queryRenderedFeatures([[e.point.x-5,e.point.y-5],[e.point.x+5,e.point.y+5]],{layers:['poi-icons','pois','cad-marker-label','cad-points','cad-lines','cad-annotations']})[0];if(!hit)return;if(hit.layer.id==='pois'||hit.layer.id==='poi-icons'){const p=latest.current.places.find(x=>x.id===hit.properties.id);if(p)latest.current.onPlace(p);}else{const f=latest.current.cadFeatures.find(x=>x.properties.id===hit.properties.id);if(f)latest.current.onCad(f);}});
   m.on('error',e=>{if(!m.loaded())latest.current.onError(e.error?.message??'Map resource unavailable');});
   const observer=new ResizeObserver(()=>m.resize());observer.observe(node.current);
   return()=>{observer.disconnect();m.remove();map.current=null;};
