@@ -45,3 +45,14 @@ test('raw geometry gradient never implies path accessibility',()=>{
  assert.equal(rawGradient({...f,properties:{...f.properties,groupCount:2}}),null);
  assert.deepEqual(elevationSummary([f]),{count:1,annotations:0,min:100,max:101});
 });
+
+import {surveyedVertices,localVertices,profile} from '../src/survey3d.ts';
+test('3D uses complete raw per-vertex Z and rejects missing or placeholder heights',()=>{
+ const original=data.collection.features[0];
+ const f={...original,properties:{...original.properties,zBasis:'raw_cad_z_datum_unverified',zValues:[100,101]}};
+ assert.equal(surveyedVertices(f).length,2);
+ assert.equal(localVertices(surveyedVertices(f),surveyedVertices(f)[0])[1][2],1);
+ assert.equal(profile(f)[1].z,101);
+ assert.deepEqual(surveyedVertices({...f,properties:{...f.properties,zValues:[100]}}),[]);
+ assert.deepEqual(surveyedVertices({...f,properties:{...f.properties,zValues:[0,0]}}),[]);
+});

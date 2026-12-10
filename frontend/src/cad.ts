@@ -20,7 +20,7 @@ export function categorizeCad(layer:string):CadCategory{
  if(/mauer|gebäud|gebaeud|dachkante|nebeng|aussen/.test(s))return 'structures';
  return 'other';
 }
-export type CadProperties={id:string;layer:string;category:CadCategory;accessibility:'unknown';entity:string;annotation:string|null;zMin:number|null;zMax:number|null;lengthM:number|null;zBasis:string|null;groupCount?:number;groupIds?:string[];zStart?:number|null;zEnd?:number|null};
+export type CadProperties={id:string;layer:string;category:CadCategory;accessibility:'unknown';entity:string;annotation:string|null;zMin:number|null;zMax:number|null;lengthM:number|null;zBasis:string|null;groupCount?:number;groupIds?:string[];zStart?:number|null;zEnd?:number|null;zValues?:number[]};
 export type CadFeature=Feature<Point|LineString,CadProperties>;
 export const categoryLabels:Record<string,string[]> = {
  en:['Buildings and walls','Stairs','Doors and openings','Surface features','Kerbs','Terrain and embankments','Railings and fall protection','Signage','Facilities','Elevation evidence','Passage clearance evidence','Drainage and services','Vegetation','Other geometry'],
@@ -74,7 +74,9 @@ export function validateCad(input:unknown):CadSurvey{
   layers.add(layer);
   const category=categorizeCad(layer);counts[category]++;
   const zMin=numberOrNull(props.z_min_m),zMax=numberOrNull(props.z_max_m);
-  return {type:'Feature',geometry,properties:{id:'cad-'+(index+1),layer,category,accessibility:'unknown',entity:stringOrNull(props.entity,40)??geometry.type,annotation:stringOrNull(props.annotation,1000),zMin,zMax,lengthM:numberOrNull(props.horizontal_length_m),zBasis:stringOrNull(props.z_basis,120),zStart:Array.isArray(props.z_values_m)?numberOrNull(props.z_values_m[0]):null,zEnd:Array.isArray(props.z_values_m)?numberOrNull(props.z_values_m.at(-1)):null}};
+  const raw=props.z_values_m;
+  const zValues=Array.isArray(raw)&&raw.length===(geometry.type==='Point'?1:geometry.coordinates.length)&&raw.every(v=>typeof v==='number'&&Number.isFinite(v))?raw as number[]:undefined;
+  return {type:'Feature',geometry,properties:{id:'cad-'+(index+1),layer,category,accessibility:'unknown',entity:stringOrNull(props.entity,40)??geometry.type,annotation:stringOrNull(props.annotation,1000),zMin,zMax,lengthM:numberOrNull(props.horizontal_length_m),zBasis:stringOrNull(props.z_basis,120),zValues,zStart:zValues?.[0]??null,zEnd:zValues?.at(-1)??null}};
  });
  return {collection:{type:'FeatureCollection',features},bounds,layers:[...layers].sort(),counts,sourceCrs:stringOrNull(object(data.metadata).source_crs,100)};
 }

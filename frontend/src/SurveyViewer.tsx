@@ -1,0 +1,41 @@
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {cadColors,cadCategoryLabel,cadCategories,type CadFeature,type CadCategory} from './cad';
+import {heightColor,localVertices,surveyedVertices,type Vertex} from './survey3d';
+const labels:Record<string,string[]>={en:['Survey 3D wireframe','Back to map','Reset camera','Elevation colours','Category colours','Rotate','Tilt','Zoom','Fullscreen','No usable vertex heights in this export.','Raw CAD heights; datum unverified. No terrain mesh or safe routes.','Features with vertex heights','Low','High','Select layers','Selected feature'],de:['3D-Vermessungsdrahtmodell','Zurück zur Karte','Kamera zurücksetzen','Höhenfarben','Kategoriefarben','Drehen','Neigen','Zoom','Vollbild','Keine nutzbaren Punkthöhen im Export.','Rohe CAD-Höhen; Höhenbezug ungeprüft. Kein Geländemodell oder sichere Wege.','Geometrien mit Punkthöhen','Niedrig','Hoch','Ebenen auswählen','Ausgewähltes Objekt'],el:['Τρισδιάστατο μοντέλο','Πίσω στον χάρτη','Επαναφορά','Χρώματα υψών','Χρώματα κατηγοριών','Περιστροφή','Κλίση','Ζουμ','Πλήρης οθόνη','Δεν υπάρχουν ύψη.','Ανεπιβεβαίωτα ύψη CAD. Όχι μοντέλο εδάφους ή ασφαλείς διαδρομές.','Στοιχεία με ύψη','Χαμηλό','Υψηλό','Επιλογή επιπέδων','Επιλεγμένο στοιχείο'],sq:['Modeli 3D i matjes','Kthehu në hartë','Rivendos kamerën','Ngjyrat e lartësisë','Ngjyrat e kategorive','Rrotullo','Ano','Zmadhim','Ekran i plotë','Nuk ka lartësi të përdorshme.','Lartësi CAD të paverifikuara. Jo terren apo rrugë të sigurta.','Objekte me lartësi','Ulët','Lartë','Zgjidh shtresat','Objekti i zgjedhur'],it:['Modello 3D del rilievo','Torna alla mappa','Ripristina camera','Colori altimetrici','Colori categorie','Ruota','Inclina','Zoom','Schermo intero','Nessuna quota utilizzabile.','Quote CAD non verificate. Nessun terreno o percorso sicuro.','Elementi con quote','Basso','Alto','Seleziona livelli','Elemento selezionato'],es:['Modelo 3D del levantamiento','Volver al mapa','Restablecer cámara','Colores de elevación','Colores de categorías','Girar','Inclinar','Zoom','Pantalla completa','Sin alturas utilizables.','Alturas CAD sin verificar. Sin terreno ni rutas seguras.','Elementos con alturas','Bajo','Alto','Seleccionar capas','Elemento seleccionado'],fr:['Modèle filaire 3D','Retour à la carte','Réinitialiser caméra','Couleurs altimétriques','Couleurs catégories','Rotation','Inclinaison','Zoom','Plein écran','Aucune hauteur utilisable.','Altitudes CAO non vérifiées. Aucun terrain ni itinéraire sûr.','Éléments avec hauteurs','Bas','Haut','Choisir couches','Élément sélectionné']};
+export default function SurveyViewer({features,selected,lang,onClose}:{features:CadFeature[];selected:CadFeature|null;lang:string;onClose:()=>void}){
+ const w=labels[lang]??labels.en,canvas=useRef<HTMLCanvasElement>(null),shell=useRef<HTMLDivElement>(null);
+ const [yaw,setYaw]=useState(35),[pitch,setPitch]=useState(48),[zoom,setZoom]=useState(1),[byHeight,setByHeight]=useState(false),[enabled,setEnabled]=useState<CadCategory[]>([...cadCategories]),[size,setSize]=useState([800,600]);
+ const drag=useRef<{x:number;y:number;yaw:number;pitch:number}|null>(null);
+ const model=useMemo(()=>{
+  const source=features.map(f=>({f,vertices:surveyedVertices(f)})).filter(x=>x.vertices.length);
+  let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity;
+  for(const {vertices} of source)for(const [x,y,z] of vertices){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);}
+  const origin:Vertex=[(xmin+xmax)/2,(ymin+ymax)/2,(zmin+zmax)/2];
+  const lines=source.map(({f,vertices})=>({f,vertices:localVertices(vertices,origin)}));
+  let extent=1;for(const l of lines)for(const p of l.vertices)extent=Math.max(extent,Math.hypot(...p));
+  return {lines,origin,extent,zmin,zmax};
+ },[features]);
+ useEffect(()=>{const el=canvas.current;if(!el)return;const observer=new ResizeObserver(()=>setSize([el.clientWidth,el.clientHeight]));observer.observe(el);return()=>observer.disconnect();},[]);
+ useEffect(()=>{
+  const el=canvas.current,ctx=el?.getContext('2d');if(!el||!ctx)return;
+  const [width,height]=size,dpr=Math.min(devicePixelRatio||1,2);el.width=width*dpr;el.height=height*dpr;ctx.scale(dpr,dpr);ctx.fillStyle='#101f2a';ctx.fillRect(0,0,width,height);
+  const a=yaw*Math.PI/180,b=pitch*Math.PI/180,scale=Math.min(width,height)*.46/model.extent*zoom;
+  const project=([x,y,z]:Vertex)=>{const u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a);return [width/2+u*scale,height/2-(v*Math.cos(b)+z*Math.sin(b))*scale];};
+  const selectedIds=new Set(selected?.properties.groupIds??(selected?[selected.properties.id]:[]));
+  for(const l of model.lines){if(!enabled.includes(l.f.properties.category))continue;const highlight=selectedIds.has(l.f.properties.id),vs=l.vertices;
+   ctx.strokeStyle=highlight?'#ffffff':cadColors[l.f.properties.category];ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=highlight?2.4:1;ctx.globalAlpha=highlight?1:.8;
+   if(vs.length===1){const [x,y]=project(vs[0]);ctx.beginPath();ctx.arc(x,y,highlight?4:2,0,Math.PI*2);ctx.fill();continue;}
+   if(!byHeight||highlight){ctx.beginPath();vs.forEach((v,i)=>{const [x,y]=project(v);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();}
+   else for(let i=1;i<vs.length;i++){ctx.strokeStyle=heightColor((vs[i][2]+vs[i-1][2])/2+model.origin[2],model.zmin,model.zmax);ctx.beginPath();const p=project(vs[i-1]),q=project(vs[i]);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}
+  }
+  ctx.globalAlpha=1;
+ },[model,size,yaw,pitch,zoom,byHeight,enabled,selected]);
+ const button='rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold';
+ return <div ref={shell} className="absolute inset-0 z-30 flex flex-col bg-white text-slate-900">
+  <div className="flex flex-wrap items-center gap-2 border-b p-3"><strong className="mr-auto">{w[0]}</strong><button className={button} onClick={()=>{setYaw(35);setPitch(48);setZoom(1);}}>{w[2]}</button><button className={button} onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void shell.current?.requestFullscreen?.().catch(()=>{});}}>{w[8]}</button><button className={button} onClick={onClose}>{w[1]}</button></div>
+  <div className="relative flex-1 min-h-0"><canvas ref={canvas} className="absolute inset-0 h-full w-full touch-none" aria-label={w[0]} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,yaw,pitch};}} onPointerMove={e=>{const d=drag.current;if(d){setYaw((d.yaw+(e.clientX-d.x)*.5+3600)%360);setPitch(Math.max(0,Math.min(90,d.pitch+(e.clientY-d.y)*.4)));}}} onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}}/>
+  {!model.lines.length&&<p className="absolute top-4 left-4 rounded bg-white p-3">{w[9]}</p>}
+  <div className="absolute bottom-3 left-3 rounded-lg bg-white/95 p-3 text-xs"><p>{w[11]}: {model.lines.length}</p>{model.lines.length>0&&<p>{model.zmin.toFixed(2)} / {model.zmax.toFixed(2)} m</p>}{byHeight&&<div className="mt-2"><div className="h-2 w-36 rounded" style={{background:'linear-gradient(90deg,#3153e7,#30c4b5,#d9b52e,#ee5728)'}}/><p>{w[12]} / {w[13]}</p></div>}</div></div>
+  <div className="border-t p-3 space-y-2"><p className="text-xs">{w[10]}</p><div className="grid grid-cols-3 gap-3">{[[w[5],yaw,0,360,setYaw],[w[6],pitch,0,90,setPitch],[w[7],zoom,.5,4,setZoom]].map(([label,value,min,max,set])=><label key={String(label)} className="text-xs">{String(label)}<input type="range" className="block w-full" min={Number(min)} max={Number(max)} step={label===w[7] ? 0.1 : 1} value={Number(value)} onChange={e=>(set as (v:number)=>void)(Number(e.target.value))}/></label>)}</div><label className="text-sm"><input type="checkbox" checked={byHeight} onChange={e=>setByHeight(e.target.checked)}/> {w[3]}</label><details><summary className="text-sm font-semibold cursor-pointer">{w[14]}</summary><div className="flex flex-wrap gap-3 text-xs">{cadCategories.filter(c=>model.lines.some(l=>l.f.properties.category===c)).map(c=><label key={c}><input type="checkbox" checked={enabled.includes(c)} onChange={e=>setEnabled(old=>e.target.checked?[...old,c]:old.filter(x=>x!==c))}/> {cadCategoryLabel(c,lang)}</label>)}</div></details></div>
+ </div>;
+}
