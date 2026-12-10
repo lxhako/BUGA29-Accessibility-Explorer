@@ -10,14 +10,15 @@ export function anchor(f:CadFeature):Coordinate{
  return [coords[0],coords[1]];
 }
 // Spatial display groups, not reconstructed objects. Fixed local grid, no survey edits.
-export function visitorFeatures(features:CadFeature[],grouped:boolean):CadFeature[]{
+export function visitorFeatures(features:CadFeature[],grouped:boolean,band=3):CadFeature[]{
  if(!grouped)return features;
+ const grid=band<2?30:band===2?16:8;
  const bins=new Map<string,{first:CadFeature;ids:string[]}>();
  const rest:CadFeature[]=[];
  for(const f of features){
   const p=f.properties;
   if(!markerCodes[p.category]||p.annotation!==null){rest.push(f);continue;}
-  const [x,y]=anchor(f),key=p.category+':'+Math.floor((x-7.65)*71400/8)+':'+Math.floor((y-50.11)*111195/8);
+  const [x,y]=anchor(f),key=p.category+':'+Math.floor((x-7.65)*71400/grid)+':'+Math.floor((y-50.11)*111195/grid);
   const bin=bins.get(key);
   if(bin)bin.ids.push(p.id);else bins.set(key,{first:f,ids:[p.id]});
  }

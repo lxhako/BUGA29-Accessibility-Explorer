@@ -1,11 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
+import {markerUrl} from './markerIcons';
+import {words} from './interface';
 import {markerCodes,measurementFeatures,type Coordinate} from './visitor';
 import {loadGoogleMap} from './googleMap';
 import {cadColors,zoomBand,type CadFeature,type CadSurvey} from './cad';
 import {regions,colors,type Place,type Region} from './types';
 import type {MapCamera} from './mapCamera';
 
-type Props={contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;keyValue:string;region:Region;cad:CadSurvey|null;cadShow:boolean;features:CadFeature[];selectedCad:CadFeature|null;selectedPlace:Place|null;places:Place[];showPlaces:boolean;focus:number;cadLocate:number;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;onZoomBand:(v:number)=>void;onCad:(v:CadFeature)=>void;onPlace:(v:Place)=>void;onFallback:()=>void};
+type Props={lang:string;contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;keyValue:string;region:Region;cad:CadSurvey|null;cadShow:boolean;features:CadFeature[];selectedCad:CadFeature|null;selectedPlace:Place|null;places:Place[];showPlaces:boolean;focus:number;cadLocate:number;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;onZoomBand:(v:number)=>void;onCad:(v:CadFeature)=>void;onPlace:(v:Place)=>void;onFallback:()=>void};
 type Layers={context:google.maps.Data;measure:google.maps.Data;cad:google.maps.Data;selected:google.maps.Data;community:google.maps.Data};
 export default function GoogleSurveyMap(props:Props){
  const node=useRef<HTMLDivElement>(null),map=useRef<google.maps.Map|null>(null),data=useRef<Layers|null>(null),latest=useRef(props);latest.current=props;
@@ -22,7 +24,7 @@ export default function GoogleSurveyMap(props:Props){
   d.context.setStyle({strokeColor:'#cbd5e1',strokeWeight:1,strokeOpacity:p.opacity*.5,clickable:false,zIndex:1});
   fill(d.measure,measurementFeatures(p.measurePoints).features);
   fill(d.cad,p.features.map(safe));
-  d.cad.setStyle(f=>{const category=f.getProperty('category') as keyof typeof cadColors,color=cadColors[category]??cadColors.other;const marker=String(f.getProperty('marker')??'');const svg=marker?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10" fill="'+color+'" stroke="white" stroke-width="2"/><text x="12" y="16" fill="white" font-size="12" font-family="Arial" font-weight="bold" text-anchor="middle">'+marker+'</text></svg>':null;return {strokeColor:color,strokeWeight:p.thickness,strokeOpacity:p.opacity,visible:p.opacity>0,icon:svg?{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),scaledSize:new google.maps.Size(24,24),anchor:new google.maps.Point(12,12)}:{path:google.maps.SymbolPath.CIRCLE,scale:3,fillColor:color,fillOpacity:p.opacity,strokeColor:'#ffffff',strokeWeight:1},zIndex:2};});
+  d.cad.setStyle(f=>{const category=f.getProperty('category') as keyof typeof cadColors,color=cadColors[category]??cadColors.other;const marker=String(f.getProperty('marker')??'');const svg=marker?markerUrl(category,p.opacity):null;return {strokeColor:color,strokeWeight:p.thickness,strokeOpacity:p.opacity,visible:p.opacity>0,icon:svg?{url:svg,scaledSize:new google.maps.Size(28,28),anchor:new google.maps.Point(14,14)}:{path:google.maps.SymbolPath.CIRCLE,scale:3,fillColor:color,fillOpacity:p.opacity,strokeColor:'#ffffff',strokeWeight:1},zIndex:2};});
   fill(d.selected,p.selectedCad&&p.cadShow&&p.region==='st-goar-rheinfels'?[safe(p.selectedCad)]:[]);
   fill(d.community,p.showPlaces?p.places.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[x.lon,x.lat]},properties:{id:x.id,rating:x.wheelchair}})):[]);
  };
@@ -64,5 +66,5 @@ export default function GoogleSurveyMap(props:Props){
  useEffect(()=>{const last=lastFocus.current;lastFocus.current=[props.region,props.focus,props.cad];if(last[0]!==props.region||last[1]!==props.focus||last[2]!==props.cad)focus();},[props.region,props.focus,props.cad]);
  useEffect(()=>{const m=map.current,p=props.selectedPlace;if(m&&p){m.setCenter({lng:p.lon,lat:p.lat});m.setZoom(Math.max(m.getZoom()??0,18));}},[props.selectedPlace]);
  useEffect(()=>{const m=map.current,f=props.selectedCad;if(!m||!f||!props.cadLocate)return;if(f.geometry.type==='Point'){m.setCenter({lng:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]});m.setZoom(Math.max(m.getZoom()??0,19));}else{const b=new google.maps.LatLngBounds();f.geometry.coordinates.forEach(p=>b.extend({lng:p[0],lat:p[1]}));m.fitBounds(b,70);}},[props.cadLocate]);
- return <><div ref={node} className="map-canvas" aria-label="Google satellite map with independent CAD survey overlay"/>{(!ready||error)&&<div className="absolute inset-0 grid place-items-center bg-slate-100 p-6"><div className="max-w-sm rounded-2xl bg-white p-5 text-sm shadow"><p>{error||'Loading Google satellite map…'}</p><button className="mt-3 rounded-xl border border-slate-200 px-3 py-2 font-semibold" onClick={props.onFallback}>Return to street map</button></div></div>}{ready&&props.showPlaces&&<div className="absolute bottom-8 left-2 max-w-[70%] rounded bg-white/95 px-2 py-1 text-[10px]"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · accessibility.cloud</div>}</>;
+ return <><div ref={node} className="map-canvas" aria-label={words(props.lang)[48]}/>{(!ready||error)&&<div className="absolute inset-0 grid place-items-center bg-slate-100 p-6"><div className="max-w-sm rounded-2xl bg-white p-5 text-sm shadow"><p>{error||words(props.lang)[57]}</p><button className="mt-3 rounded-xl border border-slate-200 px-3 py-2 font-semibold" onClick={props.onFallback}>{words(props.lang)[58]}</button></div></div>}{ready&&props.showPlaces&&<div className="absolute bottom-8 left-2 max-w-[70%] rounded bg-white/95 px-2 py-1 text-[10px]"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · accessibility.cloud</div>}</>;
 }
