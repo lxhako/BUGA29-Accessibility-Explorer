@@ -1,4 +1,6 @@
 import {useMemo} from 'react';
+import {AlertTriangle,Info,CheckCircle} from 'lucide-react';
+import {quickText} from './quickAccess';
 import AccessNarrator from './AccessNarrator';
 import {accessibilityText,type Preferences} from './accessibilityPreferences';
 import {wheelchairEvidence,type WheelchairStatus} from './wheelchair';
@@ -19,7 +21,7 @@ export default function WheelchairDetails({prefs,point,features,places,lang,sele
  const w=wheelchairText(lang),e=useMemo(()=>wheelchairEvidence(point,features,places,selected,place),[point,features,places,selected,place]);
  const statusIndex:Record<WheelchairStatus,number>={barrier:3,caution:4,reportedNo:5,reportedLimited:6,reportedYes:7,unknown:8};
  const idx=statusIndex[e.status];
- const a=accessibilityText(lang),has=(id:Preferences['profiles'][number])=>prefs.profiles.includes(id),simple=prefs.simple||has('cognitive');
+ const q=quickText(lang),a=accessibilityText(lang),has=(id:Preferences['profiles'][number])=>prefs.profiles.includes(id),simple=prefs.simple||has('cognitive');
  const style=e.status==='barrier'||e.status==='reportedNo'?'border-red-300 bg-red-50 text-red-900':e.status==='caution'||e.status==='reportedLimited'?'border-amber-300 bg-amber-50 text-amber-900':e.status==='reportedYes'?'border-emerald-300 bg-emerald-50 text-emerald-900':'border-slate-300 bg-slate-50 text-slate-900';
  const dist=(n:number,r:number)=>Number.isFinite(n)&&n<=r?n.toFixed(1)+' m':w[27];
  const rate=(p:Place)=>p.conflict?w[25]:w[{yes:7,no:5,limited:6,unknown:8}[p.wheelchair]];
@@ -29,12 +31,12 @@ export default function WheelchairDetails({prefs,point,features,places,lang,sele
  const notes=[{enabled:has('hearing'),title:a[5],text:a[25]},{enabled:has('sensory'),title:a[7],text:a[26]},{enabled:has('blind')||has('lowVision'),title:has('blind')?a[3]:a[4],text:a[27]}].filter(n=>n.enabled);
  const spoken=[place?.name??a[34],summary,w[9]+': '+dist(e.stairs,25),w[14],...notes.map(n=>n.title+': '+n.text),...(mobility?facilities:[])].join('. ');
  return <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3" aria-live="polite">
- <h3 className="font-bold text-lg">{a[34]}</h3>{(mobility||has('cognitive')||!prefs.profiles.length)&&<div className={'rounded-lg border p-3 font-bold '+style}>{summary}</div>}
+ <h3 className="font-bold text-lg">{a[34]}</h3><div className={'rounded-lg border p-3 font-bold flex items-center gap-2 '+style}>{e.status==='reportedYes'?<CheckCircle size={22}/>:e.status==='unknown'?<Info size={22}/>:<AlertTriangle size={22}/>}<span>{summary}</span></div><AccessNarrator text={spoken} lang={lang} auto={prefs.speech}/><div className="evidence-glance"><div><strong>{q[32]}</strong><span>{dist(e.stairs,25)}</span></div><div><strong>{q[33]}</strong><span>{dist(e.kerbs,25)}</span></div><div><strong>{q[34]}</strong><span>{e.pair?e.pair.percent.toFixed(1)+'%':w[13]}</span><small>{q[35]}</small></div></div><p className="text-sm font-semibold">{q[42]}</p>
  {place&&<p className="text-sm">{place.name}: {rate(place)}</p>}
  {mobility&&<div className="profile-evidence space-y-2 text-sm"><h4 className="font-bold">{has('wheelchair')?a[1]:has('mobility')?a[2]:has('blind')?a[3]:a[4]}</h4><p>{a[24]}: {dist(e.railings,25)}</p><h4 className="font-bold">{a[35]}</h4>{facilities.length?facilities.map((v,i)=><p key={i}>{v}</p>):<p>{a[29]}</p>}<p className="text-xs">{a[28]}</p></div>}{notes.map(n=><div key={n.title} className="profile-evidence"><h4 className="font-bold">{n.title}</h4><p className="text-sm mt-1">{n.text}</p></div>)}
- <details open={!simple&&mobility}><summary className="font-semibold cursor-pointer">{a[33]}</summary><dl className="space-y-2 text-sm">{[[w[9],dist(e.stairs,25)],[w[10],dist(e.kerbs,25)],[w[26],dist(e.surfaces,25)],[w[11],String(e.ground.length)]].map(([k,v])=><div key={k}><dt className="font-semibold">{k}</dt><dd>{v}</dd></div>)}</dl>
+ <details><summary className="font-semibold cursor-pointer">{a[33]}</summary><dl className="space-y-2 text-sm">{[[w[9],dist(e.stairs,25)],[w[10],dist(e.kerbs,25)],[w[26],dist(e.surfaces,25)],[w[11],String(e.ground.length)]].map(([k,v])=><div key={k}><dt className="font-semibold">{k}</dt><dd>{v}</dd></div>)}</dl>
  <div className="rounded-lg border p-3 text-sm"><h4 className="font-bold">{w[12]}</h4>{e.pair?<><p className="font-semibold">{e.pair.percent.toFixed(1)}% · {w[24]} {e.pair.rise.toFixed(2)} m / {w[23]} {e.pair.distance.toFixed(1)} m</p><p className="mt-1 text-xs">{w[17]}</p></>:<p>{w[13]}</p>}</div>
  </details><p className="text-sm font-semibold">{w[14]}</p><p className="text-xs">{w[16]}</p>
  {e.nearby.length>0&&<div><h4 className="text-sm font-semibold">{w[15]}</h4>{e.nearby.map(x=><p className="mt-1 text-xs" key={x.place.id}>{x.place.name} · {rate(x.place)} · {x.distance.toFixed(0)} m</p>)}</div>}
- <AccessNarrator text={spoken} lang={lang} auto={prefs.speech}/><p className="text-xs text-slate-600">{w[18]}</p><p className="text-xs text-slate-600">{point[1].toFixed(6)}, {point[0].toFixed(6)}</p></section>;
+ <p className="text-xs text-slate-600">{w[18]}</p><details><summary className="text-sm cursor-pointer">{q[36]}</summary><p className="text-xs text-slate-600">{point[1].toFixed(6)}, {point[0].toFixed(6)}</p></details></section>;
 }

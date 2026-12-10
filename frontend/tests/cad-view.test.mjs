@@ -92,3 +92,10 @@ test('nearby candidate ground annotations are not certified walking slopes',()=>
  assert.equal(result.status,'caution');
  assert.equal(wheelchairEvidence(p,[a],[]).pair,null);
 });
+
+import {matchesSearch} from '../src/quickAccess.ts';
+test('unified search ignores case and accents and matches all terms',()=>{
+ assert.equal(matchesSearch('hohen burg',['Höhenpunkte','Burg Rheinfels']),true);
+ assert.equal(matchesSearch('stairs parking',['stairs','entrances']),false);
+ assert.equal(matchesSearch('  ',['anything']),true);
+});
