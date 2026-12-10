@@ -1,10 +1,11 @@
 import {useEffect,useRef} from 'react';
+import {markerCodes,measurementFeatures,type Coordinate} from './visitor';
 import type {MapCamera} from './mapCamera';
 import maplibregl,{type GeoJSONSource,type Map as MapInstance} from 'maplibre-gl';
 import {cadColors,zoomBand,type CadSurvey,type CadFeature} from './cad';
 import {empty,regions,colors,type Place,type Layers,type Region} from './types';
 
-type Props={initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
+type Props={contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
 export default function CastleMap(props:Props){
  const node=useRef<HTMLDivElement>(null),map=useRef<MapInstance|null>(null),latest=useRef(props);latest.current=props;
  const start=useRef(props.initialCamera);
@@ -13,7 +14,15 @@ export default function CastleMap(props:Props){
   const m=map.current,p=latest.current;if(!m?.getSource('cad-survey'))return;
   (m.getSource('pois') as GeoJSONSource).setData({type:'FeatureCollection',features:p.layers.poi?p.places.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[x.lon,x.lat]},properties:{id:x.id,rating:x.wheelchair}})):[]});
   const features=p.cadFeatures;
-  (m.getSource('cad-survey') as GeoJSONSource).setData({type:'FeatureCollection',features});
+  (m.getSource('cad-context') as GeoJSONSource).setData({type:'FeatureCollection',features:p.contextFeatures});
+  (m.getSource('measure') as GeoJSONSource).setData(measurementFeatures(p.measurePoints) as GeoJSON.GeoJSON);
+  m.setPaintProperty('cad-context-lines','line-opacity',p.opacity*.45);
+  m.setPaintProperty('cad-lines','line-opacity',p.opacity);
+  m.setPaintProperty('cad-lines','line-width',p.thickness);
+  m.setPaintProperty('cad-points','circle-opacity',p.opacity);
+  m.setPaintProperty('cad-marker-label','text-opacity',p.opacity);
+  m.getCanvas().style.cursor=p.measuring?'crosshair':'';
+  (m.getSource('cad-survey') as GeoJSONSource).setData({type:'FeatureCollection',features:features.map(f=>({...f,properties:{...f.properties,marker:f.properties.groupCount?markerCodes[f.properties.category]??'':''}}))});
   (m.getSource('cad-selected') as GeoJSONSource).setData({type:'FeatureCollection',features:p.cadSelected&&p.region==='st-goar-rheinfels'&&p.cadShow?[p.cadSelected]:[]});
   if(m.getLayer('cad-annotations'))m.setLayoutProperty('cad-annotations','visibility',p.cadLabels?'visible':'none');
   const [lon,lat]=regions[p.region].center;
@@ -34,14 +43,20 @@ export default function CastleMap(props:Props){
   m.addControl(new maplibregl.NavigationControl(),'bottom-right');m.addControl(new maplibregl.ScaleControl(),'bottom-left');
   m.on('load',()=>{
    m.addSource('boundary',{type:'geojson',data:empty});m.addLayer({id:'boundary',type:'line',source:'boundary',paint:{'line-color':'#0d9488','line-width':2,'line-dasharray':[3,2]}});
+   m.addSource('cad-context',{type:'geojson',data:empty});
+   m.addLayer({id:'cad-context-lines',type:'line',source:'cad-context',paint:{'line-color':'#b6bdc7','line-width':1.2,'line-opacity':.45}});
    m.addSource('cad-survey',{type:'geojson',data:empty});
    const cadColor:maplibregl.ExpressionSpecification=['match',['get','category'],'structures',cadColors.structures,'stairs',cadColors.stairs,'entrances',cadColors.entrances,'surfaces',cadColors.surfaces,'kerbs',cadColors.kerbs,'terrain',cadColors.terrain,'railings',cadColors.railings,'signage',cadColors.signage,'facilities',cadColors.facilities,'elevation',cadColors.elevation,'clearance',cadColors.clearance,'drainage',cadColors.drainage,'vegetation',cadColors.vegetation,cadColors.other];
    m.addLayer({id:'cad-lines',type:'line',source:'cad-survey',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':cadColor,'line-width':['interpolate',['linear'],['zoom'],15,.65,17,1.1,19,1.7,21,2.4],'line-opacity':.72}});
-   m.addLayer({id:'cad-points',type:'circle',source:'cad-survey',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':cadColor,'circle-radius':['interpolate',['linear'],['zoom'],17,2,20,4],'circle-stroke-width':.7,'circle-stroke-color':'white'}});
+   m.addLayer({id:'cad-points',type:'circle',source:'cad-survey',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':cadColor,'circle-radius':['case',['has','groupCount'],9,3],'circle-stroke-width':.7,'circle-stroke-color':'white'}});
+   m.addLayer({id:'cad-marker-label',type:'symbol',source:'cad-survey',filter:['has','groupCount'],layout:{'text-field':['get','marker'],'text-size':11,'text-allow-overlap':true},paint:{'text-color':'#ffffff'}});
    m.addLayer({id:'cad-annotations',type:'symbol',source:'cad-survey',minzoom:18.5,filter:['all',['==',['geometry-type'],'Point'],['in',['get','entity'],['literal',['TEXT','MTEXT','ATTRIB']]]],layout:{visibility:'none','text-field':['coalesce',['get','annotation'],''],'text-size':11,'text-offset':[0,1.1],'text-max-width':10,'text-allow-overlap':false},paint:{'text-color':'#263241','text-halo-color':'#ffffff','text-halo-width':1.5}});
    m.addSource('cad-selected',{type:'geojson',data:empty});
    m.addLayer({id:'cad-selected-lines',type:'line',source:'cad-selected',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#111827','line-width':5,'line-opacity':.9}});
    m.addLayer({id:'cad-selected-points',type:'circle',source:'cad-selected',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#111827','circle-radius':6,'circle-stroke-width':2,'circle-stroke-color':'white'}});
+   m.addSource('measure',{type:'geojson',data:empty});
+   m.addLayer({id:'measure-lines',type:'line',source:'measure',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#0891b2','line-width':4,'line-dasharray':[2,1]}});
+   m.addLayer({id:'measure-points',type:'circle',source:'measure',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#0891b2','circle-radius':5,'circle-stroke-color':'white','circle-stroke-width':2}});
    m.addSource('pois',{type:'geojson',data:empty});
    m.addLayer({id:'pois',type:'circle',source:'pois',paint:{'circle-color':['match',['get','rating'],'yes',colors.yes,'limited',colors.limited,'no',colors.no,colors.unknown],'circle-radius':8,'circle-stroke-width':2,'circle-stroke-color':'white'}});
    try{m.addSource('buildings',{type:'vector',url:'https://tiles.openfreemap.org/planet'});m.addLayer({id:'buildings',type:'fill-extrusion',source:'buildings','source-layer':'building',minzoom:15,layout:{visibility:latest.current.threeD?'visible':'none'},paint:{'fill-extrusion-color':'#b8c5c2','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.65}},'cad-lines');}catch{}
@@ -49,12 +64,12 @@ export default function CastleMap(props:Props){
   });
   m.on('moveend',()=>{const c=m.getCenter(),p=latest.current;p.onCamera({region:p.region,center:[c.lng,c.lat],zoom:m.getZoom()});});
   m.on('zoomend',()=>latest.current.onZoomBand(zoomBand(m.getZoom())));
-  m.on('click',e=>{if(!m.getLayer('pois'))return;const hit=m.queryRenderedFeatures([[e.point.x-5,e.point.y-5],[e.point.x+5,e.point.y+5]],{layers:['pois','cad-points','cad-lines','cad-annotations']})[0];if(!hit)return;if(hit.layer.id==='pois'){const p=latest.current.places.find(x=>x.id===hit.properties.id);if(p)latest.current.onPlace(p);}else{const f=latest.current.cad?.collection.features.find(x=>x.properties.id===hit.properties.id);if(f)latest.current.onCad(f);}});
+  m.on('click',e=>{if(latest.current.measuring){latest.current.onMeasure([e.lngLat.lng,e.lngLat.lat]);return;}if(!m.getLayer('pois'))return;const hit=m.queryRenderedFeatures([[e.point.x-5,e.point.y-5],[e.point.x+5,e.point.y+5]],{layers:['pois','cad-points','cad-lines','cad-annotations']})[0];if(!hit)return;if(hit.layer.id==='pois'){const p=latest.current.places.find(x=>x.id===hit.properties.id);if(p)latest.current.onPlace(p);}else{const f=latest.current.cadFeatures.find(x=>x.properties.id===hit.properties.id);if(f)latest.current.onCad(f);}});
   m.on('error',e=>{if(!m.loaded())latest.current.onError(e.error?.message??'Map resource unavailable');});
   const observer=new ResizeObserver(()=>m.resize());observer.observe(node.current);
   return()=>{observer.disconnect();m.remove();map.current=null;};
  },[]);
- useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels]);
+ useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels,props.contextFeatures,props.opacity,props.thickness,props.measuring,props.measurePoints]);
  // Fit to the survey when it first arrives, on region change or on explicit reset/zoom.
  const lastFocus=useRef([props.region,props.focus,props.cadFocus,props.cad] as const);
  useEffect(()=>{const last=lastFocus.current;lastFocus.current=[props.region,props.focus,props.cadFocus,props.cad];if(last[0]!==props.region||last[1]!==props.focus||last[2]!==props.cadFocus||last[3]!==props.cad)focus();},[props.region,props.focus,props.cadFocus,props.cad]);

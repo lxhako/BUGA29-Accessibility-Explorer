@@ -24,3 +24,15 @@ test('zoom boundaries and independent filters',()=>{
  assert.equal(visibleCad(data,true,cadCategories,'3D$Mauerwerk').length,1);
  assert.equal(visibleCad(data,false,cadCategories,'').length,0);
 });
+
+import {visitorFeatures,metres,distanceTotal} from '../src/visitor.ts';
+test('visitor groups are reversible display groups and distance is horizontal',()=>{
+ const view=presetView('technical');
+ const features=presentedCad(visibleCad(data,true,view.enabled,''),view,3);
+ const grouped=visitorFeatures(features,true);
+ assert.ok(grouped.some(f=>f.properties.groupCount));
+ assert.equal(grouped.filter(f=>f.properties.groupCount).flatMap(f=>f.properties.groupIds).length,2);
+ assert.equal(visitorFeatures(features,false),features);
+ assert.equal(distanceTotal([[7.7,50.15],[7.7,50.15]]),0);
+ assert.ok(metres([7.7,50.15],[7.7,50.151])>110);
+});
