@@ -63,6 +63,7 @@ export default function GoogleSurveyMap(props:Props){
   }).catch(e=>{if(!disposed)setError(e instanceof Error?e.message:'Google Maps unavailable.');});
   return()=>{disposed=true;listeners.forEach(l=>l.remove());if(data.current)Object.values(data.current).forEach(d=>{d.setMap(null);d.forEach(f=>d.remove(f));});data.current=null;map.current=null;};
  },[props.keyValue]);
+ useEffect(()=>{const el=node.current;if(!el||!ready)return;const observer=new ResizeObserver(()=>{if(!el.clientWidth||!el.clientHeight||!map.current)return;const center=map.current.getCenter();google.maps.event.trigger(map.current,'resize');if(center)map.current.setCenter(center);});observer.observe(el);return()=>observer.disconnect();},[ready]);
  useEffect(refresh,[props.features,props.selectedCad,props.places,props.showPlaces,props.region,props.cadShow,props.contextFeatures,props.opacity,props.thickness,props.measurePoints,props.inspection,props.largeMarkers]);
  const lastFocus=useRef([props.region,props.focus,props.cad] as const);
  useEffect(()=>{const last=lastFocus.current;lastFocus.current=[props.region,props.focus,props.cad];if(last[0]!==props.region||last[1]!==props.focus||last[2]!==props.cad)focus();},[props.region,props.focus,props.cad]);

@@ -26,13 +26,13 @@ export default function WheelchairDetails({prefs,point,features,places,lang,sele
  const summary=simple?(e.status==='barrier'?a[30]:e.status==='caution'?a[31]:e.status==='unknown'?a[32]:w[idx]):w[idx];
  const mobility=has('mobility')||has('wheelchair')||has('blind')||has('lowVision');
  const facilities=e.facilities.map(x=>x.place.name+' · '+x.distance.toFixed(0)+' m');
- const notes=[has('hearing')?a[25]:'',has('sensory')?a[26]:'',has('blind')||has('lowVision')?a[27]:''].filter(Boolean);
- const spoken=[place?.name??a[34],summary,w[9]+': '+dist(e.stairs,25),w[14],...notes,...(mobility?facilities:[])].join('. ');
+ const notes=[{enabled:has('hearing'),title:a[5],text:a[25]},{enabled:has('sensory'),title:a[7],text:a[26]},{enabled:has('blind')||has('lowVision'),title:has('blind')?a[3]:a[4],text:a[27]}].filter(n=>n.enabled);
+ const spoken=[place?.name??a[34],summary,w[9]+': '+dist(e.stairs,25),w[14],...notes.map(n=>n.title+': '+n.text),...(mobility?facilities:[])].join('. ');
  return <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3" aria-live="polite">
- <h3 className="font-bold">{a[34]}</h3><div className={'rounded-lg border p-3 font-bold '+style}>{summary}</div>
+ <h3 className="font-bold text-lg">{a[34]}</h3>{(mobility||has('cognitive')||!prefs.profiles.length)&&<div className={'rounded-lg border p-3 font-bold '+style}>{summary}</div>}
  {place&&<p className="text-sm">{place.name}: {rate(place)}</p>}
- {mobility&&<div className="space-y-2 text-sm"><p>{a[24]}: {dist(e.railings,25)}</p><h4 className="font-bold">{a[35]}</h4>{facilities.length?facilities.map((v,i)=><p key={i}>{v}</p>):<p>{a[29]}</p>}<p className="text-xs">{a[28]}</p></div>}{notes.map(n=><p key={n} className="text-sm">{n}</p>)}
- <details open={!simple}><summary className="font-semibold cursor-pointer">{a[33]}</summary><dl className="space-y-2 text-sm">{[[w[9],dist(e.stairs,25)],[w[10],dist(e.kerbs,25)],[w[26],dist(e.surfaces,25)],[w[11],String(e.ground.length)]].map(([k,v])=><div key={k}><dt className="font-semibold">{k}</dt><dd>{v}</dd></div>)}</dl>
+ {mobility&&<div className="profile-evidence space-y-2 text-sm"><h4 className="font-bold">{has('wheelchair')?a[1]:has('mobility')?a[2]:has('blind')?a[3]:a[4]}</h4><p>{a[24]}: {dist(e.railings,25)}</p><h4 className="font-bold">{a[35]}</h4>{facilities.length?facilities.map((v,i)=><p key={i}>{v}</p>):<p>{a[29]}</p>}<p className="text-xs">{a[28]}</p></div>}{notes.map(n=><div key={n.title} className="profile-evidence"><h4 className="font-bold">{n.title}</h4><p className="text-sm mt-1">{n.text}</p></div>)}
+ <details open={!simple&&mobility}><summary className="font-semibold cursor-pointer">{a[33]}</summary><dl className="space-y-2 text-sm">{[[w[9],dist(e.stairs,25)],[w[10],dist(e.kerbs,25)],[w[26],dist(e.surfaces,25)],[w[11],String(e.ground.length)]].map(([k,v])=><div key={k}><dt className="font-semibold">{k}</dt><dd>{v}</dd></div>)}</dl>
  <div className="rounded-lg border p-3 text-sm"><h4 className="font-bold">{w[12]}</h4>{e.pair?<><p className="font-semibold">{e.pair.percent.toFixed(1)}% · {w[24]} {e.pair.rise.toFixed(2)} m / {w[23]} {e.pair.distance.toFixed(1)} m</p><p className="mt-1 text-xs">{w[17]}</p></>:<p>{w[13]}</p>}</div>
  </details><p className="text-sm font-semibold">{w[14]}</p><p className="text-xs">{w[16]}</p>
  {e.nearby.length>0&&<div><h4 className="text-sm font-semibold">{w[15]}</h4>{e.nearby.map(x=><p className="mt-1 text-xs" key={x.place.id}>{x.place.name} · {rate(x.place)} · {x.distance.toFixed(0)} m</p>)}</div>}
