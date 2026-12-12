@@ -61,7 +61,20 @@ export const routeWords:Record<string,string[]>={
     "The selected point is an obstacle. A route can end nearby, but cannot take you over the obstacle.",
     "Partial route only. The amber line ends at a mapped point near your destination. The remaining distance is not a navigable route. Accessibility is unverified.",
     "No suitable nearby approach found. Choose another destination or starting point.",
-    "Remaining straight-line distance"
+    "Remaining straight-line distance",
+    "Before first recorded restriction (unverified)",
+    "Remaining walking route, not wheelchair directions",
+    "Stop / check here",
+    "Blue shows the mapped prefix with no identified stopping restriction, not verified accessibility. Red dashed shows the rest of the walking route after the first restriction; do not follow it in a wheelchair. The stop may be at the start.",
+    "Mapped stairs",
+    "Reported wheelchair restriction",
+    "Mapped physical barrier",
+    "Reported steep gradient",
+    "Unsuitable reported surface",
+    "Possible survey obstacle: check before continuing",
+    "Estimated steep terrain: check before continuing",
+    "Selected obstacle: no confirmed access",
+    "Wheelchair route assessment"
   ],
   "de": [
     "Route planen",
@@ -125,7 +138,20 @@ export const routeWords:Record<string,string[]>={
     "Das gewählte Ziel ist ein Hindernis. Eine Route kann in der Nähe enden, führt aber nicht über das Hindernis.",
     "Nur Teilroute. Die orange Linie endet an einem kartierten Punkt nahe dem Ziel. Die verbleibende Entfernung ist kein begehbarer Weg. Barrierefreiheit ungeprüft.",
     "Keine geeignete Annäherungsroute gefunden. Anderen Start oder Ziel wählen.",
-    "Verbleibende Luftlinie"
+    "Verbleibende Luftlinie",
+    "Bis zum ersten erkannten Hindernis (ungeprüft)",
+    "Restlicher Fußweg, keine Rollstuhlnavigation",
+    "Hier stoppen / prüfen",
+    "Blau zeigt den kartierten Abschnitt ohne erkanntes Stopphindernis, keine bestätigte Barrierefreiheit. Rot gestrichelt zeigt den restlichen Fußweg nach der ersten Einschränkung; nicht mit dem Rollstuhl folgen. Der Stopp kann am Start liegen.",
+    "Kartierte Treppen",
+    "Gemeldete Rollstuhleinschränkung",
+    "Kartiertes physisches Hindernis",
+    "Gemeldete starke Steigung",
+    "Ungeeigneter gemeldeter Belag",
+    "Mögliches Vermessungshindernis: vor Weiterfahrt prüfen",
+    "Geschätztes steiles Gelände: vor Weiterfahrt prüfen",
+    "Gewähltes Hindernis: Zugang nicht bestätigt",
+    "Rollstuhl-Routenbewertung"
   ],
   "el": [
     "Σχεδιασμός διαδρομής",
@@ -189,7 +215,20 @@ export const routeWords:Record<string,string[]>={
     "Το σημείο είναι εμπόδιο. Η διαδρομή μπορεί να τελειώσει κοντά, όχι να το διασχίσει.",
     "Μερική διαδρομή. Η πορτοκαλί γραμμή τελειώνει κοντά στον προορισμό. Η υπόλοιπη απόσταση δεν είναι διαδρομή. Η πρόσβαση δεν επαληθεύτηκε.",
     "Δεν βρέθηκε κοντινή προσέγγιση. Επιλέξτε άλλο σημείο.",
-    "Υπόλοιπη ευθεία απόσταση"
+    "Υπόλοιπη ευθεία απόσταση",
+    "Μέχρι τον πρώτο περιορισμό (ανεπιβεβαίωτο)",
+    "Υπόλοιπη πεζή διαδρομή, όχι για αμαξίδιο",
+    "Στάση / έλεγχος εδώ",
+    "Το μπλε δείχνει τμήμα χωρίς εντοπισμένο περιορισμό, όχι επαληθευμένη πρόσβαση. Η κόκκινη διακεκομμένη γραμμή είναι το υπόλοιπο πεζό τμήμα, όχι διαδρομή αμαξιδίου. Η στάση μπορεί να είναι στην αρχή.",
+    "Καταγεγραμμένα σκαλιά",
+    "Αναφερόμενος περιορισμός αμαξιδίου",
+    "Καταγεγραμμένο εμπόδιο",
+    "Αναφερόμενη μεγάλη κλίση",
+    "Ακατάλληλη επιφάνεια",
+    "Πιθανό εμπόδιο αποτύπωσης: ελέγξτε",
+    "Εκτιμώμενη μεγάλη κλίση: ελέγξτε",
+    "Επιλεγμένο εμπόδιο: πρόσβαση ανεπιβεβαίωτη",
+    "Αξιολόγηση διαδρομής αμαξιδίου"
   ],
   "sq": [
     "Planifiko rrugën",
@@ -253,7 +292,20 @@ export const routeWords:Record<string,string[]>={
     "Pika është pengesë. Rruga mund të përfundojë pranë, jo ta kalojë pengesën.",
     "Vetëm rrugë e pjesshme. Vija portokalli mbaron pranë destinacionit. Distanca e mbetur nuk është rrugë. Aksesi nuk është verifikuar.",
     "Nuk u gjet afrim i përshtatshëm. Zgjidh pikë tjetër.",
-    "Distanca e mbetur në vijë të drejtë"
+    "Distanca e mbetur në vijë të drejtë",
+    "Deri te kufizimi i parë (i paverifikuar)",
+    "Rruga e mbetur për ecje, jo për karrocë",
+    "Ndalo / kontrollo këtu",
+    "Blu tregon pjesën pa kufizim të identifikuar, jo akses të verifikuar. Vija e kuqe e ndërprerë tregon pjesën e mbetur për ecje, jo për karrocë. Ndalimi mund të jetë në nisje.",
+    "Shkallë të shënuara",
+    "Kufizim i raportuar për karrocë",
+    "Pengesë e shënuar",
+    "Pjerrësi e madhe e raportuar",
+    "Sipërfaqe e papërshtatshme",
+    "Pengesë e mundshme nga matjet: kontrollo",
+    "Terren i pjerrët i vlerësuar: kontrollo",
+    "Pengesë e zgjedhur: akses i pakonfirmuar",
+    "Vlerësim i rrugës për karrocë"
   ],
   "it": [
     "Pianifica percorso",
@@ -317,7 +369,20 @@ export const routeWords:Record<string,string[]>={
     "Il punto è un ostacolo. Il percorso può terminare vicino, senza attraversarlo.",
     "Solo percorso parziale. La linea arancione termina vicino alla destinazione. La distanza restante non è un percorso. Accessibilità non verificata.",
     "Nessun avvicinamento trovato. Scegli un altro punto.",
-    "Distanza residua in linea d'aria"
+    "Distanza residua in linea d'aria",
+    "Fino alla prima restrizione (non verificato)",
+    "Percorso pedonale restante, non per carrozzina",
+    "Fermarsi / verificare qui",
+    "Il blu mostra il tratto senza restrizioni rilevate, non accessibilità verificata. Il rosso tratteggiato mostra il resto del percorso pedonale, non per carrozzina. Lo stop può essere alla partenza.",
+    "Scale mappate",
+    "Restrizione segnalata per carrozzina",
+    "Ostacolo fisico mappato",
+    "Pendenza elevata segnalata",
+    "Superficie inadatta segnalata",
+    "Possibile ostacolo da rilievo: verificare",
+    "Terreno ripido stimato: verificare",
+    "Ostacolo selezionato: accesso non confermato",
+    "Valutazione del percorso in carrozzina"
   ],
   "es": [
     "Planificar ruta",
@@ -381,7 +446,20 @@ export const routeWords:Record<string,string[]>={
     "El punto es un obstáculo. La ruta puede terminar cerca, sin cruzarlo.",
     "Solo ruta parcial. La línea naranja termina cerca del destino. La distancia restante no es una ruta. Accesibilidad no verificada.",
     "No hay acercamiento adecuado. Elige otro punto.",
-    "Distancia restante en línea recta"
+    "Distancia restante en línea recta",
+    "Hasta la primera restricción (sin verificar)",
+    "Tramo peatonal restante, no para silla de ruedas",
+    "Parar / comprobar aquí",
+    "El azul muestra el tramo sin restricción detectada, no accesibilidad verificada. El rojo discontinuo muestra el resto del camino peatonal, no para silla de ruedas. La parada puede estar al inicio.",
+    "Escaleras cartografiadas",
+    "Restricción de silla de ruedas reportada",
+    "Obstáculo físico cartografiado",
+    "Pendiente elevada reportada",
+    "Superficie inadecuada reportada",
+    "Posible obstáculo del levantamiento: comprobar",
+    "Terreno empinado estimado: comprobar",
+    "Obstáculo seleccionado: acceso no confirmado",
+    "Evaluación de ruta en silla de ruedas"
   ],
   "fr": [
     "Planifier un trajet",
@@ -445,7 +523,20 @@ export const routeWords:Record<string,string[]>={
     "Le point est un obstacle. Le trajet peut finir à proximité sans le franchir.",
     "Trajet partiel uniquement. La ligne orange finit près de la destination. La distance restante n'est pas un trajet. Accessibilité non vérifiée.",
     "Aucune approche adaptée. Choisissez un autre point.",
-    "Distance restante à vol d'oiseau"
+    "Distance restante à vol d'oiseau",
+    "Jusqu'à la première restriction (non vérifié)",
+    "Trajet piéton restant, pas pour fauteuil",
+    "Arrêter / vérifier ici",
+    "Le bleu montre la partie sans restriction détectée, pas une accessibilité vérifiée. Le rouge pointillé montre le reste du trajet piéton, pas pour fauteuil. L'arrêt peut être au départ.",
+    "Escaliers cartographiés",
+    "Restriction fauteuil signalée",
+    "Obstacle physique cartographié",
+    "Forte pente signalée",
+    "Revêtement inadapté signalé",
+    "Obstacle possible du relevé : vérifier",
+    "Terrain raide estimé : vérifier",
+    "Obstacle sélectionné : accès non confirmé",
+    "Évaluation du trajet en fauteuil"
   ]
 };
 export const routeText=(lang:string)=>routeWords[lang]??routeWords.en;
