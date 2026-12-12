@@ -46,7 +46,8 @@ export default function CastleMap(props:Props){
   const m=map.current,p=latest.current;if(!m)return;
   if(p.siteBounds){
    const [[w,s],[e,n]]=p.siteBounds,b=p.cad?.bounds;
-   const target:SiteBounds=b&&b[0]>=w&&b[1]>=s&&b[2]<=e&&b[3]<=n?[[Math.max(w,b[0]-.00035),Math.max(s,b[1]-.00023)],[Math.min(e,b[2]+.00035),Math.min(n,b[3]+.00023)]]:p.siteBounds;
+   let target:SiteBounds=b&&b[0]>=w&&b[1]>=s&&b[2]<=e&&b[3]<=n?[[Math.max(w,b[0]-.00035),Math.max(s,b[1]-.00023)],[Math.min(e,b[2]+.00035),Math.min(n,b[3]+.00023)]]:p.siteBounds;
+   const origin=p.visitorLocation??p.demoLocation;if(origin&&insideSite(origin,p.siteBounds)){target=[[Math.min(target[0][0],origin[0]),Math.min(target[0][1],origin[1])],[Math.max(target[1][0],origin[0]),Math.max(target[1][1],origin[1])]];}
    m.fitBounds(target,{padding:36,maxZoom:19,duration:duration(),pitch:0,bearing:0});return;
   }
   if(p.region==='st-goar-rheinfels'&&p.cad&&p.cadShow){
@@ -87,7 +88,8 @@ export default function CastleMap(props:Props){
    for(const c of ['parking','toilets','bus_stop','other']){const img=new Image();img.onload=()=>{if(map.current===m&&!m.hasImage('poi-'+c))m.addImage('poi-'+c,img);};img.src=communityMarker(c);}
    m.addLayer({id:'poi-icons',type:'symbol',source:'pois',layout:{'icon-image':['get','icon'],'icon-size':.65,'icon-allow-overlap':false}});
    try{m.addSource('buildings',{type:'vector',url:'https://tiles.openfreemap.org/planet'});m.addLayer({id:'buildings',type:'fill-extrusion',source:'buildings','source-layer':'building',minzoom:15,layout:{visibility:latest.current.threeD?'visible':'none'},paint:{'fill-extrusion-color':'#b8c5c2','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.65}},'cad-lines');}catch{}
-   if(p.siteBounds){const [[w,s],[e,n]]=p.siteBounds;const outer=[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]],hole=[[w,s],[w,n],[e,n],[e,s],[w,s]];m.addSource('site-mask',{type:'geojson',data:{type:'Feature',geometry:{type:'Polygon',coordinates:[outer,hole]},properties:{}}});m.addLayer({id:'site-mask-fill',type:'fill',source:'site-mask',paint:{'fill-color':'#e8eeea','fill-opacity':1}});}
+   m.moveLayer('demo-location-point');m.moveLayer('visitor-location-point');m.moveLayer('route-start-point');
+   if(p.siteBounds){const [[w,s],[e,n]]=p.siteBounds;const outer=[[w-1,s-1],[e+1,s-1],[e+1,n+1],[w-1,n+1],[w-1,s-1]],hole=[[w,s],[w,n],[e,n],[e,s],[w,s]];m.addSource('site-mask',{type:'geojson',data:{type:'Feature',geometry:{type:'Polygon',coordinates:[outer,hole]},properties:{}}});m.addLayer({id:'site-mask-fill',type:'fill',source:'site-mask',paint:{'fill-color':'#e8eeea','fill-opacity':1}});}
    refresh();const visitor=latest.current.visitorLocation;if(visitor)m.jumpTo({center:visitor,zoom:Math.max(m.getZoom(),18)});else if(!c)focus();else latest.current.onZoomBand(zoomBand(m.getZoom()));
   });
   m.on('moveend',()=>{const c=m.getCenter(),p=latest.current;p.onCamera({region:p.region,center:[c.lng,c.lat],zoom:m.getZoom()});});
