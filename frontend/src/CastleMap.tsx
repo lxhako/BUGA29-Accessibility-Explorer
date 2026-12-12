@@ -9,6 +9,7 @@ import {cadColors,zoomBand,type CadSurvey,type CadFeature} from './cad';
 import {empty,regions,colors,type Place,type Layers,type Region} from './types';
 
 import type {Route} from './routing';
+import {routeParts} from './routePresentation';
 import {insideSite,outerBounds,type SiteBounds} from './localArea';
 type Props={pickPoint?:boolean;siteBounds?:SiteBounds;demoLocation?:Coordinate|null;demoLabel?:string;routes?:Route[];routeId?:string|null;routeStart?:Coordinate|null;visitorLocation?:Coordinate|null;lang:string;largeMarkers:boolean;reduceMotion:boolean;contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;inspection:Coordinate|null;onInspect?: (p:Coordinate)=>void;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
 export default function CastleMap(props:Props){
@@ -21,7 +22,8 @@ export default function CastleMap(props:Props){
   const features=p.cadFeatures;
   (m.getSource('cad-context') as GeoJSONSource).setData({type:'FeatureCollection',features:p.contextFeatures});
   (m.getSource('measure') as GeoJSONSource).setData(measurementFeatures(p.measurePoints) as GeoJSON.GeoJSON);
-  (m.getSource('visitor-routes') as GeoJSONSource).setData({type:'FeatureCollection',features:(p.routes??[]).flatMap(r=>{const active=r.id===p.routeId;const parts=r.progress?[{points:r.points.slice(0,r.progress.stopIndex+1),part:'prefix'},{points:r.points.slice(r.progress.stopIndex),part:'remainder'}]:[{points:r.points,part:r.approachOnly?'approach':'full'}];return parts.filter(x=>x.points.length>=2).map(x=>({type:'Feature' as const,geometry:{type:'LineString' as const,coordinates:x.points},properties:{active,part:x.part}}));})});
+  const activeRoute=p.routes?.find(r=>r.id===p.routeId);
+  (m.getSource('visitor-routes') as GeoJSONSource).setData({type:'FeatureCollection',features:activeRoute?routeParts(activeRoute).map(x=>({type:'Feature' as const,geometry:{type:'LineString' as const,coordinates:x.points},properties:{part:x.part}})):[]});
   const selectedRoute=p.routes?.find(r=>r.id===p.routeId&&(r.approachOnly||!!r.progress));(m.getSource('approach-end') as GeoJSONSource).setData(selectedRoute?{type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:selectedRoute.points[selectedRoute.progress?.stopIndex??selectedRoute.points.length-1]},properties:{blocked:!!selectedRoute.progress,uncertain:!!selectedRoute.progress?.uncertain}}]}:empty);
   (m.getSource('route-start') as GeoJSONSource).setData(p.routeStart?{type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:p.routeStart},properties:{}}]}:empty);
   (m.getSource('demo-location') as GeoJSONSource).setData(p.demoLocation?{type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:p.demoLocation},properties:{label:p.demoLabel??''}}]}:empty);
@@ -34,8 +36,10 @@ export default function CastleMap(props:Props){
   m.setPaintProperty('cad-lines','line-opacity',p.opacity);
   m.setPaintProperty('cad-lines','line-width',p.thickness);
   m.setPaintProperty('cad-points','circle-opacity',p.opacity);
-  m.setPaintProperty('cad-marker-label','icon-opacity',p.opacity);
-  m.getCanvas().style.cursor=p.measuring?'crosshair':'';
+  m.setPaintProperty('cad-marker-label','icon-opacity',activeRoute?.id?p.opacity*.64:p.opacity);
+  m.setPaintProperty('pois','circle-opacity',activeRoute? .52:1);
+  m.setPaintProperty('poi-icons','icon-opacity',activeRoute? .55:1);
+  m.getCanvas().style.cursor=p.measuring||p.pickPoint?'crosshair':'';
   (m.getSource('cad-survey') as GeoJSONSource).setData({type:'FeatureCollection',features:features.map(f=>({...f,properties:{...f.properties,marker:f.properties.groupCount?'cad-icon-'+f.properties.category:''}}))});
   (m.getSource('cad-selected') as GeoJSONSource).setData({type:'FeatureCollection',features:p.cadSelected&&p.region==='st-goar-rheinfels'&&p.cadShow?[p.cadSelected]:[]});
   if(m.getLayer('cad-annotations'))m.setLayoutProperty('cad-annotations','visibility',p.cadLabels?'visible':'none');
@@ -75,8 +79,12 @@ export default function CastleMap(props:Props){
    m.addSource('cad-selected',{type:'geojson',data:empty});
    m.addLayer({id:'cad-selected-lines',type:'line',source:'cad-selected',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#111827','line-width':5,'line-opacity':.9}});
    m.addLayer({id:'cad-selected-points',type:'circle',source:'cad-selected',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#111827','circle-radius':6,'circle-stroke-width':2,'circle-stroke-color':'white'}});
-   m.addSource('visitor-routes',{type:'geojson',data:empty});m.addLayer({id:'route-other',type:'line',source:'visitor-routes',filter:['==',['get','active'],false],paint:{'line-color':'#64748b','line-width':5,'line-opacity':.8,'line-dasharray':[2,1]}});m.addLayer({id:'route-active',type:'line',source:'visitor-routes',filter:['all',['==',['get','active'],true],['!=',['get','part'],'remainder']],paint:{'line-color':['case',['==',['get','part'],'approach'],'#a16207','#2563eb'],'line-width':6,'line-opacity':.9}});m.addLayer({id:'route-remainder',type:'line',source:'visitor-routes',filter:['all',['==',['get','active'],true],['==',['get','part'],'remainder']],paint:{'line-color':'#b91c1c','line-width':5,'line-dasharray':[2,2],'line-opacity':.85}});
-   m.addSource('approach-end',{type:'geojson',data:empty});m.addLayer({id:'approach-end-point',type:'circle',source:'approach-end',paint:{'circle-color':['case',['all',['get','blocked'],['!',['get','uncertain']]],'#b91c1c','#a16207'],'circle-radius':9,'circle-stroke-width':3,'circle-stroke-color':'white'}});
+   m.addSource('visitor-routes',{type:'geojson',data:empty});
+   m.addLayer({id:'route-remainder',type:'line',source:'visitor-routes',filter:['==',['get','part'],'remainder'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#64748b','line-width':4,'line-dasharray':[1.5,2.5],'line-opacity':.82}});
+   m.addLayer({id:'route-casing',type:'line',source:'visitor-routes',filter:['!=',['get','part'],'remainder'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':11,'line-opacity':.96}});
+   m.addLayer({id:'route-active',type:'line',source:'visitor-routes',filter:['!=',['get','part'],'remainder'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','part'],'approach','#a16207','check','#a16207','restricted','#b91c1c','#2563eb'],'line-width':7,'line-opacity':1}});
+   m.addSource('approach-end',{type:'geojson',data:empty});m.addLayer({id:'approach-end-point',type:'circle',source:'approach-end',paint:{'circle-color':['case',['all',['get','blocked'],['!',['get','uncertain']]],'#b91c1c','#a16207'],'circle-radius':12,'circle-stroke-width':4,'circle-stroke-color':'white'}});
+   m.addLayer({id:'approach-end-inner',type:'circle',source:'approach-end',paint:{'circle-radius':3,'circle-color':'#ffffff'}});
    m.addSource('route-start',{type:'geojson',data:empty});m.addLayer({id:'route-start-point',type:'circle',source:'route-start',paint:{'circle-color':'#164b43','circle-radius':9,'circle-stroke-color':'white','circle-stroke-width':3}});
    m.addSource('demo-location',{type:'geojson',data:empty});m.addLayer({id:'demo-location-point',type:'circle',source:'demo-location',paint:{'circle-color':'#ffffff','circle-radius':10,'circle-stroke-color':'#164b43','circle-stroke-width':4}});
    m.addSource('visitor-location',{type:'geojson',data:empty});m.addLayer({id:'visitor-location-point',type:'circle',source:'visitor-location',paint:{'circle-color':'#2563eb','circle-radius':9,'circle-stroke-width':3,'circle-stroke-color':'#ffffff'}});
@@ -90,7 +98,7 @@ export default function CastleMap(props:Props){
    for(const c of ['parking','toilets','bus_stop','other']){const img=new Image();img.onload=()=>{if(map.current===m&&!m.hasImage('poi-'+c))m.addImage('poi-'+c,img);};img.src=communityMarker(c);}
    m.addLayer({id:'poi-icons',type:'symbol',source:'pois',layout:{'icon-image':['get','icon'],'icon-size':.65,'icon-allow-overlap':false}});
    try{m.addSource('buildings',{type:'vector',url:'https://tiles.openfreemap.org/planet'});m.addLayer({id:'buildings',type:'fill-extrusion',source:'buildings','source-layer':'building',minzoom:15,layout:{visibility:latest.current.threeD?'visible':'none'},paint:{'fill-extrusion-color':'#b8c5c2','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.65}},'cad-lines');}catch{}
-   m.moveLayer('approach-end-point');m.moveLayer('demo-location-point');m.moveLayer('visitor-location-point');m.moveLayer('route-start-point');
+   m.moveLayer('route-remainder');m.moveLayer('route-casing');m.moveLayer('route-active');m.moveLayer('demo-location-point');m.moveLayer('visitor-location-point');m.moveLayer('route-start-point');m.moveLayer('approach-end-point');m.moveLayer('approach-end-inner');
    if(p.siteBounds){const [[w,s],[e,n]]=p.siteBounds;const outer=[[w-1,s-1],[e+1,s-1],[e+1,n+1],[w-1,n+1],[w-1,s-1]],hole=[[w,s],[w,n],[e,n],[e,s],[w,s]];m.addSource('site-mask',{type:'geojson',data:{type:'Feature',geometry:{type:'Polygon',coordinates:[outer,hole]},properties:{}}});m.addLayer({id:'site-mask-fill',type:'fill',source:'site-mask',paint:{'fill-color':'#e8eeea','fill-opacity':1}});}
    refresh();const visitor=latest.current.visitorLocation;if(visitor)m.jumpTo({center:visitor,zoom:Math.max(m.getZoom(),18)});else if(!c)focus();else latest.current.onZoomBand(zoomBand(m.getZoom()));
   });
@@ -101,7 +109,7 @@ export default function CastleMap(props:Props){
   const observer=new ResizeObserver(()=>m.resize());observer.observe(node.current);
   return()=>{observer.disconnect();m.remove();map.current=null;};
  },[]);
- useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels,props.contextFeatures,props.opacity,props.thickness,props.measuring,props.measurePoints,props.inspection,props.largeMarkers,props.visitorLocation,props.routes,props.routeId,props.routeStart,props.demoLocation,props.demoLabel]);
+ useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels,props.contextFeatures,props.opacity,props.thickness,props.measuring,props.measurePoints,props.inspection,props.largeMarkers,props.visitorLocation,props.routes,props.routeId,props.routeStart,props.demoLocation,props.demoLabel,props.pickPoint]);
  // Fit to the survey when it first arrives, on region change or on explicit reset/zoom.
  const lastFocus=useRef([props.region,props.focus,props.cadFocus,props.cad] as const);
  useEffect(()=>{const last=lastFocus.current;lastFocus.current=[props.region,props.focus,props.cadFocus,props.cad];if(last[0]!==props.region||last[1]!==props.focus||last[2]!==props.cadFocus||last[3]!==props.cad)focus();},[props.region,props.focus,props.cadFocus,props.cad]);

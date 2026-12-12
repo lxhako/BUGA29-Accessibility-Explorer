@@ -6,6 +6,7 @@ import {defaultRouteStart,type Network,type Route} from './routing';
 import {enrichCadNetwork} from './cadRouting';
 import {castleBounds,insideSite,boundedNetwork,entranceLabel} from './localArea';
 import {routeText} from './routeCopy';
+import {stopText} from './routePresentation';
 import {Route as RouteIcon,ChevronUp,ChevronDown} from 'lucide-react';
 import AccessibilitySettings from './AccessibilitySettings';
 import AccessProfiles from './AccessProfiles';
@@ -87,6 +88,7 @@ export default function App(){
  },[safePlaces,listMarkers,query,lang,effectiveStart]);
  const obstacleLines=evidence?[evidence.stairs!==null?w[9]+': '+Math.round(evidence.stairs)+' m':'',evidence.kerbs!==null?w[10]+': '+Math.round(evidence.kerbs)+' m':''].filter(Boolean):[];
  const terrainText=evidence?.terrain==='variation'?v[9]:v[10];
+ const activeRoute=routes.find(r=>r.id===routeId);
  const reportText=destination?.place?.conflict?w[25]:ratingText(evidence?.access??'unknown');
  const profileNotes=[prefs.profiles.includes('hearing')?a[25]:null,prefs.profiles.includes('sensory')?a[26]:null,prefs.profiles.includes('blind')||prefs.profiles.includes('lowVision')?a[27]:null].filter(Boolean);
  const spoken=[title,w[2]+': '+reportText,v[7]+': '+(obstacleLines.join('. ')||v[12]),v[8]+': '+terrainText,v[11],q[42],...profileNotes].join('. ');
@@ -101,13 +103,14 @@ export default function App(){
     {!prefs.list&&<CastleMap pickPoint={picking||pickingDestination} siteBounds={castleBounds} demoLocation={!near?demoStart?.point??null:null} demoLabel={demoStart?.title??''} lang={lang} largeMarkers={prefs.markers} reduceMotion={effectivePrefs.motion} contextFeatures={emptyFeatures} opacity={1} thickness={1} measuring={false} measurePoints={emptyPoints} onMeasure={()=>{}} inspection={destination?.point??null} onInspect={inspect} visitorLocation={near&&position?position.point:null} routes={routes} routeId={routeId} routeStart={routing&&start&&!start.demo?start.point:null} initialCamera={camera.current} onCamera={c=>{camera.current=c;}} cad={cad} cadShow={true} cadLayer="" cadFocus={0} cadFeatures={markers} cadSelected={destination?.feature??null} cadLocate={cadLocate} cadLabels={false} onZoomBand={setBand} onCad={chooseFeature} region={region} places={safePlaces} layers={layers} threeD={false} focus={focus} selected={destination?.place??null} onPlace={choosePlace} onError={setMapError}/>}
     <div className="visitor-map-actions"><button className={button} onClick={locate} disabled={locState==='loading'}><LocateFixed size={19} aria-hidden="true"/>{v[2]}</button><button className={button} onClick={()=>setFocus(n=>n+1)}><MapIcon size={19} aria-hidden="true"/>{v[16]}</button></div>
     {!near&&demoStart&&<div className="demo-location-label" role="status"><span className="demo-dot" aria-hidden="true"/>{demoStart.title}</div>}
+    {activeRoute&&!picking&&!pickingDestination&&<div className="route-map-key" aria-label={rt[79]}>{activeRoute.progress?<><strong>{stopText(activeRoute,rt)}</strong><span><i className="map-key-line prefix"/>{rt[75]}</span><span><i className={'map-key-line '+(activeRoute.progress.uncertain?'check':'restricted')}/>{rt[activeRoute.progress.uncertain?77:76]}</span><span><i className="map-key-line remainder"/>{rt[78]}</span></>:<><strong>{rt[81]}</strong><span><i className={'map-key-line '+(activeRoute.approachOnly?'check':'prefix')}/>{activeRoute.approachOnly?rt[57]:rt[8]} · {Math.round(activeRoute.distance)} m</span></>}</div>}
     {mapError&&<p className="visitor-map-error" role="status">{t[59]}</p>}
    </main>
    <aside id="visitor-content" className="sidebar visitor-sidebar" aria-label={t[5]}>
     <div className="sheet-handle"><button className="visitor-button" aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}>{expanded?<ChevronDown size={18}/>:<ChevronUp size={18}/>} {rt[expanded?25:24]}</button></div><div className="visitor-content visitor-content-wide">
      {!routing&&<div className="global-search"><Search size={21} aria-hidden="true"/><input ref={search} aria-label={v[1]} placeholder={v[1]} value={query} onChange={e=>{setQuery(e.target.value);setLimit(8);if(!picking){closeRoutes();setDestination(null);}setSettings(false);}}/>{query&&<button aria-label={q[46]} onClick={()=>{setQuery('');setLimit(8);search.current?.focus();}}><X size={20}/></button>}</div>}
      {prefs.list&&<button className={button} onClick={locate} disabled={locState==='loading'}><LocateFixed size={19}/>{v[2]}</button>}
-     {!near&&demoStart&&<p className="demo-start-note">{rt[36]}</p>}
+     {!routing&&!near&&demoStart&&<p className="demo-start-note">{rt[36]}</p>}
      {!near&&!demoStart&&networkStatus==='error'&&<div className="visitor-location"><p role="status">{rt[11]}</p><button className={button} onClick={()=>setNetworkAttempt(n=>n+1)}>{rt[35]}</button></div>}
      {locState!=='idle'&&<div className="visitor-location" role="status"><p>{locState==='loading'?t[53]:locState==='error'?t[55]:near?v[18]:rt[38]}{near&&position&&' · '+v[17]+': ±'+Math.round(position.accuracy)+' m'}</p><button className={button} onClick={clearLocation}>{v[3]}</button></div>}
      {!settings&&!routing&&!prefs.list&&<div className="visitor-legend visitor-legend-wide" aria-label={t[19]}>{(['yes','limited','no','unknown'] as const).map(r=><span key={r}><i className={'rating-dot rating-'+r} aria-hidden="true"/>{ratingText(r)}</span>)}<span><img src={markerUrl('stairs')} alt="" width="18" height="18"/>{cadCategoryLabel('stairs',lang)}</span><span><img src={markerUrl('kerbs')} alt="" width="18" height="18"/>{cadCategoryLabel('kerbs',lang)}</span></div>}
