@@ -1,6 +1,10 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {MapPin,Search,LocateFixed,Settings,ArrowLeft,AlertTriangle,Mountain,Accessibility,Map as MapIcon,X} from 'lucide-react';
 import CastleMap from './CastleMap';
+import RoutePlanner,{type Start} from './RoutePlanner';
+import type {Route} from './routing';
+import {routeText} from './routeCopy';
+import {Route as RouteIcon,ChevronUp,ChevronDown} from 'lucide-react';
 import AccessibilitySettings from './AccessibilitySettings';
 import AccessProfiles from './AccessProfiles';
 import AccessNarrator from './AccessNarrator';
@@ -28,6 +32,7 @@ type Position={point:Coordinate;accuracy:number};
 const button='visitor-button';
 export default function App(){
  const [lang,setLang]=useState('en'),[prefs,setPrefs]=useState<Preferences>(readPreferences);
+ const [expanded,setExpanded]=useState(false),[routing,setRouting]=useState(false),[picking,setPicking]=useState(false),[start,setStart]=useState<Start|null>(null),[routes,setRoutes]=useState<Route[]>([]),[routeId,setRouteId]=useState<string|null>(null);
  const [settings,setSettings]=useState(false),[query,setQuery]=useState(''),[limit,setLimit]=useState(8);
  const [places,setPlaces]=useState<Place[]>([]),[loading,setLoading]=useState(true),[sourceError,setSourceError]=useState(false);
  const [cad,setCad]=useState<CadSurvey|null>(null),[cadState,setCadState]=useState<'loading'|'ready'|'missing'>('loading');
@@ -35,7 +40,7 @@ export default function App(){
  const [locState,setLocState]=useState<'idle'|'loading'|'error'|'ready'>('idle');
  const [focus,setFocus]=useState(0),[cadLocate,setCadLocate]=useState(0),[band,setBand]=useState(2),[mapError,setMapError]=useState('');
  const request=useRef(0),camera=useRef<MapCamera|null>(null),heading=useRef<HTMLHeadingElement>(null),search=useRef<HTMLInputElement>(null),settingsButton=useRef<HTMLButtonElement>(null);
- const v=visitorText(lang),t=words(lang),a=accessibilityText(lang),q=quickText(lang),w=wheelchairText(lang);
+ const rt=routeText(lang),v=visitorText(lang),t=words(lang),a=accessibilityText(lang),q=quickText(lang),w=wheelchairText(lang);
  const effectivePrefs=useMemo(()=>({...prefs,simple:prefs.simple||prefs.profiles.includes('cognitive'),motion:prefs.motion||prefs.profiles.includes('sensory')}),[prefs]);
  const allFeatures=cad?.collection.features??emptyFeatures;
  const markers=useMemo(()=>visitorMarkers(allFeatures,band),[allFeatures,band]);
@@ -53,13 +58,15 @@ export default function App(){
  const title=destination?.feature?featureName(destination.feature):destination?.kind==='point'?v[6]:destination?.title;
  const evidence=useMemo(()=>destination?destinationEvidence(destination.point,allFeatures,places,destination.feature,destination.place):null,[destination,allFeatures,places]);
  const ratingText=(rating:Rating)=>t[{yes:41,limited:42,no:43,unknown:37}[rating]];
- const select=(d:Destination)=>{setDestination(d);setSettings(false);};
+ const closeRoutes=()=>{setRouting(false);setPicking(false);setRoutes([]);setRouteId(null);};
+ const chooseStart=(s:Start)=>{setStart(s);setPicking(false);setExpanded(true);};
+ const select=(d:Destination)=>{if(picking){chooseStart({point:d.point,title:d.title});return;}closeRoutes();setDestination(d);setSettings(false);setExpanded(true);};
  const choosePlace=(p:Place)=>select({point:[p.lon,p.lat],title:p.name,place:p});
  const chooseFeature=(f:CadFeature,move=false)=>{select({point:anchor(f),title:featureName(f),feature:f});if(move)setCadLocate(n=>n+1);};
  const inspect=(p:Coordinate)=>select({point:p,title:v[6],kind:'point'});
- const back=()=>{setDestination(null);setSettings(false);requestAnimationFrame(()=>search.current?.focus());};
+ const back=()=>{closeRoutes();setDestination(null);setSettings(false);requestAnimationFrame(()=>search.current?.focus());};
  const closeSettings=()=>{setSettings(false);requestAnimationFrame(()=>settingsButton.current?.focus());};
- useEffect(()=>{if(destination&&!settings){heading.current?.focus({preventScroll:true});if(window.matchMedia('(max-width:850px)').matches)heading.current?.scrollIntoView({block:'nearest',behavior:'auto'});}},[destination,settings]);
+ useEffect(()=>{if(destination&&!settings&&!routing)heading.current?.focus({preventScroll:true});},[destination,settings,routing]);
  const locate=()=>{const id=++request.current;if(!navigator.geolocation){setLocState('error');return;}setLocState('loading');navigator.geolocation.getCurrentPosition(p=>{if(id!==request.current)return;setPosition({point:[p.coords.longitude,p.coords.latitude],accuracy:p.coords.accuracy});setLocState('ready');},()=>{if(id===request.current)setLocState('error');},{timeout:10000,maximumAge:0,enableHighAccuracy:true});};
  const clearLocation=()=>{request.current++;setPosition(null);setLocState('idle');};
  const destinations=useMemo(()=>{
@@ -78,23 +85,24 @@ export default function App(){
   <a href="#visitor-content" className="sr-only focus:not-sr-only">{t[18]}</a>
   <header className="app-header visitor-header">
    <div className="visitor-brand"><MapPin size={29} aria-hidden="true"/><div><h1>Burg Rheinfels</h1><p>BUGA 2029</p></div></div>
-   <div className="header-actions"><select className={button} aria-label={t[17]} value={lang} onChange={e=>setLang(e.target.value)}>{Object.entries(languages).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select><button ref={settingsButton} className={button} aria-expanded={settings} onClick={()=>settings?closeSettings():setSettings(true)}><Settings size={19} aria-hidden="true"/>{q[4]}</button></div>
+   <div className="header-actions"><select className={button} aria-label={t[17]} value={lang} onChange={e=>setLang(e.target.value)}>{Object.entries(languages).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select><button ref={settingsButton} className={button} aria-expanded={settings} onClick={()=>{if(settings)closeSettings();else{setSettings(true);setExpanded(true);}}}><Settings size={19} aria-hidden="true"/>{q[4]}</button></div>
   </header>
-  <div className="workspace visitor-workspace">
+  <div className={'workspace visitor-workspace bottom-workspace '+(expanded?'sheet-expanded':'sheet-compact')}>
    <main className="map-region" aria-label={t[48]} hidden={prefs.list}>
-    {!prefs.list&&<CastleMap lang={lang} largeMarkers={prefs.markers} reduceMotion={effectivePrefs.motion} contextFeatures={emptyFeatures} opacity={1} thickness={1} measuring={false} measurePoints={emptyPoints} onMeasure={()=>{}} inspection={destination?.point??null} onInspect={inspect} visitorLocation={near&&position?position.point:null} initialCamera={camera.current} onCamera={c=>{camera.current=c;}} cad={cad} cadShow={true} cadLayer="" cadFocus={0} cadFeatures={markers} cadSelected={destination?.feature??null} cadLocate={cadLocate} cadLabels={false} onZoomBand={setBand} onCad={chooseFeature} region={region} places={safePlaces} layers={layers} threeD={false} focus={focus} selected={destination?.place??null} onPlace={choosePlace} onError={setMapError}/>}
+    {!prefs.list&&<CastleMap lang={lang} largeMarkers={prefs.markers} reduceMotion={effectivePrefs.motion} contextFeatures={emptyFeatures} opacity={1} thickness={1} measuring={false} measurePoints={emptyPoints} onMeasure={()=>{}} inspection={destination?.point??null} onInspect={inspect} visitorLocation={near&&position?position.point:null} routes={routes} routeId={routeId} routeStart={routing?start?.point??null:null} initialCamera={camera.current} onCamera={c=>{camera.current=c;}} cad={cad} cadShow={true} cadLayer="" cadFocus={0} cadFeatures={markers} cadSelected={destination?.feature??null} cadLocate={cadLocate} cadLabels={false} onZoomBand={setBand} onCad={chooseFeature} region={region} places={safePlaces} layers={layers} threeD={false} focus={focus} selected={destination?.place??null} onPlace={choosePlace} onError={setMapError}/>}
     <div className="visitor-map-actions"><button className={button} onClick={locate} disabled={locState==='loading'}><LocateFixed size={19} aria-hidden="true"/>{v[2]}</button><button className={button} onClick={()=>setFocus(n=>n+1)}><MapIcon size={19} aria-hidden="true"/>{v[16]}</button></div>
     {mapError&&<p className="visitor-map-error" role="status">{t[59]}</p>}
    </main>
    <aside id="visitor-content" className="sidebar visitor-sidebar" aria-label={v[20]}>
-    <div className="visitor-content">
-     <div className="global-search"><Search size={21} aria-hidden="true"/><input ref={search} aria-label={v[1]} placeholder={v[1]} value={query} onChange={e=>{setQuery(e.target.value);setLimit(8);setDestination(null);setSettings(false);}}/>{query&&<button aria-label={q[46]} onClick={()=>{setQuery('');setLimit(8);search.current?.focus();}}><X size={20}/></button>}</div>
+    <div className="sheet-handle"><button className="visitor-button" aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}>{expanded?<ChevronDown size={18}/>:<ChevronUp size={18}/>} {rt[expanded?25:24]}</button></div><div className="visitor-content">
+     <div className="global-search"><Search size={21} aria-hidden="true"/><input ref={search} aria-label={v[1]} placeholder={v[1]} value={query} onChange={e=>{setQuery(e.target.value);setLimit(8);if(!picking){closeRoutes();setDestination(null);}setSettings(false);}}/>{query&&<button aria-label={q[46]} onClick={()=>{setQuery('');setLimit(8);search.current?.focus();}}><X size={20}/></button>}</div>
      {prefs.list&&<button className={button} onClick={locate} disabled={locState==='loading'}><LocateFixed size={19}/>{v[2]}</button>}
      {locState!=='idle'&&<div className="visitor-location" role="status"><p>{locState==='loading'?t[53]:locState==='error'?t[55]:near?v[18]:v[4]}{position&&' · '+v[17]+': ±'+Math.round(position.accuracy)+' m'}</p><button className={button} onClick={clearLocation}>{v[3]}</button></div>}
-     {!settings&&!prefs.list&&<div className="visitor-legend" aria-label={t[19]}>{(['yes','limited','no','unknown'] as const).map(r=><span key={r}><i className={'rating-dot rating-'+r} aria-hidden="true"/>{ratingText(r)}</span>)}<span><img src={markerUrl('stairs')} alt="" width="18" height="18"/>{cadCategoryLabel('stairs',lang)}</span><span><img src={markerUrl('kerbs')} alt="" width="18" height="18"/>{cadCategoryLabel('kerbs',lang)}</span><span><img src={markerUrl('entrances')} alt="" width="18" height="18"/>{cadCategoryLabel('entrances',lang)}</span></div>}
-     {settings?<><AccessProfiles prefs={prefs} onChange={setPrefs} lang={lang}/><AccessibilitySettings prefs={prefs} onChange={setPrefs} lang={lang} onClose={closeSettings}/></>:destination&&evidence?<section className="visitor-detail">
+     {!settings&&!routing&&!prefs.list&&<div className="visitor-legend" aria-label={t[19]}>{(['yes','limited','no','unknown'] as const).map(r=><span key={r}><i className={'rating-dot rating-'+r} aria-hidden="true"/>{ratingText(r)}</span>)}<span><img src={markerUrl('stairs')} alt="" width="18" height="18"/>{cadCategoryLabel('stairs',lang)}</span><span><img src={markerUrl('kerbs')} alt="" width="18" height="18"/>{cadCategoryLabel('kerbs',lang)}</span><span><img src={markerUrl('entrances')} alt="" width="18" height="18"/>{cadCategoryLabel('entrances',lang)}</span></div>}
+     {settings?<><AccessProfiles prefs={prefs} onChange={setPrefs} lang={lang}/><AccessibilitySettings prefs={prefs} onChange={setPrefs} lang={lang} onClose={closeSettings}/></>:routing&&destination?<RoutePlanner lang={lang} end={{point:destination.point,title:title??v[6]}} start={start} gps={near&&position?{point:position.point,title:v[2]}:null} choices={destinations.map(d=>({point:d.point,title:d.title}))} profiles={prefs.profiles} picking={picking} onStart={chooseStart} onPick={()=>{setPicking(true);setExpanded(false);}} onRoutes={(r,id)=>{setRoutes(r);setRouteId(id);}} onClose={closeRoutes} speech={prefs.speech}/>:destination&&evidence?<section className="visitor-detail">
       <button className={button} onClick={back}><ArrowLeft size={18} aria-hidden="true"/>{q[28]}</button>
       <div><p className="visitor-kicker">{v[5]}</p><h2 ref={heading} tabIndex={-1}>{title}</h2>{position&&<p>{v[14]}: {Math.round(metres(position.point,destination.point)).toLocaleString(lang)} m</p>}</div>
+      <button className="route-primary" onClick={()=>{setRouting(true);setStart(near&&position?{point:position.point,title:v[2]}:null);setExpanded(true);}}><RouteIcon size={21}/>{rt[0]}</button>
       <div className={'visitor-fact access-'+evidence.access}><Accessibility size={25} aria-hidden="true"/><div><h3>{w[2]}</h3><strong>{reportText}</strong><p>{evidence.access==='unknown'?w[16]:v[15]}</p></div></div>
       <div className={'visitor-fact '+(obstacleLines.length?'visitor-caution':'')}><AlertTriangle size={25} aria-hidden="true"/><div><h3>{v[7]}</h3>{obstacleLines.length?<ul>{obstacleLines.map(line=><li key={line}>{line}</li>)}</ul>:<p>{v[12]}</p>}</div></div>
       <div className={'visitor-fact '+(evidence.terrain==='variation'?'visitor-caution':'')}><Mountain size={25} aria-hidden="true"/><div><h3>{v[8]}</h3><strong>{terrainText}</strong><p>{v[11]}</p>{evidence.terrain==='variation'&&!effectivePrefs.simple&&<p>{v[19]}</p>}</div></div>

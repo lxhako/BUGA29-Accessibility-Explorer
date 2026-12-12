@@ -177,6 +177,40 @@ async def get_places(
     return await load_places(background=fast, region=region)
 
 
+# Fixed-area, cached pedestrian topology; no visitor coordinates are requested.
+WALK_NETWORK = None
+WALK_NETWORK_AT = 0.0
+WALK_NETWORK_LOCK = asyncio.Lock()
+
+@app.get("/api/walking-network")
+async def walking_network():
+    global WALK_NETWORK, WALK_NETWORK_AT
+    async with WALK_NETWORK_LOCK:
+        if WALK_NETWORK is not None and time.monotonic() - WALK_NETWORK_AT < 900:
+            return WALK_NETWORK
+        query = """
+        [out:json][timeout:25];
+        way(around:1000,50.1543,7.7046)["highway"~"^(footway|path|pedestrian|steps|living_street|residential|service|unclassified|track|tertiary|secondary|primary|corridor)$"];
+        (._;>;);out body;
+        """
+        try:
+            async with httpx.AsyncClient(headers={"User-Agent":"BUGA29-Accessibility-Student-Project/0.3"}) as client:
+                payload, _ = await query_overpass(client, query, servers=configured_servers())
+        except (OverpassUnavailable, ValueError):
+            raise HTTPException(status_code=503, detail="Walking network unavailable")
+        nodes, ways = [], []
+        for item in payload["elements"]:
+            if item.get("type") == "node" and valid_coords(item.get("lat"), item.get("lon")):
+                nodes.append({"id":item["id"],"point":[item["lon"],item["lat"]],"tags":item.get("tags",{})})
+            elif item.get("type") == "way" and len(item.get("nodes",[])) >= 2:
+                ways.append({"id":item["id"],"nodes":item["nodes"],"tags":item.get("tags",{})})
+        if not nodes or not ways:
+            raise HTTPException(status_code=503, detail="Walking network unavailable")
+        WALK_NETWORK = {"nodes":nodes,"ways":ways,"source":"OpenStreetMap","updated_at":now_iso()}
+        WALK_NETWORK_AT = time.monotonic()
+        return WALK_NETWORK
+
+
 @app.get("/api/regions")
 async def get_regions():
     return {"regions": {key: {**value} for key, value in PILOTS.items()},

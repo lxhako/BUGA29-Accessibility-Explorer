@@ -8,7 +8,8 @@ import maplibregl,{type GeoJSONSource,type Map as MapInstance} from 'maplibre-gl
 import {cadColors,zoomBand,type CadSurvey,type CadFeature} from './cad';
 import {empty,regions,colors,type Place,type Layers,type Region} from './types';
 
-type Props={visitorLocation?:Coordinate|null;lang:string;largeMarkers:boolean;reduceMotion:boolean;contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;inspection:Coordinate|null;onInspect?: (p:Coordinate)=>void;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
+import type {Route} from './routing';
+type Props={routes?:Route[];routeId?:string|null;routeStart?:Coordinate|null;visitorLocation?:Coordinate|null;lang:string;largeMarkers:boolean;reduceMotion:boolean;contextFeatures:CadFeature[];opacity:number;thickness:number;measuring:boolean;measurePoints:Coordinate[];onMeasure:(p:Coordinate)=>void;inspection:Coordinate|null;onInspect?: (p:Coordinate)=>void;initialCamera:MapCamera|null;onCamera:(v:MapCamera)=>void;cad:CadSurvey|null;cadShow:boolean;cadLayer:string;cadFocus:number;cadFeatures:CadFeature[];cadSelected:CadFeature|null;cadLocate:number;cadLabels:boolean;onZoomBand:(band:number)=>void;onCad:(f:CadFeature)=>void;region:Region;places:Place[];layers:Layers;threeD:boolean;focus:number;selected:Place|null;onPlace:(p:Place)=>void;onError:(s:string)=>void};
 export default function CastleMap(props:Props){
  const node=useRef<HTMLDivElement>(null),map=useRef<MapInstance|null>(null),latest=useRef(props);latest.current=props;
  const start=useRef(props.initialCamera);
@@ -19,6 +20,8 @@ export default function CastleMap(props:Props){
   const features=p.cadFeatures;
   (m.getSource('cad-context') as GeoJSONSource).setData({type:'FeatureCollection',features:p.contextFeatures});
   (m.getSource('measure') as GeoJSONSource).setData(measurementFeatures(p.measurePoints) as GeoJSON.GeoJSON);
+  (m.getSource('visitor-routes') as GeoJSONSource).setData({type:'FeatureCollection',features:(p.routes??[]).map(r=>({type:'Feature',geometry:{type:'LineString',coordinates:r.points},properties:{active:r.id===p.routeId}}))});
+  (m.getSource('route-start') as GeoJSONSource).setData(p.routeStart?{type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:p.routeStart},properties:{}}]}:empty);
   (m.getSource('visitor-location') as GeoJSONSource).setData(p.visitorLocation?{type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:p.visitorLocation},properties:{}}]}:empty);
   (m.getSource('inspection') as GeoJSONSource).setData(p.inspection?{type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:p.inspection},properties:{}}]}:empty);
   m.setLayoutProperty('cad-marker-label','icon-size',p.largeMarkers?1.2:.85);
@@ -63,6 +66,8 @@ export default function CastleMap(props:Props){
    m.addSource('cad-selected',{type:'geojson',data:empty});
    m.addLayer({id:'cad-selected-lines',type:'line',source:'cad-selected',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#111827','line-width':5,'line-opacity':.9}});
    m.addLayer({id:'cad-selected-points',type:'circle',source:'cad-selected',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#111827','circle-radius':6,'circle-stroke-width':2,'circle-stroke-color':'white'}});
+   m.addSource('visitor-routes',{type:'geojson',data:empty});m.addLayer({id:'route-other',type:'line',source:'visitor-routes',filter:['==',['get','active'],false],paint:{'line-color':'#64748b','line-width':5,'line-opacity':.8,'line-dasharray':[2,1]}});m.addLayer({id:'route-active',type:'line',source:'visitor-routes',filter:['==',['get','active'],true],paint:{'line-color':'#2563eb','line-width':6,'line-opacity':.9}});
+   m.addSource('route-start',{type:'geojson',data:empty});m.addLayer({id:'route-start-point',type:'circle',source:'route-start',paint:{'circle-color':'#164b43','circle-radius':9,'circle-stroke-color':'white','circle-stroke-width':3}});
    m.addSource('visitor-location',{type:'geojson',data:empty});m.addLayer({id:'visitor-location-point',type:'circle',source:'visitor-location',paint:{'circle-color':'#2563eb','circle-radius':9,'circle-stroke-width':3,'circle-stroke-color':'#ffffff'}});
    m.addSource('inspection',{type:'geojson',data:empty});
    m.addLayer({id:'inspection-point',type:'circle',source:'inspection',paint:{'circle-color':'#111827','circle-radius':10,'circle-stroke-width':3,'circle-stroke-color':'#ffffff','circle-opacity':.85}});
@@ -83,7 +88,7 @@ export default function CastleMap(props:Props){
   const observer=new ResizeObserver(()=>m.resize());observer.observe(node.current);
   return()=>{observer.disconnect();m.remove();map.current=null;};
  },[]);
- useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels,props.contextFeatures,props.opacity,props.thickness,props.measuring,props.measurePoints,props.inspection,props.largeMarkers,props.visitorLocation]);
+ useEffect(refresh,[props.places,props.layers,props.region,props.cadFeatures,props.cadShow,props.cadSelected,props.cadLabels,props.contextFeatures,props.opacity,props.thickness,props.measuring,props.measurePoints,props.inspection,props.largeMarkers,props.visitorLocation,props.routes,props.routeId,props.routeStart]);
  // Fit to the survey when it first arrives, on region change or on explicit reset/zoom.
  const lastFocus=useRef([props.region,props.focus,props.cadFocus,props.cad] as const);
  useEffect(()=>{const last=lastFocus.current;lastFocus.current=[props.region,props.focus,props.cadFocus,props.cad];if(last[0]!==props.region||last[1]!==props.focus||last[2]!==props.cadFocus||last[3]!==props.cad)focus();},[props.region,props.focus,props.cadFocus,props.cad]);
@@ -91,5 +96,6 @@ export default function CastleMap(props:Props){
  useEffect(()=>{const m=map.current,p=props.selected;if(!m||!p)return;m.easeTo({center:[p.lon,p.lat],zoom:Math.max(m.getZoom(),18),duration:duration()});},[props.selected]);
  useEffect(()=>{const m=map.current,f=props.cadSelected;if(!m||!f||!props.cadLocate)return;if(f.geometry.type==='Point'){m.easeTo({center:f.geometry.coordinates as [number,number],zoom:Math.max(m.getZoom(),19),duration:duration()});}else{const b=new maplibregl.LngLatBounds();f.geometry.coordinates.forEach(p=>b.extend(p as [number,number]));m.fitBounds(b,{padding:70,maxZoom:20,duration:duration()});}},[props.cadLocate]);
  useEffect(()=>{const m=map.current,p=props.visitorLocation;if(m&&p)m.easeTo({center:p,zoom:Math.max(m.getZoom(),18),duration:duration()});},[props.visitorLocation]);
+ useEffect(()=>{const m=map.current,r=props.routes?.find(r=>r.id===props.routeId);if(!m||!r)return;const bounds=new maplibregl.LngLatBounds();r.points.forEach(p=>bounds.extend(p));m.fitBounds(bounds,{padding:48,maxZoom:19,duration:duration()});},[props.routeId,props.routes]);
  return <div ref={node} className="map-canvas" aria-label={words(props.lang)[48]}/>;
 }

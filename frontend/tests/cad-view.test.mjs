@@ -117,3 +117,23 @@ test('height variation never becomes a flat or directional slope claim',()=>{
  assert.equal(destinationEvidence(p,[a],[]).terrain,'unknown');
  assert.equal(destinationEvidence(p,[a,{...b,properties:{...b.properties,annotation:'G-Pt_140.00'}}],[]).terrain,'unknown');
 });
+
+import {planRoutes} from '../src/routing.ts';
+test('routing uses connected mapped paths and avoids stairs for mobility profiles',()=>{
+ const p=[7.7046,50.1543],nodes=[{id:1,point:p,tags:{}},{id:2,point:[7.7047,50.1543],tags:{}},{id:3,point:[7.7048,50.1543],tags:{}},{id:4,point:[7.7047,50.1544],tags:{}}];
+ const network={nodes,ways:[{id:1,nodes:[1,2,3],tags:{highway:'steps'}},{id:2,nodes:[1,4,3],tags:{highway:'footway'}}]};
+ const walk=planRoutes(network,p,nodes[2].point,[]);
+ assert.equal(walk.length,2);assert.ok(walk[0].stairs>0);
+ const wheelchair=planRoutes(network,p,nodes[2].point,['wheelchair']);
+ assert.equal(wheelchair.length,1);assert.equal(wheelchair[0].stairs,0);assert.ok(wheelchair[0].unknown>0);
+ assert.deepEqual(planRoutes(network,[0,0],nodes[2].point,[]),[]);
+ assert.deepEqual(planRoutes({...network,ways:[network.ways[0]]},p,nodes[2].point,['wheelchair']),[]);
+});
+test('explicit private paths and reverse foot restrictions are respected',()=>{
+ const nodes=[{id:1,point:[7.7046,50.1543],tags:{}},{id:2,point:[7.705,50.1543],tags:{}}];
+ const n={nodes,ways:[{id:1,nodes:[1,2],tags:{highway:'footway',access:'private'}}]};
+ assert.deepEqual(planRoutes(n,nodes[0].point,nodes[1].point,[]),[]);
+ n.ways[0].tags={highway:'footway','oneway:foot':'yes',incline:'5%'};
+ assert.ok(planRoutes(n,nodes[0].point,nodes[1].point,[])[0].ascent>0);
+ assert.deepEqual(planRoutes(n,nodes[1].point,nodes[0].point,[]),[]);
+});
