@@ -158,3 +158,14 @@ test('local visitor area rejects distant GPS and restricts route topology withou
  assert.deepEqual(bounded.nodes.map(n=>n.id),[1,3]);assert.deepEqual(planRoutes(bounded,nodes[0].point,nodes[2].point,[]),[]);
  assert.ok(castleBounds[0][0]<castleCenter[0]);
 });
+
+import {visitorObstacles} from '../src/visitorExperience.ts';
+test('visitor navigation does not expose architectural entrance groups as destinations or obstacle markers',()=>{
+ const stairs=data.collection.features[0];
+ const opening={...stairs,properties:{...stairs.properties,id:'door',category:'entrances',layer:'Tor-Tuer'}};
+ const kerb={...stairs,properties:{...stairs.properties,id:'kerb',category:'kerbs',layer:'Bordstein'}};
+ const features=[stairs,opening,kerb];
+ assert.ok(visitorMarkers(features,3).some(f=>f.properties.category==='entrances'));
+ assert.deepEqual(visitorObstacles(features,3).map(f=>f.properties.category).sort(),['kerbs','stairs']);
+ assert.equal(features.length,3);
+});
