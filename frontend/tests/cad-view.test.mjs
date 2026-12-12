@@ -169,3 +169,22 @@ test('visitor navigation does not expose architectural entrance groups as destin
  assert.deepEqual(visitorObstacles(features,3).map(f=>f.properties.category).sort(),['kerbs','stairs']);
  assert.equal(features.length,3);
 });
+
+import {assessRoutes} from '../src/routing.ts';
+test('snap to middle of a mapped segment and preserve real path length and gap',()=>{
+ const nodes=[{id:1,point:[7.704,50.1543],tags:{}},{id:2,point:[7.706,50.1543],tags:{}}];
+ const n={nodes,ways:[{id:1,nodes:[1,2],tags:{highway:'footway'}}]};
+ const found=planRoutes(n,[7.7045,50.1543],[7.7055,50.1543],['wheelchair']);
+ assert.equal(found.length,1);assert.ok(found[0].distance>60&&found[0].distance<80);assert.ok(found[0].startGap<.01);
+ n.ways[0].tags.highway='steps';assert.deepEqual(planRoutes(n,[7.7045,50.1543],[7.7055,50.1543],['wheelchair']),[]);
+});
+test('rough but not explicitly impassable paths return only conditional wheelchair candidates',()=>{
+ const nodes=[{id:1,point:[7.7046,50.1543],tags:{}},{id:2,point:[7.7049,50.1543],tags:{}}];
+ const n={nodes,ways:[{id:1,nodes:[1,2],tags:{highway:'footway',surface:'cobblestone',incline:'up'}}]};
+ const result=assessRoutes(n,nodes[0].point,nodes[1].point,['wheelchair','blind']);
+ assert.equal(result.reason,'conditional');assert.equal(result.routes[0].conditional,true);assert.ok(result.routes[0].rough>0);assert.ok(result.routes[0].unknown>0);
+ for(const tags of [{highway:'steps'},{highway:'footway',wheelchair:'no'},{highway:'footway',incline:'12%'},{highway:'footway',smoothness:'impassable'},{highway:'footway',barrier:'stile'}]){
+  n.ways[0].tags=tags;const blocked=assessRoutes(n,nodes[0].point,nodes[1].point,['wheelchair']);assert.equal(blocked.reason,'profile-blocked');assert.equal(blocked.routes.length,0);
+ }
+ assert.equal(assessRoutes(n,[0,0],nodes[1].point,['wheelchair']).reason,'off-network');
+});

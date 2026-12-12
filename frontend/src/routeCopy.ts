@@ -38,7 +38,14 @@ export const routeWords:Record<string,string[]>={
     "Use demo starting point",
     "Demo starting point, not your GPS location. The entrance and its accessibility are not verified.",
     "No mapped starting point near the castle. Select another start.",
-    "Your GPS is outside the local area. You can still plan from the demo start."
+    "Your GPS is outside the local area. You can still plan from the demo start.",
+    "Possible wheelchair route: surface or gradient needs checking. Not verified accessible.",
+    "A walking route exists, but the selected accessibility requirements exclude it. Try another destination or ask site staff for an accessible approach.",
+    "Start or destination is more than 25 m from a mapped pedestrian path. Choose a point on a mapped path.",
+    "Start and destination are at the same mapped point.",
+    "This selected destination is a mapped obstacle, not a confirmed accessible place. Choose a nearby place or path instead.",
+    "Route requires checking",
+    "Mapped path, not verified step-free"
   ],
   "de": [
     "Route planen",
@@ -79,7 +86,14 @@ export const routeWords:Record<string,string[]>={
     "Demo-Start verwenden",
     "Demo-Startpunkt, nicht Ihr GPS-Standort. Eingang und Zugänglichkeit sind nicht geprüft.",
     "Kein kartierter Startpunkt nahe der Burg. Anderen Start wählen.",
-    "Ihr GPS liegt außerhalb des Gebiets. Sie können ab dem Demo-Start planen."
+    "Ihr GPS liegt außerhalb des Gebiets. Sie können ab dem Demo-Start planen.",
+    "Mögliche Rollstuhlroute: Belag oder Gefälle prüfen. Barrierefreiheit nicht bestätigt.",
+    "Ein Fußweg existiert, erfüllt aber die gewählten Anforderungen nicht. Anderes Ziel wählen oder Personal nach einem zugänglichen Weg fragen.",
+    "Start oder Ziel liegt mehr als 25 m von einem kartierten Fußweg entfernt. Punkt auf einem kartierten Weg wählen.",
+    "Start und Ziel liegen am gleichen kartierten Punkt.",
+    "Das gewählte Ziel ist ein kartiertes Hindernis, kein bestätigter zugänglicher Ort. Einen Ort oder Weg in der Nähe wählen.",
+    "Route muss geprüft werden",
+    "Kartierter Weg, Stufenfreiheit nicht bestätigt"
   ],
   "el": [
     "Σχεδιασμός διαδρομής",
@@ -120,7 +134,14 @@ export const routeWords:Record<string,string[]>={
     "Χρήση δοκιμαστικής αρχής",
     "Δοκιμαστική αρχή, όχι η θέση GPS σας. Η είσοδος και η πρόσβαση δεν έχουν επαληθευτεί.",
     "Δεν βρέθηκε κοντινή αρχή στον χάρτη. Επιλέξτε άλλη.",
-    "Το GPS είναι εκτός περιοχής. Μπορείτε να σχεδιάσετε από τη δοκιμαστική αρχή."
+    "Το GPS είναι εκτός περιοχής. Μπορείτε να σχεδιάσετε από τη δοκιμαστική αρχή.",
+    "Πιθανή διαδρομή αμαξιδίου: χρειάζεται έλεγχος επιφάνειας ή κλίσης. Η πρόσβαση δεν έχει επαληθευτεί.",
+    "Υπάρχει πεζή διαδρομή αλλά δεν πληροί τις επιλεγμένες απαιτήσεις. Επιλέξτε άλλο προορισμό ή ρωτήστε το προσωπικό.",
+    "Η αρχή ή ο προορισμός απέχει πάνω από 25 m από καταγεγραμμένο μονοπάτι. Επιλέξτε σημείο στο μονοπάτι.",
+    "Η αρχή και ο προορισμός είναι στο ίδιο σημείο.",
+    "Ο προορισμός είναι καταγεγραμμένο εμπόδιο, όχι επιβεβαιωμένος προσβάσιμος χώρος. Επιλέξτε κοντινό σημείο.",
+    "Χρειάζεται έλεγχος διαδρομής",
+    "Καταγεγραμμένη διαδρομή, χωρίς επιβεβαίωση απουσίας σκαλιών"
   ],
   "sq": [
     "Planifiko rrugën",
@@ -161,7 +182,14 @@ export const routeWords:Record<string,string[]>={
     "Përdor nisjen provë",
     "Nisje provë, jo GPS-i juaj. Hyrja dhe aksesi nuk janë verifikuar.",
     "Nuk u gjet nisje në hartë pranë kalasë. Zgjidh një tjetër.",
-    "GPS-i është jashtë zonës. Mund të planifikoni nga nisja provë."
+    "GPS-i është jashtë zonës. Mund të planifikoni nga nisja provë.",
+    "Rrugë e mundshme për karrocë: kontrollo sipërfaqen ose pjerrësinë. Aksesi nuk është verifikuar.",
+    "Ka rrugë për ecje, por nuk plotëson kërkesat e zgjedhura. Zgjidh destinacion tjetër ose pyet stafin.",
+    "Nisja ose destinacioni është mbi 25 m nga rruga e shënuar. Zgjidh pikë në rrugë.",
+    "Nisja dhe destinacioni janë në të njëjtën pikë.",
+    "Destinacioni është pengesë e shënuar, jo vend i konfirmuar i aksesueshëm. Zgjidh vend pranë.",
+    "Rruga kërkon kontroll",
+    "Rrugë e shënuar, pa konfirmim se nuk ka shkallë"
   ],
   "it": [
     "Pianifica percorso",
@@ -202,7 +230,14 @@ export const routeWords:Record<string,string[]>={
     "Usa partenza demo",
     "Partenza demo, non la tua posizione GPS. Ingresso e accessibilità non verificati.",
     "Nessuna partenza mappata vicino al castello. Scegline un'altra.",
-    "GPS fuori zona. Puoi pianificare dalla partenza demo."
+    "GPS fuori zona. Puoi pianificare dalla partenza demo.",
+    "Possibile percorso in carrozzina: verificare superficie o pendenza. Accessibilità non confermata.",
+    "Esiste un percorso a piedi, ma non soddisfa i requisiti scelti. Scegli un'altra destinazione o chiedi al personale.",
+    "Partenza o destinazione oltre 25 m da un percorso pedonale mappato. Scegli un punto sul percorso.",
+    "Partenza e destinazione coincidono.",
+    "La destinazione è un ostacolo mappato, non un luogo accessibile confermato. Scegli un punto vicino.",
+    "Percorso da verificare",
+    "Percorso mappato, assenza di gradini non confermata"
   ],
   "es": [
     "Planificar ruta",
@@ -243,7 +278,14 @@ export const routeWords:Record<string,string[]>={
     "Usar inicio de demostración",
     "Inicio de demostración, no tu GPS. Entrada y accesibilidad sin verificar.",
     "No hay inicio cartografiado cerca del castillo. Elige otro.",
-    "Tu GPS está fuera de la zona. Puedes planificar desde el inicio de demostración."
+    "Tu GPS está fuera de la zona. Puedes planificar desde el inicio de demostración.",
+    "Posible ruta en silla de ruedas: comprobar superficie o pendiente. Accesibilidad no verificada.",
+    "Existe una ruta a pie, pero no cumple los requisitos seleccionados. Elige otro destino o consulta al personal.",
+    "Inicio o destino a más de 25 m de un camino peatonal cartografiado. Elige un punto en el camino.",
+    "Inicio y destino coinciden.",
+    "El destino es un obstáculo cartografiado, no un lugar accesible confirmado. Elige un punto cercano.",
+    "Ruta por comprobar",
+    "Ruta cartografiada, sin escalones no confirmado"
   ],
   "fr": [
     "Planifier un trajet",
@@ -284,7 +326,14 @@ export const routeWords:Record<string,string[]>={
     "Utiliser le départ démo",
     "Départ démo, pas votre GPS. Entrée et accessibilité non vérifiées.",
     "Aucun départ cartographié près du château. Choisissez-en un autre.",
-    "Votre GPS est hors zone. Vous pouvez planifier depuis le départ démo."
+    "Votre GPS est hors zone. Vous pouvez planifier depuis le départ démo.",
+    "Trajet possible en fauteuil : vérifier le revêtement ou la pente. Accessibilité non confirmée.",
+    "Un trajet à pied existe mais ne respecte pas les besoins sélectionnés. Choisissez une autre destination ou demandez au personnel.",
+    "Départ ou destination à plus de 25 m d'un chemin piéton cartographié. Choisissez un point sur le chemin.",
+    "Départ et destination au même point.",
+    "La destination est un obstacle cartographié, pas un lieu accessible confirmé. Choisissez un point proche.",
+    "Trajet à vérifier",
+    "Trajet cartographié, absence de marches non confirmée"
   ]
 };
 export const routeText=(lang:string)=>routeWords[lang]??routeWords.en;
