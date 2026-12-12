@@ -8,8 +8,6 @@ Tokens are loaded only from the local .env file and are never returned by an API
 from __future__ import annotations
 
 import asyncio
-import json
-import re
 import math
 import os
 import time
@@ -19,7 +17,8 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", override=True)
@@ -32,14 +31,15 @@ from phase1 import (  # noqa: E402
 from overpass import (  # noqa: E402
     OverpassUnavailable, configured_servers, overpass_query as query_overpass,
 )
-from unified_plan import build_unified_draft  # noqa: E402
-from planning import PILOTS, design_preview  # noqa: E402
+from planning import PILOTS  # noqa: E402
+from terrain import local_terrain  # noqa: E402
 
 ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
 MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
 # Browser-only, HTTP-referrer-restricted Maps Embed API key. Never use an
 # unrestricted Google Cloud server key for a client-side iframe.
 GOOGLE_MAPS_EMBED_API_KEY = os.getenv("GOOGLE_MAPS_EMBED_API_KEY", "").strip()
+GOOGLE_MAPS_JS_API_KEY = os.getenv("GOOGLE_MAPS_JS_API_KEY", "").strip()
 # Separate referrer- and API-restricted public key for Google's Places UI Kit.
 # This is intentionally NOT the server-side Places API credential.
 GOOGLE_PLACES_UI_KIT_API_KEY = os.getenv("GOOGLE_PLACES_UI_KIT_API_KEY", "").strip()
@@ -178,23 +178,44 @@ async def get_places(
     return await load_places(background=fast, region=region)
 
 
+# Fixed-area, cached pedestrian topology; no visitor coordinates are requested.
+WALK_NETWORK = None
+WALK_NETWORK_AT = 0.0
+WALK_NETWORK_LOCK = asyncio.Lock()
+
+@app.get("/api/walking-network")
+async def walking_network():
+    global WALK_NETWORK, WALK_NETWORK_AT
+    async with WALK_NETWORK_LOCK:
+        if WALK_NETWORK is not None and time.monotonic() - WALK_NETWORK_AT < 900:
+            return WALK_NETWORK
+        query = """
+        [out:json][timeout:25];
+        way(around:1000,50.1543,7.7046)["highway"~"^(footway|path|pedestrian|steps|living_street|residential|service|unclassified|track|tertiary|secondary|primary|corridor)$"];
+        (._;>;);out body;
+        """
+        try:
+            async with httpx.AsyncClient(headers={"User-Agent":"BUGA29-Accessibility-Student-Project/0.3"}) as client:
+                payload, _ = await query_overpass(client, query, servers=configured_servers())
+        except (OverpassUnavailable, ValueError):
+            raise HTTPException(status_code=503, detail="Walking network unavailable")
+        nodes, ways = [], []
+        for item in payload["elements"]:
+            if item.get("type") == "node" and valid_coords(item.get("lat"), item.get("lon")):
+                nodes.append({"id":item["id"],"point":[item["lon"],item["lat"]],"tags":item.get("tags",{})})
+            elif item.get("type") == "way" and len(item.get("nodes",[])) >= 2:
+                ways.append({"id":item["id"],"nodes":item["nodes"],"tags":item.get("tags",{})})
+        if not nodes or not ways:
+            raise HTTPException(status_code=503, detail="Walking network unavailable")
+        WALK_NETWORK = await asyncio.to_thread(local_terrain, {"nodes":nodes,"ways":ways,"source":"OpenStreetMap","updated_at":now_iso()}, ROOT / "data" / "terrain")
+        WALK_NETWORK_AT = time.monotonic()
+        return WALK_NETWORK
+
+
 @app.get("/api/regions")
 async def get_regions():
     return {"regions": {key: {**value} for key, value in PILOTS.items()},
             "default": "bacharach"}
-
-
-@app.get("/api/rheinfels-audit")
-def rheinfels_audit():
-    # Textual plan annotations only; no source drawings or geographic geometry.
-    return json.loads((ROOT / "rheinfels_audit.json").read_text(encoding="utf-8"))
-
-
-@app.get("/api/design-preview")
-async def get_design_preview(region: str = Query(default="st-goar-rheinfels")):
-    if region not in PILOTS:
-        raise HTTPException(status_code=422, detail="Unknown pilot region")
-    return design_preview(region)
 
 
 @app.get("/api/health")
@@ -296,6 +317,14 @@ async def get_streetview(
         return {"status": "error", "message": "Mapillary unavailable: " + safe_error(exc)}
 
 
+@app.get("/api/google-map/config")
+def google_map_config():
+    # A browser-visible, HTTP-referrer and API-restricted key, not a server secret.
+    return JSONResponse({"enabled": bool(GOOGLE_MAPS_JS_API_KEY),
+                         "browser_key": GOOGLE_MAPS_JS_API_KEY or None},
+                        headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/google-embed/config")
 def google_embed_config():
     # The key used by Google Maps Embed is intentionally browser-visible.
@@ -341,64 +370,52 @@ def favicon():
     return FileResponse(ROOT / "static" / "favicon.svg", media_type="image/svg+xml")
 
 
-LOCAL_PLAN_DIR = ROOT / "data" / "castle_plan"
-
-
-def local_plan_allowed(request: Request):
-    # The source plans are private academic material, not public map assets.
+def local_cad_allowed(request: Request):
+    # Private survey material must stay on the local application.
     return (request.client is not None
             and request.client.host in {"127.0.0.1", "::1"}
             and request.url.hostname in {"localhost", "127.0.0.1", "::1", "[::1]"})
 
 
-def private_plan_response(request: Request, filename: str):
-    if not local_plan_allowed(request):
-        raise HTTPException(403, "Local plan material is available only on localhost")
-    path = LOCAL_PLAN_DIR / filename
-    if not path.is_file():
-        raise HTTPException(404, "Local plan material has not been imported")
-    return FileResponse(path, headers={"Cache-Control": "no-store"})
+LOCAL_CAD_FILE = ROOT / "data" / "cad" / "rheinfels.geojson"
+LOCAL_CAD_MAX_BYTES = 50 * 1024 * 1024
 
 
-@app.get("/api/local-plan/manifest", include_in_schema=False)
-def local_plan_manifest(request: Request):
-    return private_plan_response(request, "manifest.json")
-
-
-@app.get("/api/local-plan/unified", include_in_schema=False)
-def local_unified_plan(request: Request):
-    if not local_plan_allowed(request):
-        raise HTTPException(403, "Local plan material is available only on localhost")
-    manifest = LOCAL_PLAN_DIR / "manifest.json"
-    if not manifest.is_file():
-        raise HTTPException(404, "Local plan material has not been imported")
+@app.get("/api/local-cad/rheinfels", include_in_schema=False)
+def local_cad_survey(request: Request):
+    # Fixed local file only: no arbitrary path, upload or public distribution.
+    if not local_cad_allowed(request):
+        raise HTTPException(403, "Local CAD material is available only on localhost")
     try:
-        draft = build_unified_draft(json.loads(manifest.read_text(encoding="utf-8")))
-    except (ValueError, KeyError, TypeError, OSError):
-        raise HTTPException(422, "Local plan does not match the draft registration")
-    return JSONResponse(draft, headers={"Cache-Control": "no-store"})
+        if not LOCAL_CAD_FILE.is_file():
+            raise HTTPException(404, "Local CAD survey has not been converted")
+        if LOCAL_CAD_FILE.stat().st_size > LOCAL_CAD_MAX_BYTES:
+            raise HTTPException(413, "Local CAD survey exceeds the size limit")
+    except OSError:
+        raise HTTPException(404, "Local CAD survey is unavailable")
+    return FileResponse(LOCAL_CAD_FILE, media_type="application/geo+json", headers={
+        "Cache-Control": "no-store",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
-@app.get("/api/local-plan/image/{filename}", include_in_schema=False)
-def local_plan_image(request: Request, filename: str):
-    if not re.fullmatch(r"(?:audit-\d{2}|ref-\d{2}-\d{2})\.png", filename):
-        raise HTTPException(404, "Unknown plan sheet")
-    return private_plan_response(request, filename)
+@app.get("/legacy", include_in_schema=False)
+def legacy_map():
+    # Old bookmarks lead to the current CAD-based map, never the PDF viewer.
+    return RedirectResponse("/map")
 
 
-@app.get("/assets/plan-alignment.mjs", include_in_schema=False)
-def plan_alignment_module():
-    return FileResponse(ROOT / "static" / "plan-alignment.mjs", media_type="text/javascript")
-
-
-@app.get("/castle-plan", include_in_schema=False)
-def castle_plan():
-    return FileResponse(ROOT / "static" / "castle-plan.html")
+REACT_DIST = ROOT / "frontend" / "dist"
+if REACT_DIST.is_dir():
+    app.mount("/react-ui", StaticFiles(directory=REACT_DIST, html=True), name="react-ui")
 
 
 @app.get("/map", include_in_schema=False)
 def geographical_map():
-    return FileResponse(ROOT / "static" / "index.html")
+    if (REACT_DIST / "index.html").is_file():
+        return FileResponse(REACT_DIST / "index.html")
+    return HTMLResponse('<!doctype html><html lang="en"><title>BUGA29 setup</title><h1>Build the React frontend</h1><p>Run npm install and npm run build in frontend/, then restart FastAPI.</p></html>')
 
 
 @app.get("/", include_in_schema=False)

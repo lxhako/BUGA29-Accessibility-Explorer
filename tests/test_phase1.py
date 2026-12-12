@@ -279,20 +279,10 @@ class CacheTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(phase1.safe_error(error), "HTTP 401")
 
 
-class RegionAndDesignTests(unittest.TestCase):
-    def test_region_catalog_not_georeferenced(self):
+class RegionTests(unittest.TestCase):
+    def test_region_catalog(self):
         import planning
         self.assertEqual(set(planning.PILOTS), {"bacharach", "st-goar-rheinfels"})
-        response = planning.design_preview("st-goar-rheinfels")
-        self.assertFalse(response["source"]["georeferenced"])
-        self.assertFalse(response["source"]["construction_verified"])
-        self.assertFalse(response["source"]["public_reuse_permission_verified"])
-        self.assertGreater(len(response["entries"]), 10)
-        for item in response["entries"]:
-            self.assertIsNone(item["lat"])
-            self.assertIsNone(item["lon"])
-            self.assertEqual(item["accessibility"], "unknown")
-            self.assertFalse(item["geometry_verified"])
 
     def test_region_api_and_invalid_region(self):
         client = TestClient(app.app)
@@ -300,11 +290,7 @@ class RegionAndDesignTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["default"], "bacharach")
         self.assertIn("st-goar-rheinfels", result.json()["regions"])
-        plan = client.get("/api/design-preview?region=st-goar-rheinfels")
-        self.assertEqual(plan.status_code, 200)
-        self.assertEqual(plan.json()["source"]["drawing_number"], "DLA_GOA_3_LP_01")
-        self.assertEqual(client.get("/api/design-preview?region=bacharach").json()["entries"], [])
-        self.assertEqual(client.get("/api/design-preview?region=nonexistent").status_code, 422)
+        self.assertEqual(client.get("/api/design-preview?region=st-goar-rheinfels").status_code, 404)
         self.assertEqual(client.get("/api/places?region=nonexistent").status_code, 422)
 
     def test_regional_overpass_queries_use_correct_centers(self):
@@ -348,15 +334,8 @@ class RegionAndDesignTests(unittest.TestCase):
 
 
 class EndpointTests(unittest.TestCase):
-    def test_rheinfels_audit_is_unverified_and_has_source_pages(self):
-        data = TestClient(app.app).get("/api/rheinfels-audit").json()
-        self.assertEqual(data["verification"], "unverified_plan_annotation")
-        self.assertIsNone(data["geometry"])
-        self.assertEqual(len(data["overview"]), 12)
-        self.assertEqual(len(data["areas"]), 7)
-        self.assertEqual(sum(len(a["barriers"]) for a in data["areas"]), 27)
-        self.assertEqual([a["page"] for a in data["areas"]], list(range(2, 9)))
-        self.assertEqual(data["reference_threshold_pct"], 6)
+    def test_retired_audit_endpoint(self):
+        self.assertEqual(TestClient(app.app).get("/api/rheinfels-audit").status_code, 404)
 
     def test_home_and_health(self):
         client = TestClient(app.app)
