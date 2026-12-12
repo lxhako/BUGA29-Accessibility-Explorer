@@ -149,3 +149,12 @@ test('remote demo origin prefers a connected mapped main entrance without using 
  nodes[1].tags={};assert.deepEqual(defaultRouteStart({nodes,ways},center),{point:center,kind:'nearby'});
  assert.equal(defaultRouteStart({nodes,ways:[]},center),null);
 });
+
+import {insideSite,castleBounds,castleCenter,boundedNetwork} from '../src/localArea.ts';
+test('local visitor area rejects distant GPS and restricts route topology without inventing shortcuts',()=>{
+ assert.equal(insideSite(castleCenter),true);assert.equal(insideSite([19.95,40.7]),false);
+ const nodes=[{id:1,point:castleCenter,tags:{}},{id:2,point:[7.73,50.1543],tags:{}},{id:3,point:[7.7048,50.1543],tags:{}}];
+ const network={nodes,ways:[{id:1,nodes:[1,2,3],tags:{highway:'footway'}}]};const bounded=boundedNetwork(network);
+ assert.deepEqual(bounded.nodes.map(n=>n.id),[1,3]);assert.deepEqual(planRoutes(bounded,nodes[0].point,nodes[2].point,[]),[]);
+ assert.ok(castleBounds[0][0]<castleCenter[0]);
+});
