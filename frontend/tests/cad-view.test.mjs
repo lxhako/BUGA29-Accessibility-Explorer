@@ -137,3 +137,5 @@ test('explicit private paths and reverse foot restrictions are respected',()=>{
  assert.ok(planRoutes(n,nodes[0].point,nodes[1].point,[])[0].ascent>0);
  assert.deepEqual(planRoutes(n,nodes[1].point,nodes[0].point,[]),[]);
 });
+
+test('profile routing does not snap away from a blocked mapped start',()=>{const nodes=[{id:1,point:[7.7046,50.1543],tags:{}},{id:2,point:[7.7047,50.1543],tags:{}},{id:3,point:[7.705,50.1543],tags:{}}];const n={nodes,ways:[{id:1,nodes:[1,2],tags:{highway:'steps'}},{id:2,nodes:[2,3],tags:{highway:'footway'}}]};assert.deepEqual(planRoutes(n,nodes[0].point,nodes[2].point,['wheelchair']),[]);});
