@@ -54,7 +54,14 @@ export const routeWords:Record<string,string[]>={
     "Terrain estimates may differ from actual walking surfaces. Survey crossings are unverified warnings, not confirmed barriers.",
     "Terrain and survey evidence",
     "Source: GeoBasis-DE / LVermGeoRP (DGM1, data modified), dl-de/by-2-0, lvermgeo.rlp.de",
-    "Possible route: terrain, surface or survey obstacles need checking."
+    "Possible route: terrain, surface or survey obstacles need checking.",
+    "Choose destination on map",
+    "Tap a pedestrian path or location on the map.",
+    "Find nearby approach",
+    "The selected point is an obstacle. A route can end nearby, but cannot take you over the obstacle.",
+    "Partial route only. The amber line ends at a mapped point near your destination. The remaining distance is not a navigable route. Accessibility is unverified.",
+    "No suitable nearby approach found. Choose another destination or starting point.",
+    "Remaining straight-line distance"
   ],
   "de": [
     "Route planen",
@@ -111,7 +118,14 @@ export const routeWords:Record<string,string[]>={
     "Geländeschätzungen können vom tatsächlichen Weg abweichen. Vermessungskreuzungen sind ungeprüfte Hinweise.",
     "Gelände- und Vermessungsdaten",
     "Quelle: GeoBasis-DE / LVermGeoRP (DGM1, Daten bearbeitet), dl-de/by-2-0, lvermgeo.rlp.de",
-    "Mögliche Route: Gelände, Belag oder Hindernisse prüfen."
+    "Mögliche Route: Gelände, Belag oder Hindernisse prüfen.",
+    "Ziel auf Karte wählen",
+    "Tippen Sie auf einen Weg oder Ort.",
+    "Annäherungsroute suchen",
+    "Das gewählte Ziel ist ein Hindernis. Eine Route kann in der Nähe enden, führt aber nicht über das Hindernis.",
+    "Nur Teilroute. Die orange Linie endet an einem kartierten Punkt nahe dem Ziel. Die verbleibende Entfernung ist kein begehbarer Weg. Barrierefreiheit ungeprüft.",
+    "Keine geeignete Annäherungsroute gefunden. Anderen Start oder Ziel wählen.",
+    "Verbleibende Luftlinie"
   ],
   "el": [
     "Σχεδιασμός διαδρομής",
@@ -168,7 +182,14 @@ export const routeWords:Record<string,string[]>={
     "Οι εκτιμήσεις εδάφους μπορεί να διαφέρουν από τα μονοπάτια. Οι διασταυρώσεις είναι ανεπιβεβαίωτες.",
     "Δεδομένα εδάφους και αποτύπωσης",
     "Πηγή: GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
-    "Πιθανή διαδρομή: ελέγξτε έδαφος, επιφάνεια και εμπόδια."
+    "Πιθανή διαδρομή: ελέγξτε έδαφος, επιφάνεια και εμπόδια.",
+    "Επιλογή προορισμού στον χάρτη",
+    "Πατήστε σε μονοπάτι ή σημείο.",
+    "Εύρεση κοντινής προσέγγισης",
+    "Το σημείο είναι εμπόδιο. Η διαδρομή μπορεί να τελειώσει κοντά, όχι να το διασχίσει.",
+    "Μερική διαδρομή. Η πορτοκαλί γραμμή τελειώνει κοντά στον προορισμό. Η υπόλοιπη απόσταση δεν είναι διαδρομή. Η πρόσβαση δεν επαληθεύτηκε.",
+    "Δεν βρέθηκε κοντινή προσέγγιση. Επιλέξτε άλλο σημείο.",
+    "Υπόλοιπη ευθεία απόσταση"
   ],
   "sq": [
     "Planifiko rrugën",
@@ -225,7 +246,14 @@ export const routeWords:Record<string,string[]>={
     "Vlerësimet e terrenit mund të ndryshojnë nga rruga reale. Pengesat nuk janë verifikuar.",
     "Të dhënat e terrenit dhe matjeve",
     "Burimi: GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
-    "Rrugë e mundshme: kontrollo terrenin, sipërfaqen dhe pengesat."
+    "Rrugë e mundshme: kontrollo terrenin, sipërfaqen dhe pengesat.",
+    "Zgjidh destinacionin në hartë",
+    "Prek një rrugë ose vend në hartë.",
+    "Gjej afrim pranë",
+    "Pika është pengesë. Rruga mund të përfundojë pranë, jo ta kalojë pengesën.",
+    "Vetëm rrugë e pjesshme. Vija portokalli mbaron pranë destinacionit. Distanca e mbetur nuk është rrugë. Aksesi nuk është verifikuar.",
+    "Nuk u gjet afrim i përshtatshëm. Zgjidh pikë tjetër.",
+    "Distanca e mbetur në vijë të drejtë"
   ],
   "it": [
     "Pianifica percorso",
@@ -282,7 +310,14 @@ export const routeWords:Record<string,string[]>={
     "Le stime possono differire dal percorso reale. Gli incroci del rilievo non sono verificati.",
     "Dati del terreno e del rilievo",
     "Fonte: GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
-    "Percorso possibile: verificare terreno, superficie e ostacoli."
+    "Percorso possibile: verificare terreno, superficie e ostacoli.",
+    "Scegli destinazione sulla mappa",
+    "Tocca un percorso o un luogo.",
+    "Trova avvicinamento",
+    "Il punto è un ostacolo. Il percorso può terminare vicino, senza attraversarlo.",
+    "Solo percorso parziale. La linea arancione termina vicino alla destinazione. La distanza restante non è un percorso. Accessibilità non verificata.",
+    "Nessun avvicinamento trovato. Scegli un altro punto.",
+    "Distanza residua in linea d'aria"
   ],
   "es": [
     "Planificar ruta",
@@ -339,7 +374,14 @@ export const routeWords:Record<string,string[]>={
     "Las estimaciones pueden diferir del camino real. Los cruces del levantamiento no están verificados.",
     "Datos del terreno y levantamiento",
     "Fuente: GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
-    "Ruta posible: comprobar terreno, superficie y obstáculos."
+    "Ruta posible: comprobar terreno, superficie y obstáculos.",
+    "Elegir destino en el mapa",
+    "Toca un camino o lugar.",
+    "Buscar acercamiento",
+    "El punto es un obstáculo. La ruta puede terminar cerca, sin cruzarlo.",
+    "Solo ruta parcial. La línea naranja termina cerca del destino. La distancia restante no es una ruta. Accesibilidad no verificada.",
+    "No hay acercamiento adecuado. Elige otro punto.",
+    "Distancia restante en línea recta"
   ],
   "fr": [
     "Planifier un trajet",
@@ -396,7 +438,14 @@ export const routeWords:Record<string,string[]>={
     "Les estimations peuvent différer du chemin réel. Les croisements du relevé ne sont pas vérifiés.",
     "Données du terrain et du relevé",
     "Source : GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
-    "Trajet possible : vérifier terrain, revêtement et obstacles."
+    "Trajet possible : vérifier terrain, revêtement et obstacles.",
+    "Choisir la destination sur la carte",
+    "Touchez un chemin ou un lieu.",
+    "Trouver une approche",
+    "Le point est un obstacle. Le trajet peut finir à proximité sans le franchir.",
+    "Trajet partiel uniquement. La ligne orange finit près de la destination. La distance restante n'est pas un trajet. Accessibilité non vérifiée.",
+    "Aucune approche adaptée. Choisissez un autre point.",
+    "Distance restante à vol d'oiseau"
   ]
 };
 export const routeText=(lang:string)=>routeWords[lang]??routeWords.en;
