@@ -139,3 +139,13 @@ test('explicit private paths and reverse foot restrictions are respected',()=>{
 });
 
 test('profile routing does not snap away from a blocked mapped start',()=>{const nodes=[{id:1,point:[7.7046,50.1543],tags:{}},{id:2,point:[7.7047,50.1543],tags:{}},{id:3,point:[7.705,50.1543],tags:{}}];const n={nodes,ways:[{id:1,nodes:[1,2],tags:{highway:'steps'}},{id:2,nodes:[2,3],tags:{highway:'footway'}}]};assert.deepEqual(planRoutes(n,nodes[0].point,nodes[2].point,['wheelchair']),[]);});
+
+import {defaultRouteStart} from '../src/routing.ts';
+test('remote demo origin prefers a connected mapped main entrance without using GPS',()=>{
+ const center=[7.7046,50.1543];
+ const nodes=[{id:1,point:center,tags:{}},{id:2,point:[7.7047,50.1543],tags:{entrance:'main'}},{id:3,point:[7.7048,50.1543],tags:{entrance:'main',access:'private'}},{id:4,point:[7.70461,50.15431],tags:{entrance:'main'}}];
+ const ways=[{id:1,nodes:[1,2,3],tags:{highway:'footway'}}];
+ assert.deepEqual(defaultRouteStart({nodes,ways},center),{point:nodes[1].point,kind:'entrance'});
+ nodes[1].tags={};assert.deepEqual(defaultRouteStart({nodes,ways},center),{point:center,kind:'nearby'});
+ assert.equal(defaultRouteStart({nodes,ways:[]},center),null);
+});

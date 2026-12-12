@@ -32,7 +32,13 @@ export const routeWords:Record<string,string[]>={
     "Destination selected",
     "Source: OpenStreetMap contributors",
     "Local map area only",
-    "No specific route preferences for hearing impairments; hearing assistance is not mapped."
+    "No specific route preferences for hearing impairments; hearing assistance is not mapped.",
+    "Castle entrance (demo start)",
+    "Near castle (demo start)",
+    "Use demo starting point",
+    "Demo starting point, not your GPS location. The entrance and its accessibility are not verified.",
+    "No mapped starting point near the castle. Select another start.",
+    "Your GPS is outside the local area. You can still plan from the demo start."
   ],
   "de": [
     "Route planen",
@@ -67,7 +73,13 @@ export const routeWords:Record<string,string[]>={
     "Ziel gewählt",
     "Quelle: OpenStreetMap-Mitwirkende",
     "Nur lokaler Kartenbereich",
-    "Keine spezielle Routenpräferenz bei Hörbehinderung; Hörhilfen sind nicht kartiert."
+    "Keine spezielle Routenpräferenz bei Hörbehinderung; Hörhilfen sind nicht kartiert.",
+    "Burgeingang (Demo-Start)",
+    "Nahe der Burg (Demo-Start)",
+    "Demo-Start verwenden",
+    "Demo-Startpunkt, nicht Ihr GPS-Standort. Eingang und Zugänglichkeit sind nicht geprüft.",
+    "Kein kartierter Startpunkt nahe der Burg. Anderen Start wählen.",
+    "Ihr GPS liegt außerhalb des Gebiets. Sie können ab dem Demo-Start planen."
   ],
   "el": [
     "Σχεδιασμός διαδρομής",
@@ -102,7 +114,13 @@ export const routeWords:Record<string,string[]>={
     "Επιλέχθηκε προορισμός",
     "Πηγή: OpenStreetMap",
     "Μόνο τοπική περιοχή",
-    "Δεν υπάρχουν ειδικά δεδομένα για προβλήματα ακοής."
+    "Δεν υπάρχουν ειδικά δεδομένα για προβλήματα ακοής.",
+    "Είσοδος κάστρου (δοκιμή)",
+    "Κοντά στο κάστρο (δοκιμή)",
+    "Χρήση δοκιμαστικής αρχής",
+    "Δοκιμαστική αρχή, όχι η θέση GPS σας. Η είσοδος και η πρόσβαση δεν έχουν επαληθευτεί.",
+    "Δεν βρέθηκε κοντινή αρχή στον χάρτη. Επιλέξτε άλλη.",
+    "Το GPS είναι εκτός περιοχής. Μπορείτε να σχεδιάσετε από τη δοκιμαστική αρχή."
   ],
   "sq": [
     "Planifiko rrugën",
@@ -137,7 +155,13 @@ export const routeWords:Record<string,string[]>={
     "Destinacioni u zgjodh",
     "Burimi: OpenStreetMap",
     "Vetëm zona lokale",
-    "Nuk ka të dhëna të posaçme për dëgjimin."
+    "Nuk ka të dhëna të posaçme për dëgjimin.",
+    "Hyrja e kalasë (nisje provë)",
+    "Pranë kalasë (nisje provë)",
+    "Përdor nisjen provë",
+    "Nisje provë, jo GPS-i juaj. Hyrja dhe aksesi nuk janë verifikuar.",
+    "Nuk u gjet nisje në hartë pranë kalasë. Zgjidh një tjetër.",
+    "GPS-i është jashtë zonës. Mund të planifikoni nga nisja provë."
   ],
   "it": [
     "Pianifica percorso",
@@ -172,7 +196,13 @@ export const routeWords:Record<string,string[]>={
     "Destinazione selezionata",
     "Fonte: OpenStreetMap",
     "Solo area locale",
-    "Nessun dato specifico per l'udito."
+    "Nessun dato specifico per l'udito.",
+    "Ingresso del castello (demo)",
+    "Vicino al castello (demo)",
+    "Usa partenza demo",
+    "Partenza demo, non la tua posizione GPS. Ingresso e accessibilità non verificati.",
+    "Nessuna partenza mappata vicino al castello. Scegline un'altra.",
+    "GPS fuori zona. Puoi pianificare dalla partenza demo."
   ],
   "es": [
     "Planificar ruta",
@@ -207,7 +237,13 @@ export const routeWords:Record<string,string[]>={
     "Destino seleccionado",
     "Fuente: OpenStreetMap",
     "Solo zona local",
-    "Sin datos específicos de asistencia auditiva."
+    "Sin datos específicos de asistencia auditiva.",
+    "Entrada del castillo (demo)",
+    "Cerca del castillo (demo)",
+    "Usar inicio de demostración",
+    "Inicio de demostración, no tu GPS. Entrada y accesibilidad sin verificar.",
+    "No hay inicio cartografiado cerca del castillo. Elige otro.",
+    "Tu GPS está fuera de la zona. Puedes planificar desde el inicio de demostración."
   ],
   "fr": [
     "Planifier un trajet",
@@ -242,7 +278,13 @@ export const routeWords:Record<string,string[]>={
     "Destination sélectionnée",
     "Source : OpenStreetMap",
     "Zone locale uniquement",
-    "Pas de données spécifiques à l'assistance auditive."
+    "Pas de données spécifiques à l'assistance auditive.",
+    "Entrée du château (démo)",
+    "Près du château (démo)",
+    "Utiliser le départ démo",
+    "Départ démo, pas votre GPS. Entrée et accessibilité non vérifiées.",
+    "Aucun départ cartographié près du château. Choisissez-en un autre.",
+    "Votre GPS est hors zone. Vous pouvez planifier depuis le départ démo."
   ]
 };
 export const routeText=(lang:string)=>routeWords[lang]??routeWords.en;

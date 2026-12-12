@@ -34,3 +34,24 @@ export function planRoutes(network:Network,start:Coordinate,end:Coordinate,profi
  if(profiles.includes('cognitive'))results.sort((a,b)=>a.turns-b.turns||a.distance-b.distance);
  return results;
 }
+
+/** A remote-demo origin derived from actual mapped pedestrian nodes, not GPS. */
+export function defaultRouteStart(network:Network,center:Coordinate):{point:Coordinate;kind:'entrance'|'nearby'}|null{
+ const nodes=new Map(network.nodes.map(n=>[n.id,n]));
+ const allowed=new Set<number>(),levelApproach=new Set<number>();
+ for(const w of network.ways){
+  if(!walking(w.tags)||w.tags.area==='yes')continue;
+  for(let i=1;i<w.nodes.length;i++){
+   const x=nodes.get(w.nodes[i-1]),y=nodes.get(w.nodes[i]);if(!x||!y)continue;
+   const edge:Edge={key:'',to:y.id,distance:metres(x.point,y.point),tags:w.tags,node:y.tags,grade:grade(w.tags)};
+   if(!usable(edge,[])||!usable({...edge,node:x.tags},[]))continue;
+   if(w.tags['oneway:foot']!=='-1'){allowed.add(x.id);if(w.tags.highway!=='steps')levelApproach.add(x.id);}
+   if(w.tags['oneway:foot']!=='yes'){allowed.add(y.id);if(w.tags.highway!=='steps')levelApproach.add(y.id);}
+  }
+ }
+ const candidates=network.nodes.filter(n=>allowed.has(n.id)&&!deny(n.tags.access)&&!deny(n.tags.foot)).map(n=>({n,distance:metres(center,n.point)})).filter(x=>x.distance<=250);
+ const entrance=candidates.filter(({n})=>['main','yes','entrance'].includes(n.tags.entrance??'')).sort((a,b)=>Number(b.n.tags.entrance==='main')-Number(a.n.tags.entrance==='main')||Number(levelApproach.has(b.n.id))-Number(levelApproach.has(a.n.id))||a.distance-b.distance)[0];
+ if(entrance)return {point:entrance.n.point,kind:'entrance'};
+ const fallback=candidates.filter(x=>levelApproach.has(x.n.id)).sort((a,b)=>a.distance-b.distance)[0]??candidates.sort((a,b)=>a.distance-b.distance)[0];
+ return fallback?{point:fallback.n.point,kind:'nearby'}:null;
+}
