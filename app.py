@@ -32,6 +32,7 @@ from overpass import (  # noqa: E402
     OverpassUnavailable, configured_servers, overpass_query as query_overpass,
 )
 from planning import PILOTS  # noqa: E402
+from terrain import local_terrain  # noqa: E402
 
 ACCESSIBILITY_TOKEN = os.getenv("ACCESSIBILITY_CLOUD_TOKEN", "").strip()
 MAPILLARY_TOKEN = os.getenv("MAPILLARY_ACCESS_TOKEN", "").strip()
@@ -206,7 +207,7 @@ async def walking_network():
                 ways.append({"id":item["id"],"nodes":item["nodes"],"tags":item.get("tags",{})})
         if not nodes or not ways:
             raise HTTPException(status_code=503, detail="Walking network unavailable")
-        WALK_NETWORK = {"nodes":nodes,"ways":ways,"source":"OpenStreetMap","updated_at":now_iso()}
+        WALK_NETWORK = await asyncio.to_thread(local_terrain, {"nodes":nodes,"ways":ways,"source":"OpenStreetMap","updated_at":now_iso()}, ROOT / "data" / "terrain")
         WALK_NETWORK_AT = time.monotonic()
         return WALK_NETWORK
 

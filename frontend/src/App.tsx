@@ -3,6 +3,7 @@ import {MapPin,Search,LocateFixed,Settings,ArrowLeft,AlertTriangle,Mountain,Acce
 import CastleMap from './CastleMap';
 import RoutePlanner,{type Start} from './RoutePlanner';
 import {defaultRouteStart,type Network,type Route} from './routing';
+import {enrichCadNetwork} from './cadRouting';
 import {castleBounds,insideSite,boundedNetwork,entranceLabel} from './localArea';
 import {routeText} from './routeCopy';
 import {Route as RouteIcon,ChevronUp,ChevronDown} from 'lucide-react';
@@ -45,6 +46,7 @@ export default function App(){
  const rt=routeText(lang),v=visitorText(lang),t=words(lang),a=accessibilityText(lang),q=quickText(lang),w=wheelchairText(lang);
  const effectivePrefs=useMemo(()=>({...prefs,simple:prefs.simple||prefs.profiles.includes('cognitive'),motion:prefs.motion||prefs.profiles.includes('sensory')}),[prefs]);
  const allFeatures=cad?.collection.features??emptyFeatures;
+ const routeNetwork=useMemo(()=>network?enrichCadNetwork(network,allFeatures):null,[network,allFeatures]);
  const markers=useMemo(()=>visitorObstacles(allFeatures,band).filter(f=>insideSite(anchor(f))),[allFeatures,band]);
  const listMarkers=useMemo(()=>visitorObstacles(allFeatures,3).filter(f=>insideSite(anchor(f))),[allFeatures]);
  const safePlaces=useMemo(()=>places.filter(p=>insideSite([p.lon,p.lat])).map(p=>({...p,wheelchair:reportedAccess(p)})),[places]);
@@ -108,7 +110,7 @@ export default function App(){
      {!near&&!demoStart&&networkStatus==='error'&&<div className="visitor-location"><p role="status">{rt[11]}</p><button className={button} onClick={()=>setNetworkAttempt(n=>n+1)}>{rt[35]}</button></div>}
      {locState!=='idle'&&<div className="visitor-location" role="status"><p>{locState==='loading'?t[53]:locState==='error'?t[55]:near?v[18]:rt[38]}{near&&position&&' · '+v[17]+': ±'+Math.round(position.accuracy)+' m'}</p><button className={button} onClick={clearLocation}>{v[3]}</button></div>}
      {!settings&&!routing&&!prefs.list&&<div className="visitor-legend visitor-legend-wide" aria-label={t[19]}>{(['yes','limited','no','unknown'] as const).map(r=><span key={r}><i className={'rating-dot rating-'+r} aria-hidden="true"/>{ratingText(r)}</span>)}<span><img src={markerUrl('stairs')} alt="" width="18" height="18"/>{cadCategoryLabel('stairs',lang)}</span><span><img src={markerUrl('kerbs')} alt="" width="18" height="18"/>{cadCategoryLabel('kerbs',lang)}</span></div>}
-     {settings?<><AccessProfiles prefs={prefs} onChange={setPrefs} lang={lang}/><AccessibilitySettings prefs={prefs} onChange={setPrefs} lang={lang} onClose={closeSettings}/></>:routing&&destination?<RoutePlanner lang={lang} obstacle={destination.feature?.properties.category==='stairs'||destination.feature?.properties.category==='kerbs'} network={network} status={networkStatus} demoStart={demoStart} onReload={()=>setNetworkAttempt(n=>n+1)} end={{point:destination.point,title:title??v[6]}} start={start} gps={near&&position?{point:position.point,title:v[2]}:null} choices={[{point:center,title:'Burg Rheinfels'},...safePlaces.map(p=>({point:[p.lon,p.lat] as Coordinate,title:p.name}))]} profiles={prefs.profiles} picking={picking} onStart={chooseStart} onPick={()=>{setPicking(x=>!x);setExpanded(false);}} onRoutes={(r,id)=>{setRoutes(r);setRouteId(id);}} onClose={closeRoutes} speech={prefs.speech}/>:destination&&evidence?<section className="visitor-detail">
+     {settings?<><AccessProfiles prefs={prefs} onChange={setPrefs} lang={lang}/><AccessibilitySettings prefs={prefs} onChange={setPrefs} lang={lang} onClose={closeSettings}/></>:routing&&destination?<RoutePlanner lang={lang} obstacle={destination.feature?.properties.category==='stairs'||destination.feature?.properties.category==='kerbs'} network={routeNetwork} status={networkStatus} demoStart={demoStart} onReload={()=>setNetworkAttempt(n=>n+1)} end={{point:destination.point,title:title??v[6]}} start={start} gps={near&&position?{point:position.point,title:v[2]}:null} choices={[{point:center,title:'Burg Rheinfels'},...safePlaces.map(p=>({point:[p.lon,p.lat] as Coordinate,title:p.name}))]} profiles={prefs.profiles} picking={picking} onStart={chooseStart} onPick={()=>{setPicking(x=>!x);setExpanded(false);}} onRoutes={(r,id)=>{setRoutes(r);setRouteId(id);}} onClose={closeRoutes} speech={prefs.speech}/>:destination&&evidence?<section className="visitor-detail">
       <button className={button} onClick={back}><ArrowLeft size={18} aria-hidden="true"/>{q[28]}</button>
       <div><p className="visitor-kicker">{v[5]}</p><h2 ref={heading} tabIndex={-1}>{title}</h2>{near&&position&&<p>{v[14]}: {Math.round(metres(position.point,destination.point)).toLocaleString(lang)} m</p>}</div>
       <button className="route-primary" onClick={()=>{setRouting(true);setStart(near&&position?{point:position.point,title:v[2]}:demoStart);setExpanded(true);}}><RouteIcon size={21}/>{rt[0]}</button>

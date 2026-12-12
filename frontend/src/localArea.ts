@@ -11,7 +11,7 @@ export function insideSite(point:Coordinate,bounds:SiteBounds=castleBounds):bool
 export function boundedNetwork(network:Network,bounds:SiteBounds=castleBounds):Network{
  // Keep original way sequences. Missing nodes break edges rather than joining
  // two retained points across an excluded segment.
- return {nodes:network.nodes.filter(n=>insideSite(n.point,bounds)),ways:network.ways};
+ return {...network,nodes:network.nodes.filter(n=>insideSite(n.point,bounds)),ways:network.ways};
 }
 export function outerBounds(bounds:SiteBounds):SiteBounds{
  const [[w,s],[e,n]]=bounds,dx=e-w,dy=n-s;

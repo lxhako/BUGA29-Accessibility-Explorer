@@ -45,7 +45,16 @@ export const routeWords:Record<string,string[]>={
     "Start and destination are at the same mapped point.",
     "This selected destination is a mapped obstacle, not a confirmed accessible place. Choose a nearby place or path instead.",
     "Route requires checking",
-    "Mapped path, not verified step-free"
+    "Mapped path, not verified step-free",
+    "Estimated bare-earth maximum gradient",
+    "Terrain coverage",
+    "Survey obstacle warnings along route",
+    "Terrain data not loaded or no coverage",
+    "Local survey not loaded",
+    "Terrain estimates may differ from actual walking surfaces. Survey crossings are unverified warnings, not confirmed barriers.",
+    "Terrain and survey evidence",
+    "Source: GeoBasis-DE / LVermGeoRP (DGM1, data modified), dl-de/by-2-0, lvermgeo.rlp.de",
+    "Possible route: terrain, surface or survey obstacles need checking."
   ],
   "de": [
     "Route planen",
@@ -93,7 +102,16 @@ export const routeWords:Record<string,string[]>={
     "Start und Ziel liegen am gleichen kartierten Punkt.",
     "Das gewählte Ziel ist ein kartiertes Hindernis, kein bestätigter zugänglicher Ort. Einen Ort oder Weg in der Nähe wählen.",
     "Route muss geprüft werden",
-    "Kartierter Weg, Stufenfreiheit nicht bestätigt"
+    "Kartierter Weg, Stufenfreiheit nicht bestätigt",
+    "Geschätzte maximale Geländeneigung",
+    "Geländeabdeckung",
+    "Vermessungshinweise auf Hindernisse",
+    "Geländedaten fehlen oder keine Abdeckung",
+    "Lokale Vermessung fehlt",
+    "Geländeschätzungen können vom tatsächlichen Weg abweichen. Vermessungskreuzungen sind ungeprüfte Hinweise.",
+    "Gelände- und Vermessungsdaten",
+    "Quelle: GeoBasis-DE / LVermGeoRP (DGM1, Daten bearbeitet), dl-de/by-2-0, lvermgeo.rlp.de",
+    "Mögliche Route: Gelände, Belag oder Hindernisse prüfen."
   ],
   "el": [
     "Σχεδιασμός διαδρομής",
@@ -141,7 +159,16 @@ export const routeWords:Record<string,string[]>={
     "Η αρχή και ο προορισμός είναι στο ίδιο σημείο.",
     "Ο προορισμός είναι καταγεγραμμένο εμπόδιο, όχι επιβεβαιωμένος προσβάσιμος χώρος. Επιλέξτε κοντινό σημείο.",
     "Χρειάζεται έλεγχος διαδρομής",
-    "Καταγεγραμμένη διαδρομή, χωρίς επιβεβαίωση απουσίας σκαλιών"
+    "Καταγεγραμμένη διαδρομή, χωρίς επιβεβαίωση απουσίας σκαλιών",
+    "Εκτιμώμενη μέγιστη κλίση εδάφους",
+    "Κάλυψη εδάφους",
+    "Προειδοποιήσεις εμποδίων από αποτύπωση",
+    "Δεν υπάρχουν δεδομένα εδάφους",
+    "Δεν φορτώθηκε η αποτύπωση",
+    "Οι εκτιμήσεις εδάφους μπορεί να διαφέρουν από τα μονοπάτια. Οι διασταυρώσεις είναι ανεπιβεβαίωτες.",
+    "Δεδομένα εδάφους και αποτύπωσης",
+    "Πηγή: GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
+    "Πιθανή διαδρομή: ελέγξτε έδαφος, επιφάνεια και εμπόδια."
   ],
   "sq": [
     "Planifiko rrugën",
@@ -189,7 +216,16 @@ export const routeWords:Record<string,string[]>={
     "Nisja dhe destinacioni janë në të njëjtën pikë.",
     "Destinacioni është pengesë e shënuar, jo vend i konfirmuar i aksesueshëm. Zgjidh vend pranë.",
     "Rruga kërkon kontroll",
-    "Rrugë e shënuar, pa konfirmim se nuk ka shkallë"
+    "Rrugë e shënuar, pa konfirmim se nuk ka shkallë",
+    "Pjerrësia maksimale e vlerësuar",
+    "Mbulimi i terrenit",
+    "Paralajmërime për pengesa nga matjet",
+    "Mungojnë të dhënat e terrenit",
+    "Matjet lokale nuk janë ngarkuar",
+    "Vlerësimet e terrenit mund të ndryshojnë nga rruga reale. Pengesat nuk janë verifikuar.",
+    "Të dhënat e terrenit dhe matjeve",
+    "Burimi: GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
+    "Rrugë e mundshme: kontrollo terrenin, sipërfaqen dhe pengesat."
   ],
   "it": [
     "Pianifica percorso",
@@ -237,7 +273,16 @@ export const routeWords:Record<string,string[]>={
     "Partenza e destinazione coincidono.",
     "La destinazione è un ostacolo mappato, non un luogo accessibile confermato. Scegli un punto vicino.",
     "Percorso da verificare",
-    "Percorso mappato, assenza di gradini non confermata"
+    "Percorso mappato, assenza di gradini non confermata",
+    "Pendenza massima stimata del terreno",
+    "Copertura del terreno",
+    "Avvisi di ostacoli dal rilievo",
+    "Dati del terreno non disponibili",
+    "Rilievo locale non caricato",
+    "Le stime possono differire dal percorso reale. Gli incroci del rilievo non sono verificati.",
+    "Dati del terreno e del rilievo",
+    "Fonte: GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
+    "Percorso possibile: verificare terreno, superficie e ostacoli."
   ],
   "es": [
     "Planificar ruta",
@@ -285,7 +330,16 @@ export const routeWords:Record<string,string[]>={
     "Inicio y destino coinciden.",
     "El destino es un obstáculo cartografiado, no un lugar accesible confirmado. Elige un punto cercano.",
     "Ruta por comprobar",
-    "Ruta cartografiada, sin escalones no confirmado"
+    "Ruta cartografiada, sin escalones no confirmado",
+    "Pendiente máxima estimada del terreno",
+    "Cobertura del terreno",
+    "Avisos de obstáculos del levantamiento",
+    "Datos del terreno no disponibles",
+    "Levantamiento local no cargado",
+    "Las estimaciones pueden diferir del camino real. Los cruces del levantamiento no están verificados.",
+    "Datos del terreno y levantamiento",
+    "Fuente: GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
+    "Ruta posible: comprobar terreno, superficie y obstáculos."
   ],
   "fr": [
     "Planifier un trajet",
@@ -333,7 +387,16 @@ export const routeWords:Record<string,string[]>={
     "Départ et destination au même point.",
     "La destination est un obstacle cartographié, pas un lieu accessible confirmé. Choisissez un point proche.",
     "Trajet à vérifier",
-    "Trajet cartographié, absence de marches non confirmée"
+    "Trajet cartographié, absence de marches non confirmée",
+    "Pente maximale estimée du terrain",
+    "Couverture du terrain",
+    "Alertes d'obstacles du relevé",
+    "Données du terrain indisponibles",
+    "Relevé local non chargé",
+    "Les estimations peuvent différer du chemin réel. Les croisements du relevé ne sont pas vérifiés.",
+    "Données du terrain et du relevé",
+    "Source : GeoBasis-DE / LVermGeoRP (DGM1), dl-de/by-2-0, lvermgeo.rlp.de",
+    "Trajet possible : vérifier terrain, revêtement et obstacles."
   ]
 };
 export const routeText=(lang:string)=>routeWords[lang]??routeWords.en;

@@ -188,3 +188,7 @@ test('rough but not explicitly impassable paths return only conditional wheelcha
  }
  assert.equal(assessRoutes(n,[0,0],nodes[1].point,['wheelchair']).reason,'off-network');
 });
+
+import {enrichCadNetwork} from '../src/cadRouting.ts';
+test('CAD crossings annotate existing path without adding new connections',()=>{const nodes=[{id:1,point:[7.7045,50.1543],tags:{}},{id:2,point:[7.7048,50.1543],tags:{}}];const n={nodes,ways:[{id:1,nodes:[1,2],tags:{highway:'footway'}}]};const f={...data.collection.features[0],geometry:{type:'LineString',coordinates:[[7.70465,50.15425],[7.70465,50.15435]]},properties:{...data.collection.features[0].properties,category:'stairs',annotation:null}};const out=enrichCadNetwork(n,[f]);assert.deepEqual(out.ways[0].nodes,[1,2]);assert.equal(out.ways[0].tags['buga:cad_stairs'],'yes');const r=assessRoutes(out,nodes[0].point,nodes[1].point,['wheelchair']);assert.equal(r.reason,'conditional');assert.ok(r.routes[0].cadCaution>0);});
+test('bare earth estimates remain separate from reported grade and require caution',()=>{const nodes=[{id:1,point:[7.7045,50.1543],tags:{}},{id:2,point:[7.7048,50.1543],tags:{}}];const n={nodes,ways:[{id:1,nodes:[1,2],tags:{highway:'footway','buga:dgm_max_grade':'9'}}]};const r=assessRoutes(n,nodes[0].point,nodes[1].point,['wheelchair']).routes[0];assert.equal(r.terrainMax,9);assert.equal(r.gradeKnown,0);assert.equal(r.conditional,true);});

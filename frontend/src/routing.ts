@@ -2,8 +2,8 @@ import type {Coordinate} from './visitor';
 import type {Profile} from './accessibilityPreferences';
 import {metres} from './visitor.ts';
 export type Tags=Record<string,string>;
-export type Network={nodes:{id:number;point:Coordinate;tags:Tags}[];ways:{id:number;nodes:number[];tags:Tags}[]};
-export type Route={id:string;points:Coordinate[];distance:number;stairs:number;unknown:number;rough:number;steep:number;ascent:number;descent:number;gradeKnown:number;startGap:number;endGap:number;turns:number;barriers:number;accessUnknown:number;conditional?:boolean};
+export type Network={nodes:{id:number;point:Coordinate;tags:Tags}[];ways:{id:number;nodes:number[];tags:Tags}[];terrain?:{status:string;segments:number;total?:number};cadEvidence?:boolean};
+export type Route={id:string;points:Coordinate[];distance:number;stairs:number;unknown:number;rough:number;steep:number;ascent:number;descent:number;gradeKnown:number;startGap:number;endGap:number;turns:number;barriers:number;accessUnknown:number;conditional?:boolean;terrainMax?:number;terrainCovered?:number;cadCaution?:number};
 type Edge={key:string;to:number;distance:number;tags:Tags;node:Tags;grade:number|null};
 const deny=(s?:string)=>['no','private','customers','permit'].includes(s??'');
 const rough=(t:Tags)=>['cobblestone','sett','gravel','fine_gravel','ground','dirt','sand','mud','grass','unpaved','pebblestone'].includes(t.surface)||['bad','very_bad','horrible','very_horrible','impassable'].includes(t.smoothness);
@@ -13,7 +13,9 @@ const steep=(e:Edge)=>e.grade!==null&&Math.abs(e.grade)>6||e.tags.incline==='up'
 const walking=(t:Tags)=>t.foot==='no'||t.foot==='use_sidepath'||deny(t.foot)||(!t.foot&&deny(t.access))?false:!['motorway','motorway_link','trunk','trunk_link','construction','proposed','raceway','bridleway'].includes(t.highway)&&!!t.highway;
 function usable(e:Edge,profiles:Profile[],conditional=false){const t=e.tags,n=e.node;if(deny(n.foot)||(!n.foot&&deny(n.access)))return false;const mobility=profiles.includes('wheelchair')||profiles.includes('mobility');if(mobility&&(t.highway==='steps'||barrier(t)||barrier(n)))return false;if(profiles.includes('wheelchair')){if(e.grade!==null&&Math.abs(e.grade)>6||t.incline==='steep'||['bad','very_bad','horrible','very_horrible','impassable'].includes(t.smoothness)||['sand','mud'].includes(t.surface))return false;if(!conditional&&(steep(e)||rough(t)))return false;}return true;}
 function unknown(e:Edge){return e.grade===null||!e.tags.surface||e.tags.wheelchair!=='yes'||!e.tags.width||rough(e.tags);}
-function cost(e:Edge,profiles:Profile[]){let n=e.distance;const t=e.tags;const mobility=profiles.includes('wheelchair')||profiles.includes('mobility');if(mobility){if(unknown(e))n+=e.distance*.55;if(rough(t))n+=e.distance*2;if(steep(e))n+=e.distance*3;}if(profiles.includes('blind')||profiles.includes('lowVision')){if(t.highway==='steps'||rough(t))n+=e.distance*2;if(t.tactile_paving!=='yes')n+=e.distance*.2;}if(profiles.includes('sensory')&&['primary','secondary','tertiary'].includes(t.highway))n+=e.distance*.8;return n;}
+const terrainMax=(t:Tags)=>{const raw=t['buga:dgm_max_grade'];const n=Number(raw);return raw!==undefined&&raw!==''&&Number.isFinite(n)&&n>=0?n:null;};
+const cadRisk=(t:Tags)=>['buga:cad_stairs','buga:cad_kerbs','buga:cad_wall'].some(k=>t[k]==='yes');
+function cost(e:Edge,profiles:Profile[]){let n=e.distance;const t=e.tags;const mobility=profiles.includes('wheelchair')||profiles.includes('mobility');if(mobility){if(cadRisk(t))n+=e.distance*6;const estimate=terrainMax(t);if(estimate!==null&&estimate>6)n+=e.distance*Math.min(8,estimate/3);if(unknown(e))n+=e.distance*.55;if(rough(t))n+=e.distance*2;if(steep(e))n+=e.distance*3;}if(profiles.includes('blind')||profiles.includes('lowVision')){if(t.highway==='steps'||rough(t)||cadRisk(t))n+=e.distance*2;if(t.tactile_paving!=='yes')n+=e.distance*.2;}if(profiles.includes('sensory')&&['primary','secondary','tertiary'].includes(t.highway))n+=e.distance*.8;return n;}
 
 // Project to the nearest existing pedestrian segment, regardless of profile.
 // An excluded segment stays excluded after splitting; no snapping past stairs.
@@ -64,7 +66,7 @@ export function planRoutes(input:Network,start:Coordinate,end:Coordinate,profile
   const signature=ids.join(',');if(seen.has(signature))continue;seen.add(signature);
   const distance=edges.reduce((n,e)=>n+e.distance,0);if(results.length&&distance>results[0].distance*3)continue;
   const points=ids.map(id=>nodes.get(id)!.point);let turns=0;for(let i=2;i<points.length;i++){const a=points[i-2],b=points[i-1],c=points[i];const x=Math.atan2(b[1]-a[1],(b[0]-a[0])*Math.cos(b[1]*Math.PI/180)),y=Math.atan2(c[1]-b[1],(c[0]-b[0])*Math.cos(b[1]*Math.PI/180));if(Math.abs(Math.atan2(Math.sin(y-x),Math.cos(y-x)))>Math.PI/4)turns++;}
-  results.push({id:'route-'+results.length,conditional,points,distance,stairs:edges.filter(e=>e.tags.highway==='steps').reduce((n,e)=>n+e.distance,0),unknown:edges.filter(unknown).reduce((n,e)=>n+e.distance,0),rough:edges.filter(e=>rough(e.tags)).reduce((n,e)=>n+e.distance,0),steep:edges.filter(steep).reduce((n,e)=>n+e.distance,0),ascent:edges.reduce((n,e)=>n+Math.max(0,(e.grade??0)*e.distance/100),0),descent:edges.reduce((n,e)=>n+Math.max(0,-(e.grade??0)*e.distance/100),0),gradeKnown:edges.filter(e=>e.grade!==null).reduce((n,e)=>n+e.distance,0),startGap:a.distance,endGap:b.distance,turns,barriers:edges.filter(e=>barrier(e.tags)||barrier(e.node)).length,accessUnknown:edges.filter(e=>e.tags.wheelchair!=='yes').reduce((n,e)=>n+e.distance,0)});
+  results.push({id:'route-'+results.length,conditional:conditional||((profiles.includes('wheelchair')||profiles.includes('mobility'))&&edges.some(e=>cadRisk(e.tags)||(terrainMax(e.tags)??0)>6)),terrainMax:edges.some(e=>terrainMax(e.tags)!==null)?Math.max(...edges.map(e=>terrainMax(e.tags)??0)):undefined,terrainCovered:edges.filter(e=>terrainMax(e.tags)!==null).reduce((n,e)=>n+e.distance,0),cadCaution:edges.filter(e=>cadRisk(e.tags)).reduce((n,e)=>n+e.distance,0),points,distance,stairs:edges.filter(e=>e.tags.highway==='steps').reduce((n,e)=>n+e.distance,0),unknown:edges.filter(unknown).reduce((n,e)=>n+e.distance,0),rough:edges.filter(e=>rough(e.tags)).reduce((n,e)=>n+e.distance,0),steep:edges.filter(steep).reduce((n,e)=>n+e.distance,0),ascent:edges.reduce((n,e)=>n+Math.max(0,(e.grade??0)*e.distance/100),0),descent:edges.reduce((n,e)=>n+Math.max(0,-(e.grade??0)*e.distance/100),0),gradeKnown:edges.filter(e=>e.grade!==null).reduce((n,e)=>n+e.distance,0),startGap:a.distance,endGap:b.distance,turns,barriers:edges.filter(e=>barrier(e.tags)||barrier(e.node)).length,accessUnknown:edges.filter(e=>e.tags.wheelchair!=='yes').reduce((n,e)=>n+e.distance,0)});
  }
  if(profiles.includes('cognitive'))results.sort((a,b)=>a.turns-b.turns||a.distance-b.distance);
  return results;
@@ -93,7 +95,7 @@ export function defaultRouteStart(network:Network,center:Coordinate):{point:Coor
 
 export function assessRoutes(network:Network,start:Coordinate,end:Coordinate,profiles:Profile[]){
  const strict=planRoutes(network,start,end,profiles);
- if(strict.length)return {routes:strict,reason:'found' as const};
+ if(strict.length)return {routes:strict,reason:strict[0].conditional?'conditional' as const:'found' as const};
  if(profiles.includes('wheelchair')){
   const cautious=planRoutes(network,start,end,profiles,true);
   if(cautious.length)return {routes:cautious,reason:'conditional' as const};
