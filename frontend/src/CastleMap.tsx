@@ -74,7 +74,7 @@ export default function CastleMap(props:Props){
    for(const c of ['parking','toilets','bus_stop','other']){const img=new Image();img.onload=()=>{if(map.current===m&&!m.hasImage('poi-'+c))m.addImage('poi-'+c,img);};img.src=communityMarker(c);}
    m.addLayer({id:'poi-icons',type:'symbol',source:'pois',layout:{'icon-image':['get','icon'],'icon-size':.65,'icon-allow-overlap':false}});
    try{m.addSource('buildings',{type:'vector',url:'https://tiles.openfreemap.org/planet'});m.addLayer({id:'buildings',type:'fill-extrusion',source:'buildings','source-layer':'building',minzoom:15,layout:{visibility:latest.current.threeD?'visible':'none'},paint:{'fill-extrusion-color':'#b8c5c2','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.65}},'cad-lines');}catch{}
-   refresh();if(!c)focus();else latest.current.onZoomBand(zoomBand(m.getZoom()));
+   refresh();const visitor=latest.current.visitorLocation;if(visitor)m.jumpTo({center:visitor,zoom:Math.max(m.getZoom(),18)});else if(!c)focus();else latest.current.onZoomBand(zoomBand(m.getZoom()));
   });
   m.on('moveend',()=>{const c=m.getCenter(),p=latest.current;p.onCamera({region:p.region,center:[c.lng,c.lat],zoom:m.getZoom()});});
   m.on('zoomend',()=>latest.current.onZoomBand(zoomBand(m.getZoom())));

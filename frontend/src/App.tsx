@@ -59,7 +59,7 @@ export default function App(){
  const inspect=(p:Coordinate)=>select({point:p,title:v[6],kind:'point'});
  const back=()=>{setDestination(null);setSettings(false);requestAnimationFrame(()=>search.current?.focus());};
  const closeSettings=()=>{setSettings(false);requestAnimationFrame(()=>settingsButton.current?.focus());};
- useEffect(()=>{if(destination&&!settings)heading.current?.focus({preventScroll:true});},[destination,settings]);
+ useEffect(()=>{if(destination&&!settings){heading.current?.focus({preventScroll:true});if(window.matchMedia('(max-width:850px)').matches)heading.current?.scrollIntoView({block:'nearest',behavior:'auto'});}},[destination,settings]);
  const locate=()=>{const id=++request.current;if(!navigator.geolocation){setLocState('error');return;}setLocState('loading');navigator.geolocation.getCurrentPosition(p=>{if(id!==request.current)return;setPosition({point:[p.coords.longitude,p.coords.latitude],accuracy:p.coords.accuracy});setLocState('ready');},()=>{if(id===request.current)setLocState('error');},{timeout:10000,maximumAge:0,enableHighAccuracy:true});};
  const clearLocation=()=>{request.current++;setPosition(null);setLocState('idle');};
  const destinations=useMemo(()=>{
@@ -72,7 +72,8 @@ export default function App(){
  const obstacleLines=evidence?[evidence.stairs!==null?w[9]+': '+Math.round(evidence.stairs)+' m':'',evidence.kerbs!==null?w[10]+': '+Math.round(evidence.kerbs)+' m':''].filter(Boolean):[];
  const terrainText=evidence?.terrain==='variation'?v[9]:v[10];
  const reportText=destination?.place?.conflict?w[25]:ratingText(evidence?.access??'unknown');
- const spoken=[title,w[2]+': '+reportText,v[7]+': '+(obstacleLines.join('. ')||v[12]),v[8]+': '+terrainText,v[11],q[42]].join('. ');
+ const profileNotes=[prefs.profiles.includes('hearing')?a[25]:null,prefs.profiles.includes('sensory')?a[26]:null,prefs.profiles.includes('blind')||prefs.profiles.includes('lowVision')?a[27]:null].filter(Boolean);
+ const spoken=[title,w[2]+': '+reportText,v[7]+': '+(obstacleLines.join('. ')||v[12]),v[8]+': '+terrainText,v[11],q[42],...profileNotes].join('. ');
  return <div className={'app-shell visitor-shell '+(prefs.font==='large'?'large-text ':prefs.font==='extra'?'extra-text ':'')+(prefs.contrast?'high-contrast ':'')+(effectivePrefs.motion?'reduce-motion ':'')+(prefs.markers?'large-markers ':'')+(prefs.list?'list-only ':'')}>
   <a href="#visitor-content" className="sr-only focus:not-sr-only">{t[18]}</a>
   <header className="app-header visitor-header">
@@ -90,19 +91,22 @@ export default function App(){
      <div className="global-search"><Search size={21} aria-hidden="true"/><input ref={search} aria-label={v[1]} placeholder={v[1]} value={query} onChange={e=>{setQuery(e.target.value);setLimit(8);setDestination(null);setSettings(false);}}/>{query&&<button aria-label={q[46]} onClick={()=>{setQuery('');setLimit(8);search.current?.focus();}}><X size={20}/></button>}</div>
      {prefs.list&&<button className={button} onClick={locate} disabled={locState==='loading'}><LocateFixed size={19}/>{v[2]}</button>}
      {locState!=='idle'&&<div className="visitor-location" role="status"><p>{locState==='loading'?t[53]:locState==='error'?t[55]:near?v[18]:v[4]}{position&&' · '+v[17]+': ±'+Math.round(position.accuracy)+' m'}</p><button className={button} onClick={clearLocation}>{v[3]}</button></div>}
+     {!settings&&!prefs.list&&<div className="visitor-legend" aria-label={t[19]}>{(['yes','limited','no','unknown'] as const).map(r=><span key={r}><i className={'rating-dot rating-'+r} aria-hidden="true"/>{ratingText(r)}</span>)}<span><img src={markerUrl('stairs')} alt="" width="18" height="18"/>{cadCategoryLabel('stairs',lang)}</span><span><img src={markerUrl('kerbs')} alt="" width="18" height="18"/>{cadCategoryLabel('kerbs',lang)}</span><span><img src={markerUrl('entrances')} alt="" width="18" height="18"/>{cadCategoryLabel('entrances',lang)}</span></div>}
      {settings?<><AccessProfiles prefs={prefs} onChange={setPrefs} lang={lang}/><AccessibilitySettings prefs={prefs} onChange={setPrefs} lang={lang} onClose={closeSettings}/></>:destination&&evidence?<section className="visitor-detail">
       <button className={button} onClick={back}><ArrowLeft size={18} aria-hidden="true"/>{q[28]}</button>
       <div><p className="visitor-kicker">{v[5]}</p><h2 ref={heading} tabIndex={-1}>{title}</h2>{position&&<p>{v[14]}: {Math.round(metres(position.point,destination.point)).toLocaleString(lang)} m</p>}</div>
-      <div className={'visitor-fact access-'+evidence.access}><Accessibility size={25} aria-hidden="true"/><div><h3>{w[2]}</h3><strong>{reportText}</strong><p>{v[15]}</p></div></div>
+      <div className={'visitor-fact access-'+evidence.access}><Accessibility size={25} aria-hidden="true"/><div><h3>{w[2]}</h3><strong>{reportText}</strong><p>{evidence.access==='unknown'?w[16]:v[15]}</p></div></div>
       <div className={'visitor-fact '+(obstacleLines.length?'visitor-caution':'')}><AlertTriangle size={25} aria-hidden="true"/><div><h3>{v[7]}</h3>{obstacleLines.length?<ul>{obstacleLines.map(line=><li key={line}>{line}</li>)}</ul>:<p>{v[12]}</p>}</div></div>
       <div className={'visitor-fact '+(evidence.terrain==='variation'?'visitor-caution':'')}><Mountain size={25} aria-hidden="true"/><div><h3>{v[8]}</h3><strong>{terrainText}</strong><p>{v[11]}</p>{evidence.terrain==='variation'&&!effectivePrefs.simple&&<p>{v[19]}</p>}</div></div>
       <p className="visitor-notice">{q[42]}</p>
       {cadState!=='ready'&&<p className="visitor-notice" role="status">{cadState==='loading'?t[50]:v[13]}</p>}
+      {sourceError&&<p role="status">{t[38]}</p>}
+      {profileNotes.map((note,i)=><p key={i} className="visitor-notice">{note}</p>)}
       <AccessNarrator text={spoken} lang={lang} auto={prefs.speech}/>
       {evidence.nearby.length>0&&<section><h3>{a[35]}</h3>{evidence.nearby.slice(0,3).map(x=><button key={x.place.id} className="result-card" onClick={()=>choosePlace(x.place)}><MapPin size={18}/><span><strong>{x.place.name}</strong><small>{Math.round(x.distance)} m · {ratingText(reportedAccess(x.place))}</small></span></button>)}</section>}
       {destination.place&&<details><summary>{t[30]}</summary><p>{destination.place.sources?.join(', ')||destination.place.source}</p>{destination.place.updated_at&&<p>{destination.place.updated_at}</p>}{destination.place.wheelchair_description&&<p>{destination.place.wheelchair_description}</p>}{destination.place.address&&<p>{destination.place.address}</p>}</details>}
      </section>:<section className="visitor-explore"><h2>{v[0]}</h2><p>{q[9]}</p><h3>{v[20]}</h3>{loading&&<p role="status">{t[50]}</p>}{sourceError&&<p role="status">{t[52]}</p>}{cadState==='missing'&&<p className="visitor-notice">{v[13]}</p>}{cadState==='loading'&&<p role="status">{t[50]}</p>}
-      {destinations.slice(0,limit).map(d=><button className="result-card" key={d.place?.id??d.feature?.properties.id??'castle'} onClick={()=>{if(d.place)choosePlace(d.place);else if(d.feature)chooseFeature(d.feature,true);else{select(d);setFocus(n=>n+1);}}}>{d.feature?<img src={markerUrl(d.feature.properties.category)} alt="" width="32" height="32"/>:<MapPin size={24} aria-hidden="true"/>}<span><strong>{d.title}</strong><small>{d.place?ratingText(reportedAccess(d.place)):d.feature&&d.feature.properties.category!=='entrances'?q[47]:ratingText('unknown')}{near&&position?' · '+Math.round(metres(position.point,d.point))+' m':''}</small></span></button>)}
+      {destinations.slice(0,limit).map(d=><button className="result-card" key={d.place?.id??d.feature?.properties.id??'castle'} onClick={()=>{if(d.place)choosePlace(d.place);else if(d.feature)chooseFeature(d.feature,true);else{select(d);setFocus(n=>n+1);}}}>{d.feature?<img src={markerUrl(d.feature.properties.category)} alt="" width="32" height="32"/>:<MapPin size={24} aria-hidden="true"/>}<span><strong>{d.title}</strong><small>{d.place&&<i className={'rating-dot rating-'+reportedAccess(d.place)} aria-hidden="true"/>}{d.place?ratingText(reportedAccess(d.place)):d.feature&&d.feature.properties.category!=='entrances'?q[47]:ratingText('unknown')}{near&&position?' · '+Math.round(metres(position.point,d.point))+' m':''}</small></span></button>)}
       {!destinations.length&&<p role="status">{q[26]}</p>}{destinations.length>limit&&<button className={button} onClick={()=>setLimit(n=>n+8)}>{q[27]}</button>}
      </section>}
     </div>
