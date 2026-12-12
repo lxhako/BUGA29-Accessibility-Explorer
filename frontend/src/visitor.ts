@@ -1,6 +1,6 @@
 import type {CadFeature,CadCategory} from './cad';
 export type Coordinate=[number,number];
-export const markerCodes:Partial<Record<CadCategory,string>>={stairs:'S',entrances:'E',signage:'i',facilities:'F'};
+export const markerCodes:Partial<Record<CadCategory,string>>={stairs:'S',kerbs:'K',entrances:'E',signage:'i',facilities:'F'};
 export function metres(a:Coordinate,b:Coordinate){
  const r=Math.PI/180,h=Math.sin((b[1]-a[1])*r/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin((b[0]-a[0])*r/2)**2;
  return 6371000*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));

@@ -99,3 +99,21 @@ test('unified search ignores case and accents and matches all terms',()=>{
  assert.equal(matchesSearch('stairs parking',['stairs','entrances']),false);
  assert.equal(matchesSearch('  ',['anything']),true);
 });
+
+import {destinationEvidence,reportedAccess,visitorMarkers} from '../src/visitorExperience.ts';
+test('public markers exclude architecture, annotations and hidden edges',()=>{
+ const markers=visitorMarkers(data.collection.features,3);
+ assert.equal(markers.length,1);assert.equal(markers[0].geometry.type,'Point');assert.equal(markers[0].properties.category,'stairs');assert.equal(markers[0].properties.groupCount,1);
+});
+test('reported access remains independent of obstacle evidence',()=>{
+ const p=[7.70465,50.15435],e=destinationEvidence(p,[data.collection.features[0]],[],null,{wheelchair:'no'});
+ assert.equal(e.access,'no');assert.ok(e.stairs<.1);assert.equal(e.terrain,'unknown');assert.equal(reportedAccess({wheelchair:'yes',conflict:true}),'unknown');assert.equal(destinationEvidence(p,[],[]).stairs,null);
+});
+test('height variation never becomes a flat or directional slope claim',()=>{
+ const p=[7.7046,50.1543],f=data.collection.features[3];
+ const a={...f,geometry:{type:'Point',coordinates:[7.70455,50.1543]},properties:{...f.properties,annotation:'G-Pt_140.00'}};
+ const b={...a,geometry:{type:'Point',coordinates:[7.70465,50.1543]},properties:{...a.properties,annotation:'G-Pt_141.00'}};
+ assert.equal(destinationEvidence(p,[a,b],[]).terrain,'variation');
+ assert.equal(destinationEvidence(p,[a],[]).terrain,'unknown');
+ assert.equal(destinationEvidence(p,[a,{...b,properties:{...b.properties,annotation:'G-Pt_140.00'}}],[]).terrain,'unknown');
+});
